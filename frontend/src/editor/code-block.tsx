@@ -2,7 +2,7 @@ import { CodeBlock } from '@tiptap/extension-code-block'
 import { NodeViewContent, NodeViewWrapper, ReactNodeViewRenderer, type ReactNodeViewProps } from '@tiptap/react'
 import { useTranslation } from 'react-i18next'
 import { codeHighlight } from './code-highlight'
-import { CODE_LANGUAGES } from './code-languages'
+import { CODE_LANGUAGES, isCodeLanguage } from './code-languages'
 
 export const CodeBlockWithLanguage = CodeBlock.extend({
   addNodeView() {
@@ -16,7 +16,7 @@ export const CodeBlockWithLanguage = CodeBlock.extend({
 function CodeBlockView({ node, updateAttributes, editor }: ReactNodeViewProps) {
   const { t } = useTranslation()
   const language = typeof node.attrs.language === 'string' ? node.attrs.language : ''
-  const unlistedLanguage = language !== '' && !(CODE_LANGUAGES as readonly string[]).includes(language)
+  const unlistedLanguage = language !== '' && !isCodeLanguage(language)
 
   return (
     <NodeViewWrapper className="code-block" data-code-block="">

@@ -1,4 +1,4 @@
-import { devices, expect, test, type Page } from '@playwright/test'
+import { chromium, devices, expect, test, type Page } from '@playwright/test'
 import { E2E } from './env.ts'
 
 const headers = { 'X-Ferry': '1' }
@@ -120,6 +120,31 @@ test('넓은 화면에서 사이드바를 접으면 다른 화면으로 가도 �
   await reader.goto('/')
   await expect(categories).toBeVisible()
   await wide.close()
+})
+
+test('넓은 화면에서 다른 화면으로 가 사이드바를 접고 뒤로 가면, 브라우저가 되살린 앞 화면도 접혀 있다', async ({
+  page,
+  baseURL,
+}) => {
+  const shelf = await shelfWithPost(page, '뒤로 와도 접힘')
+  const withBackForwardCache = await chromium.launch({ ignoreDefaultArgs: ['--disable-back-forward-cache'] })
+  const wide = await withBackForwardCache.newContext({ baseURL, viewport: { width: 1280, height: 800 } })
+  const reader = await wide.newPage()
+  await reader.goto('/')
+  await reader.evaluate(() => Object.assign(window, { keptByBackForwardCache: true }))
+  const categories = reader.getByRole('navigation', { name: '카테고리' })
+  await categories.getByRole('link', { name: shelf.parent }).click()
+  await expect(reader).toHaveURL(`/categories/${shelf.parentNumber}`)
+  await reader.getByRole('button', { name: '사이드바 접기' }).click()
+  await expect(categories).toBeHidden()
+
+  await reader.goBack({ waitUntil: 'commit' })
+
+  await expect(reader).toHaveURL('/')
+  expect(await reader.evaluate(() => 'keptByBackForwardCache' in window)).toBe(true)
+  await expect(categories).toBeHidden()
+  await expect(reader.getByRole('button', { name: '사이드바 펼치기' })).toBeVisible()
+  await withBackForwardCache.close()
 })
 
 test('글 페이지 맨 위에서는 위쪽 막대에 경로가 없고, 스크롤해 제목이 가려지면 경로가 나타난다', async ({ page }) => {

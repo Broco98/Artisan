@@ -24,7 +24,7 @@ import typescript from 'highlight.js/lib/languages/typescript'
 import xml from 'highlight.js/lib/languages/xml'
 import yaml from 'highlight.js/lib/languages/yaml'
 import { createLowlight } from 'lowlight'
-import { CODE_LANGUAGES, type CodeLanguage } from './code-languages'
+import { isCodeLanguage, type CodeLanguage } from './code-languages'
 
 const GRAMMAR_BY_LANGUAGE: Record<CodeLanguage, LanguageFn> = {
   bash,
@@ -110,10 +110,6 @@ interface KindRange {
   from: number
   to: number
   kind: TokenKind
-}
-
-function isCodeLanguage(language: unknown): language is CodeLanguage {
-  return (CODE_LANGUAGES as readonly unknown[]).includes(language)
 }
 
 function scopeOf(classes: unknown): Scope {
