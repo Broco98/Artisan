@@ -107,8 +107,14 @@ pub fn blog_info_items(info: &BlogInfo, today: NaiveDate) -> Vec<BlogInfoItem> {
             info.first_published_on
                 .map_or_else(|| "—".to_owned(), |date| list_date(date, today)),
         ),
-        item("최장 연속 발행", format!("{}주", info.longest_streak_weeks)),
-        item("지금 연속 발행", format!("{}주", info.current_streak_weeks)),
+        item(
+            "최장 연속 발행",
+            format!("{}주", info.longest_consecutive_publishing_weeks),
+        ),
+        item(
+            "지금 연속 발행",
+            format!("{}주", info.current_consecutive_publishing_weeks),
+        ),
     ]
 }
 

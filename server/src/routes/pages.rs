@@ -409,7 +409,12 @@ async fn post(
         let title = templates::post_title(&post.title);
         let categories = services::reading::categories(&state.pool, blog).await?;
         let category = services::reading::find_category(&categories, post.category_number)
-            .ok_or(PageError::Internal)?;
+            .ok_or_else(|| {
+                ApiError::internal(format!(
+                    "글 {number}의 카테고리 {}가 독자 카테고리에 없다",
+                    post.category_number
+                ))
+            })?;
         let category_path: Vec<CategoryLink> =
             services::reading::category_path(&categories, post.category_number)
                 .into_iter()

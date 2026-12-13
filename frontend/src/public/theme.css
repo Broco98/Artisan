@@ -18,11 +18,25 @@
     0 12px 36px light-dark(rgba(0, 0, 0, 0.14), rgba(0, 0, 0, 0.55)),
     0 0 0 1px light-dark(rgba(0, 0, 0, 0.05), rgba(255, 255, 255, 0.07));
   --lift-shadow: 0 10px 24px rgba(0, 0, 0, 0.06);
+  --thumb-shadow: 0 1px 2px rgba(0, 0, 0, 0.1);
   --scrim: rgba(0, 0, 0, 0.3);
   --avatar-bg: linear-gradient(140deg, light-dark(#3f3f46, #e4e4e7), light-dark(#18181b, #a1a1aa));
   --avatar-fg: light-dark(#ffffff, #18181b);
   --record-dot: light-dark(#ffffff, #0b0b0c);
+  --cover-image-bg: light-dark(#f8f8f6, #232327);
   --cover-image-filter: none;
+  --cover-0-bg: light-dark(#fdf0e6, #351e19);
+  --cover-0-fg: light-dark(#9a3412, #dcb8ac);
+  --cover-1-bg: light-dark(#e6f6fb, #162c35);
+  --cover-1-fg: light-dark(#0e7490, #abced8);
+  --cover-2-bg: light-dark(#e7f6ee, #182921);
+  --cover-2-fg: light-dark(#166534, #adc9b8);
+  --cover-3-bg: light-dark(#e8f0fe, #19213c);
+  --cover-3-fg: light-dark(#1e40af, #b0bce3);
+  --cover-4-bg: light-dark(#f1ecfb, #271a3d);
+  --cover-4-fg: light-dark(#5b21b6, #c6b1e5);
+  --cover-5-bg: light-dark(#fbecf1, #351826);
+  --cover-5-fg: light-dark(#9d174d, #ddaec1);
 
   --background: var(--bg);
   --foreground: var(--fg);

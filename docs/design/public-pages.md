@@ -33,7 +33,7 @@
 
 - 글 하나는 `<li class="post-item">` 안에 카드(`.card`)와 목록의 한 줄(`.row`)을 둘 다 담는다. 어느 쪽이 보이는지는 `ul[data-post-list]`의 `data-view`(`card`/`list`)를 CSS가 본다. 그래서 보기만 바꿀 때는 속성 하나만 바꾸고 다시 받지 않는다. 글 제목을 세는 테스트는 `.card`만 센다.
 - 읽는 시간은 `content::ir::reading_minutes`(발행본 IR의 글자 수를 분당 500자로 나눠 올림, 최소 1분)이고, 첫 그림과 첫 문단은 `content::ir::first_image`, `first_paragraph_text`다. 카드는 `services::reading::PostCard`로 만든다.
-- 글자 표지의 색은 `ReaderCategory::cover_color`다. 공개 글이 없는 카테고리까지 포함한 상위 카테고리의 번호 순서로 정해, 다른 카테고리가 비거나 채워져도 색이 바뀌지 않는다. 하위는 상위의 색을 쓴다. 색 쌍은 `posts.css`의 `.cover-color-N`에 `light-dark()`로 적는다.
+- 글자 표지의 색은 `ReaderCategory::cover_color`다. 공개 글이 없는 카테고리까지 포함한 상위 카테고리의 번호 순서로 정해, 다른 카테고리가 비거나 채워져도 색이 바뀌지 않는다. 하위는 상위의 색을 쓴다. 색 쌍은 `theme.css`의 `--cover-N-bg`, `--cover-N-fg`이고, `posts.css`의 `.cover-color-N`이 그 쌍을 고른다. 그림 표지는 그림이 잘리지 않게 담고 남는 자리를 `--cover-image-bg`로 칠한다. 어두운 테마에서 흰 띠로 남지 않게 이것도 테마마다 다르다.
 - 주소는 `?page=`(받을 묶음), `?sort=old`, `?view=list`다. 묶음은 20편이다. `?loaded=N`은 첫 묶음부터 N묶음을 한 번에 그리라는 뜻이고(최대 20묶음), 자바스크립트가 받은 만큼을 `history.replaceState`로 주소에 남긴다. 글을 열었다가 뒤로 오면 서버가 그만큼을 한 번에 그려, 브라우저가 스크롤 위치를 되살린다.
 - 무한 스크롤은 `[data-more-zone]`가 화면 아래 300px 안에 들면 `[data-more-link]`의 묶음을 받아 `[data-post-list]`의 항목과 새 `[data-more-zone]`를 가져다 붙인다. 목록용 API는 없다. 자바스크립트가 없으면 "더 보기"가 그냥 링크다. 받다가 실패하면 `data-failed`가 달려 링크가 다시 보인다.
 
@@ -137,7 +137,7 @@
 
 - `light-dark()`는 색 자리에만 쓸 수 있다. 그라디언트와 그림자는 색 자리마다 `light-dark()`를 넣는다(`--avatar-bg`, `--shadow`). `color-mix()` 안에도 넣을 수 있다. 테마 변수로 섞은 색(`color-mix(in srgb, var(--accent) 28%, var(--bg))`)은 어두운 값을 따로 적지 않아도 테마를 따른다.
 - 변수는 쓰는 요소에서 풀린다. `light-dark()`는 그 요소의 `color-scheme`을 보고 값을 고르는데, `color-scheme`은 `html`에서 물려받는다. 그래서 `:root`에 한 번 적으면 어디서나 지금 테마의 값이 나온다. 어떤 요소만 늘 한 테마로 그리려면 그 요소에 `color-scheme: light`(또는 `dark`)를 준다.
-- 두 테마에서 같은 값(서랍 바깥 `--scrim`, 카드 호버 그림자 `--lift-shadow`)은 `light-dark()` 없이 적는다.
+- 두 테마에서 같은 값(서랍 바깥 `--scrim`, 카드 호버 그림자 `--lift-shadow`, 보기 손잡이 그림자 `--thumb-shadow`)도 `theme.css`의 변수로 두되 `light-dark()` 없이 적는다. 화면 CSS에는 색 값을 바로 적지 않는다.
 - 작은 글자는 놓이는 바탕(`--bg`, `--side`, `--soft`, `--code`) 모두에서 대비 4.5:1 이상이어야 한다. `--fg3`, `--fg-label`은 두 테마 모두 이것을 넘긴다. 고른 줄(`--active`)이나 옅게 칠한 줄(`--hover`)의 바탕 위에서는 `--fg3`가 4.5:1에 못 미친다. 그래서 그런 줄 안의 작은 글자는 `--fg2`로 쓴다(사이드바 `.nav-item`, `.tree-row`의 `.on`, `.here` 줄의 `.count`).
 - `light-dark()`를 모르는 브라우저(Chrome 123, Safari 17.5, Firefox 120보다 옛 판)에서는 테마 변수를 쓴 색이 모두 무효가 되어 브라우저 기본색(흰 바탕에 검은 글자)으로 그린다. 읽을 수는 있다. 공개 CSS 빌드는 `light-dark()`를 다른 식으로 바꾸지 않는다.
 
