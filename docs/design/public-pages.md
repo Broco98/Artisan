@@ -23,7 +23,7 @@
 - 사이드바의 카테고리는 지금 보는 카테고리를 굵게(`aria-current="page"`), 지금 보는 글의 카테고리를 옅게(`aria-current="true"`) 표시하고, 그 상위 카테고리의 `<details>`를 펼쳐 둔다. 하위가 있는 카테고리만 `<details>`다.
 - 최근 글은 발행일 최신순 3편(`reading::RECENT_POSTS`)이다. 404 페이지도 같은 목록을 날짜와 함께 보인다.
 - 위쪽 막대의 경로는 상위 카테고리 › 하위 카테고리 › 글 제목이고, 카테고리는 링크다. 홈에는 경로가 없다.
-- 블로그 이름, 한 줄 소개, Threads·GitHub 주소는 서버 설정(`FERRY_BLOG_NAME`, `FERRY_BLOG_TAGLINE`, `FERRY_THREADS_URL`, `FERRY_GITHUB_URL`)이고, 서버가 뜰 때 블로그에 넣는다. 비운 것은 화면에서 빠진다. 링크 주소가 `http://`나 `https://`가 아니면 서버가 뜨지 않는다. `javascript:` 같은 주소가 링크로 나가지 않게 하려는 것이다.
+- 블로그 이름, 한 줄 소개, Threads·GitHub 주소는 서버 설정(`FERRY_BLOG_NAME`, `FERRY_BLOG_TAGLINE`, `FERRY_THREADS_URL`, `FERRY_GITHUB_URL`)이고, 서버가 뜰 때 블로그에 넣는다. 비운 것은 화면에서 빠진다. 링크 주소가 `http://`나 `https://`가 아니면 서버가 뜨지 않는다. `javascript:` 같은 주소가 링크로 나가지 않게 하려는 것이다. 검사는 `config::WebAddress`가 하고, `Config`와 블로그 프로필은 링크를 `Option<WebAddress>`로 들고 다닌다. 그래서 `ferry::app`을 바로 부르는 테스트도 검사를 거친다. 없는 링크를 빈 문자열로 두는 것은 `blogs` 표의 열뿐이다(`repositories::blogs`).
 - 홈 맨 위의 블로그 이름과 한 줄 소개(`.home-hero`)는 휴대폰에서만 보인다. 넓은 화면에서는 사이드바에 같은 것이 있어 화면에서 숨기되, 홈의 `h1`이므로 읽기 프로그램에는 남긴다.
 - 아이콘은 `icons.html`의 `icon(name, size)` 매크로다. askama 매크로는 `{% call icons::icon("home", 18) %}{% endcall %}`처럼 `endcall`까지 적어야 한다.
 

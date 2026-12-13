@@ -50,8 +50,8 @@ async fn 사이드바에는_어느_화면에서나_블로그_이름과_한_줄_�
     let mut h = Harness::with(
         pool,
         Setup {
-            threads_url: "https://www.threads.net/@broco".into(),
-            github_url: "https://github.com/broco".into(),
+            threads_url: Some("https://www.threads.net/@broco"),
+            github_url: Some("https://github.com/broco"),
             ..Setup::default()
         },
     )

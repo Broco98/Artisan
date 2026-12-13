@@ -1,7 +1,7 @@
 use std::{env, net::SocketAddr, path::PathBuf, sync::Arc};
 
 use anyhow::Context;
-use ferry::{Config, clock::SystemClock};
+use ferry::{Config, clock::SystemClock, config::WebAddress};
 use sqlx::postgres::PgPoolOptions;
 use tracing_subscriber::EnvFilter;
 
@@ -137,18 +137,15 @@ fn optional(key: &str, default: &str) -> String {
     env::var(key).unwrap_or_else(|_| default.to_owned())
 }
 
-fn optional_web_address(key: &str) -> anyhow::Result<String> {
+fn optional_web_address(key: &str) -> anyhow::Result<Option<WebAddress>> {
     let value = optional(key, "");
     if value.is_empty() {
-        return Ok(value);
+        return Ok(None);
     }
-    let is_web_address =
-        url::Url::parse(&value).is_ok_and(|address| matches!(address.scheme(), "http" | "https"));
-    anyhow::ensure!(
-        is_web_address,
-        "{key}는 https://로 시작하는 주소이거나 비어 있어야 한다"
-    );
-    Ok(value)
+    let address = value.parse().with_context(|| {
+        format!("{key}는 http://나 https://로 시작하는 주소이거나 비어 있어야 한다")
+    })?;
+    Ok(Some(address))
 }
 
 async fn shutdown() {

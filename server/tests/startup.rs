@@ -68,7 +68,7 @@ fn 배포_빌드는_e2e_전용인_링크_미리보기_사설_주소_허락이_�
 }
 
 #[test]
-fn 사이드바_링크가_웹_주소가_아니면_어느_설정인지_알리고_뜨지_않는다() {
+fn 사이드바_링크가_웹_주소가_아니면_어느_설정인지와_받는_주소를_알리고_뜨지_않는다() {
     for (key, value) in [
         ("FERRY_THREADS_URL", "javascript:alert(1)"),
         ("FERRY_GITHUB_URL", "github.com/broco"),
@@ -80,6 +80,8 @@ fn 사이드바_링크가_웹_주소가_아니면_어느_설정인지_알리고_
         assert!(!output.status.success(), "{key}");
         let stderr = String::from_utf8_lossy(&output.stderr);
         assert!(stderr.contains(key), "{stderr}");
+        assert!(stderr.contains("http://"), "{stderr}");
+        assert!(stderr.contains("https://"), "{stderr}");
         assert!(!stderr.contains("DATABASE_URL"), "{stderr}");
     }
 }

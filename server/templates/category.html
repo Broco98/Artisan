@@ -3,7 +3,7 @@
 {% block title %}{{ category_name }} · {{ frame.blog_name }}{% endblock %}
 {% block content %}
 <div class="wrap wide">
-<nav class="path" aria-label="경로"><a href="/">홈</a>{% for crumb in frame.crumbs %}{% if let Some(href) = crumb.href %}{% call icons::icon("chevron-right", 13) %}{% endcall %}<a href="{{ href }}">{{ crumb.name }}</a>{% endif %}{% endfor %}</nav>
+<p class="path"><a href="/">홈</a>{% for crumb in frame.crumbs %}{% if let Some(href) = crumb.href %}{% call icons::icon("chevron-right", 13) %}{% endcall %}<a href="{{ href }}">{{ crumb.name }}</a>{% endif %}{% endfor %}</p>
 <h1 class="list-h1">{{ category_name }}</h1>
 {% if !sub_categories.is_empty() %}
 <div class="sec-h"><h2>하위 카테고리</h2> <span class="n">{{ sub_categories.len() }}</span></div>
