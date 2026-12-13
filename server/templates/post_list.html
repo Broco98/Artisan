@@ -1,4 +1,4 @@
-<ul class="post-list" data-post-list data-view="{{ list.view_name() }}" data-sort="{{ list.sort_name() }}" data-loaded="{{ list.loaded_pages }}">
+<ul class="post-list" data-post-list data-view="{{ list.view_name() }}" data-sort="{{ list.sort_name() }}" data-first="{{ list.first_page }}" data-loaded="{{ list.last_page }}">
 {% include "post_items.html" %}
 </ul>
 {% if list.more_href.is_some() || list.show_end %}

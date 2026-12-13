@@ -186,7 +186,8 @@ fn list_view(
         as_list: params.as_list,
         oldest_first: params.order == Order::Oldest,
         total,
-        loaded_pages: range.last,
+        first_page: range.first,
+        last_page: range.last,
         more_href: page
             .has_more
             .then(|| list_href(base, range.last + 1, params.order, params.as_list)),
@@ -347,7 +348,8 @@ async fn home(State(state): State<AppState>, RequestBlog(blog): RequestBlog) -> 
             as_list: false,
             oldest_first: false,
             total: services::reading::total_posts(&categories),
-            loaded_pages: 1,
+            first_page: 1,
+            last_page: 1,
             more_href: None,
             show_end: false,
             sort_href: String::new(),
