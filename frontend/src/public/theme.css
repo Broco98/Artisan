@@ -13,6 +13,7 @@
   --side-fg: light-dark(#3f3f46, #d4d4d8);
   --line: light-dark(#ebebed, #2a2a2f);
   --accent: light-dark(#0f9f6e, #34d399);
+  --accent-text: light-dark(#0a7d57, #34d399);
   --code: light-dark(#f7f7f8, #111113);
   --shadow:
     0 12px 36px light-dark(rgba(0, 0, 0, 0.14), rgba(0, 0, 0, 0.55)),
@@ -72,5 +73,5 @@ html:not([data-theme="dark"]) .theme-toggle .to-light {
   --body-line: var(--line);
   --body-soft: var(--soft);
   --body-code-bg: var(--code);
-  --body-link: var(--accent);
+  --body-link: var(--accent-text);
 }
