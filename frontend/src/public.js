@@ -109,8 +109,12 @@
   const SIDEBAR_MEMORY = 'ferry-sidebar'
 
   const sidebar = {
-    beforePaint() {
+    applyRemembered() {
       if (browserMemory.read(SIDEBAR_MEMORY) === 'closed') root.dataset.sidebar = 'closed'
+      else delete root.dataset.sidebar
+    },
+    beforePaint() {
+      sidebar.applyRemembered()
     },
     toggle() {
       const closing = root.dataset.sidebar !== 'closed'
@@ -132,6 +136,7 @@
         if (narrowScreen.matches) drawer.toggle()
         else sidebar.toggle()
       })
+      window.addEventListener('pageshow', () => sidebar.applyRemembered())
     },
   }
 
@@ -159,20 +164,20 @@
     busy: false,
     observer: null,
     state() {
-      const { view, sort, loaded } = postList.list.dataset
-      return { view, sort, loaded: Number(loaded) }
+      const { view, sort, first, loaded } = postList.list.dataset
+      return { view, sort, first: Number(first), loaded: Number(loaded) }
     },
     address(page, { view, sort, loaded }) {
       const pairs = []
       if (page > 1) pairs.push(`page=${page}`)
       if (sort === 'old') pairs.push('sort=old')
       if (view === 'list') pairs.push('view=list')
-      if (loaded > 1) pairs.push(`loaded=${loaded}`)
+      if (loaded > page) pairs.push(`loaded=${loaded}`)
       return pairs.length ? `${window.location.pathname}?${pairs.join('&')}` : window.location.pathname
     },
     remember() {
       const state = postList.state()
-      const url = postList.address(1, state)
+      const url = postList.address(state.first, state)
       window.history.replaceState(window.history.state, '', url)
     },
     showView(view) {

@@ -49,8 +49,8 @@ pub struct Setup {
     pub blog_name: String,
     pub blog_description: String,
     pub blog_tagline: String,
-    pub threads_url: String,
-    pub github_url: String,
+    pub threads_url: Option<&'static str>,
+    pub github_url: Option<&'static str>,
     pub public_url: String,
     pub fake_pages: Vec<SocketAddr>,
 }
@@ -62,8 +62,8 @@ impl Default for Setup {
             blog_name: BLOG_NAME.into(),
             blog_description: BLOG_DESCRIPTION.into(),
             blog_tagline: BLOG_TAGLINE.into(),
-            threads_url: String::new(),
-            github_url: String::new(),
+            threads_url: None,
+            github_url: None,
             public_url: "http://localhost:3000".into(),
             fake_pages: Vec::new(),
         }
@@ -346,8 +346,12 @@ async fn start(
         blog_name: setup.blog_name.clone(),
         blog_description: setup.blog_description.clone(),
         blog_tagline: setup.blog_tagline.clone(),
-        threads_url: setup.threads_url.clone(),
-        github_url: setup.github_url.clone(),
+        threads_url: setup
+            .threads_url
+            .map(|url| url.parse().expect("Threads 주소")),
+        github_url: setup
+            .github_url
+            .map(|url| url.parse().expect("GitHub 주소")),
         public_url: setup.public_url.parse().expect("서버 주소"),
         media_dir: media.path().to_owned(),
         admin_dir: admin.path().to_owned(),

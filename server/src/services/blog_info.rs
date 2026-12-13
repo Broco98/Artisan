@@ -19,8 +19,8 @@ pub struct BlogInfo {
     pub writing_days: usize,
     pub reading_minutes: u32,
     pub first_published_on: Option<NaiveDate>,
-    pub longest_streak_weeks: usize,
-    pub current_streak_weeks: usize,
+    pub longest_consecutive_publishing_weeks: usize,
+    pub current_consecutive_publishing_weeks: usize,
 }
 
 pub struct WritingRecordYear {
@@ -87,14 +87,18 @@ pub async fn with_writing_record(
             published_posts: published_on_day.get(&date).copied().unwrap_or(0),
         })
         .collect();
-    let weeks: BTreeSet<NaiveDate> = posts.iter().map(|p| week_of(p.published_on)).collect();
+    let publishing_weeks: BTreeSet<NaiveDate> =
+        posts.iter().map(|p| week_of(p.published_on)).collect();
     let info = BlogInfo {
         public_posts: posts.len(),
         writing_days,
         reading_minutes: posts.iter().map(|p| p.reading_minutes).sum(),
         first_published_on: posts.iter().map(|p| p.published_on).min(),
-        longest_streak_weeks: longest_streak(&weeks),
-        current_streak_weeks: current_streak(&weeks, today),
+        longest_consecutive_publishing_weeks: longest_consecutive_publishing(&publishing_weeks),
+        current_consecutive_publishing_weeks: current_consecutive_publishing(
+            &publishing_weeks,
+            today,
+        ),
     };
     let record = WritingRecordYear {
         days,
@@ -123,11 +127,11 @@ fn week_of(date: NaiveDate) -> NaiveDate {
     date - Days::new(u64::from(date.weekday().num_days_from_monday()))
 }
 
-fn longest_streak(weeks: &BTreeSet<NaiveDate>) -> usize {
+fn longest_consecutive_publishing(publishing_weeks: &BTreeSet<NaiveDate>) -> usize {
     let mut longest = 0;
     let mut run = 0;
     let mut previous: Option<NaiveDate> = None;
-    for &week in weeks {
+    for &week in publishing_weeks {
         run = if previous.is_some_and(|p| p + WEEK == week) {
             run + 1
         } else {
@@ -139,15 +143,18 @@ fn longest_streak(weeks: &BTreeSet<NaiveDate>) -> usize {
     longest
 }
 
-fn current_streak(weeks: &BTreeSet<NaiveDate>, today: NaiveDate) -> usize {
+fn current_consecutive_publishing(
+    publishing_weeks: &BTreeSet<NaiveDate>,
+    today: NaiveDate,
+) -> usize {
     let this_week = week_of(today);
-    let mut week = if weeks.contains(&this_week) {
+    let mut week = if publishing_weeks.contains(&this_week) {
         this_week
     } else {
         this_week - WEEK
     };
     let mut run = 0;
-    while weeks.contains(&week) {
+    while publishing_weeks.contains(&week) {
         run += 1;
         week = week - WEEK;
     }

@@ -110,7 +110,7 @@
   height: 26px;
   border-radius: 6px;
   background: var(--bg);
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.1);
+  box-shadow: var(--thumb-shadow);
   transition: transform 0.2s cubic-bezier(0.3, 0.7, 0.4, 1);
 }
 
@@ -180,7 +180,7 @@
 
 .cover.img {
   padding: 0;
-  background: #f8f8f6 center / contain no-repeat;
+  background: var(--cover-image-bg) center / contain no-repeat;
   filter: var(--cover-image-filter);
 }
 
@@ -211,33 +211,33 @@
 }
 
 .cover-color-0 {
-  --cover-bg: light-dark(#fdf0e6, #351e19);
-  --cover-fg: light-dark(#9a3412, #dcb8ac);
+  --cover-bg: var(--cover-0-bg);
+  --cover-fg: var(--cover-0-fg);
 }
 
 .cover-color-1 {
-  --cover-bg: light-dark(#e6f6fb, #162c35);
-  --cover-fg: light-dark(#0e7490, #abced8);
+  --cover-bg: var(--cover-1-bg);
+  --cover-fg: var(--cover-1-fg);
 }
 
 .cover-color-2 {
-  --cover-bg: light-dark(#e7f6ee, #182921);
-  --cover-fg: light-dark(#166534, #adc9b8);
+  --cover-bg: var(--cover-2-bg);
+  --cover-fg: var(--cover-2-fg);
 }
 
 .cover-color-3 {
-  --cover-bg: light-dark(#e8f0fe, #19213c);
-  --cover-fg: light-dark(#1e40af, #b0bce3);
+  --cover-bg: var(--cover-3-bg);
+  --cover-fg: var(--cover-3-fg);
 }
 
 .cover-color-4 {
-  --cover-bg: light-dark(#f1ecfb, #271a3d);
-  --cover-fg: light-dark(#5b21b6, #c6b1e5);
+  --cover-bg: var(--cover-4-bg);
+  --cover-fg: var(--cover-4-fg);
 }
 
 .cover-color-5 {
-  --cover-bg: light-dark(#fbecf1, #351826);
-  --cover-fg: light-dark(#9d174d, #ddaec1);
+  --cover-bg: var(--cover-5-bg);
+  --cover-fg: var(--cover-5-fg);
 }
 
 .card-b {

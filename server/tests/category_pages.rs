@@ -120,11 +120,33 @@ async fn 카테고리_글_목록은_경로와_하위_카테고리_구역과_글_
     assert_eq!(top.texts("main .sec-h h2"), ["하위 카테고리", "글"]);
     assert_eq!(top.texts("main .sec-h .n"), ["2", "3"]);
     assert_eq!(top.texts("main a.sub"), ["Rust 1", "Go 1"]);
-    assert_eq!(top.texts("main nav.path a"), ["홈"]);
+    assert_eq!(top.texts("main .path a"), ["홈"]);
     assert_eq!(sub.texts("main .sec-h h2"), ["글"]);
     assert_eq!(sub.texts("main .sec-h .n"), ["1"]);
-    assert_eq!(sub.texts("main nav.path a"), ["홈", "개발"]);
+    assert_eq!(sub.texts("main .path a"), ["홈", "개발"]);
     assert!(!top.text().contains("글 3개"));
+}
+
+#[sqlx::test]
+async fn 카테고리_글_목록의_경로는_위쪽_막대의_경로와_이름이_겹치지_않는다(
+    pool: PgPool,
+) {
+    let h = Harness::new(pool).await;
+    let owner = h.log_in().await;
+    let dev = 카테고리(&h, &owner, "개발").await;
+    let rust = 하위_카테고리(&h, &owner, "Rust", &dev).await;
+    공개_글(&h, &owner, "소유권", &rust).await;
+
+    for path in ["/categories/1", "/categories/2"] {
+        let page = h.get(path).await.page();
+
+        assert_eq!(
+            page.attrs("nav[aria-label='경로']", "aria-label").len(),
+            1,
+            "{path}: {}",
+            page.source
+        );
+    }
 }
 
 #[sqlx::test]

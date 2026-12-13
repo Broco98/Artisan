@@ -6,7 +6,16 @@ const LIGHT_BACKGROUND = 'rgb(255, 255, 255)'
 const DARK_BACKGROUND = 'rgb(22, 22, 24)'
 const DARK_SIDEBAR = 'rgb(28, 28, 31)'
 
-async function publishedPosts(page: Page, label: string, titles: string[]): Promise<number[]> {
+const plainParagraph = (title: string): object[] => [
+  { type: 'paragraph', content: [{ type: 'text', text: `${title} 본문` }] },
+]
+
+async function publishedPosts(
+  page: Page,
+  label: string,
+  titles: string[],
+  content: (title: string) => object[] = plainParagraph,
+): Promise<number[]> {
   const loggedIn = await page.request.post('/api/session', { headers, data: { password: E2E.password } })
   expect(loggedIn.ok(), await loggedIn.text()).toBe(true)
   const category = await page.request.post('/api/categories', { headers, data: { name: label } })
@@ -17,7 +26,7 @@ async function publishedPosts(page: Page, label: string, titles: string[]): Prom
     const created = await page.request.post('/api/posts', { headers })
     expect(created.status()).toBe(201)
     const post = (await created.json()) as { id: string; version: number }
-    const body = { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: `${title} 본문` }] }] }
+    const body = { type: 'doc', content: content(title) }
     const saved = await page.request.put(`/api/posts/${post.id}`, {
       headers,
       data: { title, body, category_id: categoryId, version: post.version },
@@ -72,6 +81,44 @@ test('어두운 테마로 바꾸면 그 브라우저가 기억해서, 다른 글
   await page.reload()
   await expect(body).toHaveCSS('background-color', LIGHT_BACKGROUND)
 })
+
+function relativeLuminance(color: string): number {
+  const channels = (color.match(/[\d.]+/g) ?? []).slice(0, 3).map((value) => Number(value) / 255)
+  const [r, g, b] = channels.map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4))
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b
+}
+
+function contrast(foreground: string, background: string): number {
+  const [lighter, darker] = [relativeLuminance(foreground), relativeLuminance(background)].sort((a, b) => b - a)
+  return (lighter + 0.05) / (darker + 0.05)
+}
+
+const paragraphWithLink = (title: string) => [
+  {
+    type: 'paragraph',
+    content: [
+      { type: 'text', text: `${title}에서 ` },
+      { type: 'text', text: '링크', marks: [{ type: 'link', attrs: { href: 'https://example.com/' } }] },
+      { type: 'text', text: '로 간다' },
+    ],
+  },
+]
+
+for (const scheme of ['light', 'dark'] as const) {
+  test(`${scheme === 'light' ? '밝은' : '어두운'} 테마에서 강조색 글자(본문 링크, 머리 카테고리 경로)는 바탕과 4.5:1 이상이다`, async ({
+    page,
+  }) => {
+    const [number] = await publishedPosts(page, `강조색 글자 ${scheme}`, ['링크가 있는 글'], paragraphWithLink)
+    await page.emulateMedia({ colorScheme: scheme })
+    await page.goto(`/posts/${number}`)
+    const background = await page.locator('body').evaluate((body) => getComputedStyle(body).backgroundColor)
+
+    for (const text of [page.locator('.post-body a').first(), page.locator('article header p a').first()]) {
+      const color = await text.evaluate((element) => getComputedStyle(element).color)
+      expect(contrast(color, background), `${color} / ${background}`).toBeGreaterThanOrEqual(4.5)
+    }
+  })
+}
 
 test('기기 설정이 어두우면 처음부터 어둡고, 단추는 라이트 모드로 바꾼다', async ({ page }) => {
   await page.emulateMedia({ colorScheme: 'dark' })

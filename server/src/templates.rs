@@ -1,7 +1,10 @@
 use askama::Template;
 use chrono::{Datelike, NaiveDate};
 
-use crate::services::blog_info::{BlogInfo, WritingRecordYear};
+use crate::{
+    config::WebAddress,
+    services::blog_info::{BlogInfo, WritingRecordYear},
+};
 
 pub const PUBLIC_CSS: &str = include_str!("../static/public.css");
 pub const PUBLIC_JS: &str = include_str!("../../frontend/src/public.js");
@@ -39,8 +42,8 @@ pub const FRAME_IDS: [&str; 4] = ["sidebar", "side-recent-title", "content", "me
 pub struct Frame {
     pub blog_name: String,
     pub tagline: String,
-    pub threads_url: String,
-    pub github_url: String,
+    pub threads_url: Option<WebAddress>,
+    pub github_url: Option<WebAddress>,
     pub at_home: bool,
     pub at_all_posts: bool,
     pub total_posts: i64,
@@ -55,7 +58,7 @@ impl Frame {
     }
 
     pub fn has_links(&self) -> bool {
-        !self.threads_url.is_empty() || !self.github_url.is_empty()
+        self.threads_url.is_some() || self.github_url.is_some()
     }
 }
 
@@ -107,8 +110,14 @@ pub fn blog_info_items(info: &BlogInfo, today: NaiveDate) -> Vec<BlogInfoItem> {
             info.first_published_on
                 .map_or_else(|| "—".to_owned(), |date| list_date(date, today)),
         ),
-        item("최장 연속 발행", format!("{}주", info.longest_streak_weeks)),
-        item("지금 연속 발행", format!("{}주", info.current_streak_weeks)),
+        item(
+            "최장 연속 발행",
+            format!("{}주", info.longest_consecutive_publishing_weeks),
+        ),
+        item(
+            "지금 연속 발행",
+            format!("{}주", info.current_consecutive_publishing_weeks),
+        ),
     ]
 }
 
@@ -213,7 +222,8 @@ pub struct PostListView {
     pub as_list: bool,
     pub oldest_first: bool,
     pub total: i64,
-    pub loaded_pages: u32,
+    pub first_page: u32,
+    pub last_page: u32,
     pub more_href: Option<String>,
     pub show_end: bool,
     pub sort_href: String,

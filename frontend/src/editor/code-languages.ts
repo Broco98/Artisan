@@ -23,3 +23,7 @@ export const CODE_LANGUAGES = [
 ] as const
 
 export type CodeLanguage = (typeof CODE_LANGUAGES)[number]
+
+export function isCodeLanguage(language: unknown): language is CodeLanguage {
+  return (CODE_LANGUAGES as readonly unknown[]).includes(language)
+}

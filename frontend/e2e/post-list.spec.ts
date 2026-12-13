@@ -101,6 +101,30 @@ test('글을 열었다가 뒤로 가면 받은 글과 스크롤 위치가 그대
   await expect.poll(() => page.evaluate((expected) => Math.abs(window.scrollY - expected), before)).toBeLessThan(8)
 })
 
+test('중간 묶음으로 들어와 이어 받은 뒤 글을 열었다가 뒤로 가면, 그 묶음부터 받은 글과 스크롤 위치가 그대로다', async ({
+  page,
+}) => {
+  await publishMany(page, '중간부터 뒤로 가기', POSTS)
+  await page.goto('/posts?page=2')
+  await expect(items(page)).toHaveCount(20)
+  const firstHref = await items(page).first().locator('.card').getAttribute('href')
+  await scrollToEnd(page)
+  await expect(items(page)).toHaveCount(40)
+  await expect(page).toHaveURL(/\/posts\?page=2&loaded=3$/)
+  const target = items(page).nth(35)
+  await target.scrollIntoViewIfNeeded()
+  const before = await page.evaluate(() => window.scrollY)
+  const href = await target.locator('.card').getAttribute('href')
+
+  await target.locator('.card').click()
+  await expect(page).toHaveURL(href ?? '')
+  await page.goBack()
+
+  await expect(items(page)).toHaveCount(40)
+  await expect(items(page).first().locator('.card')).toHaveAttribute('href', firstHref ?? '')
+  await expect.poll(() => page.evaluate((expected) => Math.abs(window.scrollY - expected), before)).toBeLessThan(8)
+})
+
 test('자바스크립트를 끈 브라우저에서는 더 보기로 다음 20편을 보고, 정렬과 보기가 이어진다', async ({
   page,
   browser,

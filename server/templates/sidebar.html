@@ -13,8 +13,8 @@
 {% endif %}
 {% if frame.has_links() %}
 <div class="profile-links">
-{% if !frame.threads_url.is_empty() %}<a class="ibtn" href="{{ frame.threads_url }}" aria-label="Threads" title="Threads">{% call icons::icon("at", 17) %}{% endcall %}</a>{% endif %}
-{% if !frame.github_url.is_empty() %}<a class="ibtn" href="{{ frame.github_url }}" aria-label="GitHub" title="GitHub">{% call icons::icon("code", 17) %}{% endcall %}</a>{% endif %}
+{% if let Some(url) = frame.threads_url %}<a class="ibtn" href="{{ url }}" aria-label="Threads" title="Threads">{% call icons::icon("at", 17) %}{% endcall %}</a>{% endif %}
+{% if let Some(url) = frame.github_url %}<a class="ibtn" href="{{ url }}" aria-label="GitHub" title="GitHub">{% call icons::icon("code", 17) %}{% endcall %}</a>{% endif %}
 </div>
 {% endif %}
 </div>

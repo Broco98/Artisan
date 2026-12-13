@@ -186,7 +186,8 @@ fn list_view(
         as_list: params.as_list,
         oldest_first: params.order == Order::Oldest,
         total,
-        loaded_pages: range.last,
+        first_page: range.first,
+        last_page: range.last,
         more_href: page
             .has_more
             .then(|| list_href(base, range.last + 1, params.order, params.as_list)),
@@ -347,7 +348,8 @@ async fn home(State(state): State<AppState>, RequestBlog(blog): RequestBlog) -> 
             as_list: false,
             oldest_first: false,
             total: services::reading::total_posts(&categories),
-            loaded_pages: 1,
+            first_page: 1,
+            last_page: 1,
             more_href: None,
             show_end: false,
             sort_href: String::new(),
@@ -409,7 +411,12 @@ async fn post(
         let title = templates::post_title(&post.title);
         let categories = services::reading::categories(&state.pool, blog).await?;
         let category = services::reading::find_category(&categories, post.category_number)
-            .ok_or(PageError::Internal)?;
+            .ok_or_else(|| {
+                ApiError::internal(format!(
+                    "글 {number}의 카테고리 {}가 독자 카테고리에 없다",
+                    post.category_number
+                ))
+            })?;
         let category_path: Vec<CategoryLink> =
             services::reading::category_path(&categories, post.category_number)
                 .into_iter()

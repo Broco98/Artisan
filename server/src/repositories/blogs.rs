@@ -3,7 +3,7 @@ use sqlx::PgExecutor;
 use uuid::Uuid;
 
 use super::BlogId;
-use crate::models::BlogProfile;
+use crate::{config::WebAddress, models::BlogProfile};
 
 pub async fn first(db: impl PgExecutor<'_>) -> sqlx::Result<Option<BlogId>> {
     let id = sqlx::query_scalar!("SELECT id FROM blogs ORDER BY created_at, id LIMIT 1")
@@ -13,13 +13,33 @@ pub async fn first(db: impl PgExecutor<'_>) -> sqlx::Result<Option<BlogId>> {
 }
 
 pub async fn profile(db: impl PgExecutor<'_>, blog: BlogId) -> sqlx::Result<BlogProfile> {
-    sqlx::query_as!(
-        BlogProfile,
+    let row = sqlx::query!(
         "SELECT name, description, tagline, threads_url, github_url FROM blogs WHERE id = $1",
         blog.as_uuid(),
     )
     .fetch_one(db)
-    .await
+    .await?;
+    Ok(BlogProfile {
+        name: row.name,
+        description: row.description,
+        tagline: row.tagline,
+        threads_url: stored_link_address(&row.threads_url)?,
+        github_url: stored_link_address(&row.github_url)?,
+    })
+}
+
+fn stored_link_address(stored: &str) -> sqlx::Result<Option<WebAddress>> {
+    if stored.is_empty() {
+        return Ok(None);
+    }
+    stored
+        .parse()
+        .map(Some)
+        .map_err(|e| sqlx::Error::Decode(Box::new(e)))
+}
+
+fn link_to_store(address: Option<&WebAddress>) -> &str {
+    address.map_or("", WebAddress::as_str)
 }
 
 pub async fn set_profile(
@@ -35,8 +55,8 @@ pub async fn set_profile(
         profile.name,
         profile.description,
         profile.tagline,
-        profile.threads_url,
-        profile.github_url,
+        link_to_store(profile.threads_url.as_ref()),
+        link_to_store(profile.github_url.as_ref()),
     )
     .execute(db)
     .await?;
@@ -67,8 +87,8 @@ pub async fn insert(
         profile.name,
         profile.description,
         profile.tagline,
-        profile.threads_url,
-        profile.github_url,
+        link_to_store(profile.threads_url.as_ref()),
+        link_to_store(profile.github_url.as_ref()),
         now,
     )
     .execute(db)

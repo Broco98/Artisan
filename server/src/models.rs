@@ -2,6 +2,7 @@ use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 use uuid::Uuid;
 
+use crate::config::WebAddress;
 pub use crate::repositories::BlogId;
 
 mod card;
@@ -14,8 +15,8 @@ pub struct BlogProfile {
     pub name: String,
     pub description: String,
     pub tagline: String,
-    pub threads_url: String,
-    pub github_url: String,
+    pub threads_url: Option<WebAddress>,
+    pub github_url: Option<WebAddress>,
 }
 
 #[derive(Debug, Clone)]

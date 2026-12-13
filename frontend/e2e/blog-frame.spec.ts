@@ -122,6 +122,29 @@ test('넓은 화면에서 사이드바를 접으면 다른 화면으로 가도 �
   await wide.close()
 })
 
+test('넓은 화면에서 다른 화면이 사이드바를 접은 뒤 브라우저가 앞 화면을 되살리면(pageshow), 그 화면도 접힌다', async ({
+  page,
+  browser,
+  baseURL,
+}) => {
+  const shelf = await shelfWithPost(page, '되살려도 접힘')
+  const wide = await browser.newContext({ baseURL, viewport: { width: 1280, height: 800 } })
+  const before = await wide.newPage()
+  await before.goto('/')
+  const categories = before.getByRole('navigation', { name: '카테고리' })
+  await expect(categories).toBeVisible()
+  const other = await wide.newPage()
+  await other.goto(`/categories/${shelf.parentNumber}`)
+  await other.getByRole('button', { name: '사이드바 접기' }).click()
+  await expect(other.getByRole('navigation', { name: '카테고리' })).toBeHidden()
+
+  await before.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true })))
+
+  await expect(categories).toBeHidden()
+  await expect(before.getByRole('button', { name: '사이드바 펼치기' })).toBeVisible()
+  await wide.close()
+})
+
 test('글 페이지 맨 위에서는 위쪽 막대에 경로가 없고, 스크롤해 제목이 가려지면 경로가 나타난다', async ({ page }) => {
   const shelf = await shelfWithPost(page, '경로')
   await page.goto(`/posts/${shelf.postNumber}`)
