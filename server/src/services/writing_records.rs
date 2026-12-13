@@ -8,7 +8,6 @@ use crate::{
     repositories,
 };
 
-#[derive(PartialEq)]
 pub struct PostText<'a> {
     pub title: &'a str,
     pub body: &'a [Block],
@@ -20,27 +19,16 @@ impl PostText<'_> {
     }
 }
 
-pub async fn record_edit(
-    conn: &mut PgConnection,
-    clock: &dyn Clock,
-    blog: BlogId,
-    before: PostText<'_>,
-    after: PostText<'_>,
-) -> Result<(), ApiError> {
-    if before == after {
-        return Ok(());
-    }
-    let amount = before.characters().abs_diff(after.characters());
-    let amount = i64::try_from(amount).map_err(ApiError::internal)?;
-    repositories::writing_records::add(conn, blog, clock.today(), amount).await?;
-    Ok(())
-}
-
 pub async fn record_publish(
     conn: &mut PgConnection,
     clock: &dyn Clock,
     blog: BlogId,
+    published_before: Option<PostText<'_>>,
+    published_now: PostText<'_>,
 ) -> Result<(), ApiError> {
-    repositories::writing_records::add(conn, blog, clock.today(), 0).await?;
+    let before = published_before.map_or(0, |text| text.characters());
+    let amount = before.abs_diff(published_now.characters());
+    let amount = i64::try_from(amount).map_err(ApiError::internal)?;
+    repositories::writing_records::add(conn, blog, clock.today(), amount).await?;
     Ok(())
 }

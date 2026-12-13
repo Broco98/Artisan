@@ -108,6 +108,28 @@ pub async fn lock(
     .await
 }
 
+pub struct PublishedTextRow {
+    pub title: String,
+    pub body: Value,
+}
+
+pub async fn published_text(
+    db: impl PgExecutor<'_>,
+    blog: BlogId,
+    id: Uuid,
+) -> sqlx::Result<Option<PublishedTextRow>> {
+    sqlx::query_as!(
+        PublishedTextRow,
+        r#"SELECT published_title AS "title!", published_body AS "body!"
+           FROM posts
+           WHERE blog_id = $1 AND id = $2 AND published_body IS NOT NULL"#,
+        blog.as_uuid(),
+        id,
+    )
+    .fetch_optional(db)
+    .await
+}
+
 pub async fn publish(
     db: impl PgExecutor<'_>,
     blog: BlogId,

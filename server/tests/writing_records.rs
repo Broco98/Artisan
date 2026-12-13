@@ -15,6 +15,30 @@ async fn 고친다(h: &Harness, owner: &Session, post: &Value, title: &str, body
     reply.json()
 }
 
+async fn 공개한다(h: &Harness, owner: &Session, post: &Value) -> Value {
+    let reply = 발행한다(h, owner, post).await;
+    assert_eq!(reply.status, StatusCode::OK, "{}", reply.text());
+    reply.json()
+}
+
+async fn 고쳐서_다시_발행한다(
+    h: &Harness,
+    owner: &Session,
+    post: &Value,
+    title: &str,
+    body: Value,
+) -> Value {
+    let post = 고친다(h, owner, post, title, body).await;
+    공개한다(h, owner, &post).await
+}
+
+async fn 빈_공개_글(h: &Harness, owner: &Session, category: &str) -> Value {
+    let post = 새_초안(h, owner).await;
+    let reply = 글을_저장한다(h, owner, &post, json!({ "category_id": category })).await;
+    assert_eq!(reply.status, StatusCode::OK, "{}", reply.text());
+    공개한다(h, owner, &reply.json()).await
+}
+
 fn 기록_칸(page: &Page) -> Vec<(String, String)> {
     page.attrs("main .record-cells i", "title")
         .into_iter()
@@ -53,86 +77,107 @@ async fn 숨긴다(h: &Harness, owner: &Session, post: &Value) {
 }
 
 #[sqlx::test]
-async fn 같은_날_두_번_고치면_그날의_쓴_양에_쌓인다(pool: PgPool) {
+async fn 비공개_글은_몇_번을_고쳐도_글쓰기_기록에_남지_않는다(pool: PgPool) {
     let h = Harness::new(pool).await;
     let owner = h.log_in().await;
     let post = 새_초안(&h, &owner).await;
 
-    let post = 고친다(&h, &owner, &post, "", 글자_본문(200)).await;
+    let post = 고친다(&h, &owner, &post, "나만 보는 문서", 글자_본문(6_000)).await;
+    h.clock.advance(chrono::TimeDelta::hours(3));
+    고친다(&h, &owner, &post, "나만 보는 문서", 글자_본문(10)).await;
+
+    assert_eq!(그날(&h, "12월 4일").await, 칸("level-0", "기록 없음"));
+    assert_eq!(
+        요약_줄(&h).await,
+        "지난 1년 동안 0일 글을 썼고, 0편을 발행했어요"
+    );
+}
+
+#[sqlx::test]
+async fn 공개_글을_고쳐도_다시_발행하기_전에는_글쓰기_기록에_남지_않는다(
+    pool: PgPool,
+) {
+    let h = Harness::new(pool).await;
+    let owner = h.log_in().await;
+    let category = 카테고리(&h, &owner, "개발").await;
+    h.clock.set("2026-12-01T10:00:00+09:00");
+    let post = 본문을_쓴_공개_글(&h, &owner, &category, 10).await;
+    h.clock.set(CLOCK_START);
+
+    let post = 고친다(&h, &owner, &post, "글", 글자_본문(6_010)).await;
+    assert_eq!(그날(&h, "12월 4일").await, 칸("level-0", "기록 없음"));
+    공개한다(&h, &owner, &post).await;
+
+    assert_eq!(그날(&h, "12월 4일").await, 칸("level-4", "글을 썼어요"));
+}
+
+#[sqlx::test]
+async fn 다시_발행하면_사이의_저장과_상관없이_이전_발행본과_달라진_글자_수를_그날에_쌓는다(
+    pool: PgPool,
+) {
+    let h = Harness::new(pool).await;
+    let owner = h.log_in().await;
+    let category = 카테고리(&h, &owner, "개발").await;
+    h.clock.set("2026-12-01T10:00:00+09:00");
+    let post = 빈_공개_글(&h, &owner, &category).await;
+    h.clock.set(CLOCK_START);
+
+    let post = 고친다(&h, &owner, &post, "", 글자_본문(6_000)).await;
+    let post = 고쳐서_다시_발행한다(&h, &owner, &post, "", 글자_본문(150)).await;
     assert_eq!(그날(&h, "12월 4일").await, 칸("level-1", "글을 썼어요"));
     h.clock.advance(chrono::TimeDelta::hours(3));
-    고친다(&h, &owner, &post, "", 글자_본문(300)).await;
+    고쳐서_다시_발행한다(&h, &owner, &post, "", 글자_본문(300)).await;
 
     assert_eq!(그날(&h, "12월 4일").await, 칸("level-2", "글을 썼어요"));
 }
 
 #[sqlx::test]
-async fn 날짜는_한국_시간으로_나눠_utc_14시_59분과_15시의_저장은_다른_날이다(
+async fn 날짜는_한국_시간으로_나눠_utc_14시_59분과_15시의_발행은_다른_날이다(
     pool: PgPool,
 ) {
     let h = Harness::new(pool).await;
     let owner = h.log_in().await;
-    let post = 새_초안(&h, &owner).await;
+    let category = 카테고리(&h, &owner, "개발").await;
+    h.clock.set("2026-12-01T10:00:00+09:00");
+    let post = 빈_공개_글(&h, &owner, &category).await;
 
     h.clock.set("2026-12-04T14:59:00Z");
-    let post = 고친다(&h, &owner, &post, "", 본문("하나")).await;
+    let post = 고쳐서_다시_발행한다(&h, &owner, &post, "", 본문("하나")).await;
     h.clock.set("2026-12-04T15:00:00Z");
-    고친다(&h, &owner, &post, "", 본문("하나 둘셋")).await;
+    고쳐서_다시_발행한다(&h, &owner, &post, "", 본문("하나 둘셋")).await;
 
     assert_eq!(그날(&h, "12월 4일").await, 칸("level-1", "글을 썼어요"));
     assert_eq!(그날(&h, "12월 5일").await, 칸("level-1", "글을 썼어요"));
 }
 
 #[sqlx::test]
-async fn 제목과_본문이_그대로인_저장은_남지_않는다(pool: PgPool) {
-    let h = Harness::new(pool).await;
-    let owner = h.log_in().await;
-    let category = 카테고리(&h, &owner, "개발").await;
-    let post = 새_초안(&h, &owner).await;
-
-    let reply = 글을_저장한다(&h, &owner, &post, json!({})).await;
-    assert_eq!(reply.status, StatusCode::OK, "{}", reply.text());
-    let reply = 글을_저장한다(
-        &h,
-        &owner,
-        &reply.json(),
-        json!({ "category_id": category }),
-    )
-    .await;
-    assert_eq!(reply.status, StatusCode::OK, "{}", reply.text());
-
-    assert_eq!(그날(&h, "12월 4일").await, 칸("level-0", "기록 없음"));
-}
-
-#[sqlx::test]
-async fn 글자_수는_같은데_내용이_바뀐_저장은_쓴_양_0으로_그날을_남긴다(
+async fn 달라진_글자가_없어도_다시_발행한_날은_글_쓴_날로_남는다(
     pool: PgPool,
 ) {
     let h = Harness::new(pool).await;
     let owner = h.log_in().await;
-    let post = 새_초안(&h, &owner).await;
-    let post = 고친다(&h, &owner, &post, "제목", 본문("가나")).await;
+    let category = 카테고리(&h, &owner, "개발").await;
+    h.clock.set("2026-12-01T10:00:00+09:00");
+    let post = 본문을_쓴_공개_글(&h, &owner, &category, 10).await;
+    h.clock.set(CLOCK_START);
 
-    h.clock.set("2026-12-05T10:00:00+09:00");
-    let post = 고친다(&h, &owner, &post, "제목", 본문("다라")).await;
-    h.clock.set("2026-12-06T10:00:00+09:00");
-    let 굵게 = json!({ "type": "doc", "content": [{ "type": "paragraph", "content": [
-        { "type": "text", "text": "다라", "marks": [{ "type": "bold" }] }
-    ] }] });
-    고친다(&h, &owner, &post, "제목", 굵게).await;
+    공개한다(&h, &owner, &post).await;
 
-    assert_eq!(그날(&h, "12월 5일").await, 칸("level-1", "글을 썼어요"));
-    assert_eq!(그날(&h, "12월 6일").await, 칸("level-1", "글을 썼어요"));
+    assert_eq!(그날(&h, "12월 4일").await, 칸("level-1", "글을 썼어요"));
 }
 
 #[sqlx::test]
-async fn 글을_줄이면_줄인_글자_수만큼_쓴_양에_더한다(pool: PgPool) {
+async fn 다시_발행할_때_글을_줄이면_줄인_글자_수만큼_쓴_양에_더한다(
+    pool: PgPool,
+) {
     let h = Harness::new(pool).await;
     let owner = h.log_in().await;
-    let post = 새_초안(&h, &owner).await;
+    let category = 카테고리(&h, &owner, "개발").await;
+    h.clock.set("2026-12-01T10:00:00+09:00");
+    let post = 본문을_쓴_공개_글(&h, &owner, &category, 400).await;
+    h.clock.set(CLOCK_START);
 
-    let post = 고친다(&h, &owner, &post, "", 글자_본문(200)).await;
-    고친다(&h, &owner, &post, "", 글자_본문(100)).await;
+    고쳐서_다시_발행한다(&h, &owner, &post, "글", 글자_본문(100)).await;
 
     assert_eq!(그날(&h, "12월 4일").await, 칸("level-2", "글을 썼어요"));
 }
@@ -167,11 +212,12 @@ fn 모든_블록과_채우는_문단(image: &Value, filler: usize) -> Value {
 }
 
 #[sqlx::test]
-async fn 코드_블록과_표_칸과_그림_캡션까지_본문의_모든_글자를_센다(
+async fn 코드_블록과_표_칸과_그림_캡션까지_발행본의_모든_글자를_센다(
     pool: PgPool,
 ) {
     let h = Harness::new(pool).await;
     let owner = h.log_in().await;
+    let category = 카테고리(&h, &owner, "개발").await;
     let image = 올린_그림(&h, &owner, "ownership.png").await;
     let 머리 = 2;
     let 목록 = 2 + 1;
@@ -180,24 +226,23 @@ async fn 코드_블록과_표_칸과_그림_캡션까지_본문의_모든_글자
     let 표 = 1 + 3;
     let 캡션 = 2;
     let 모든_블록의_글자 = 머리 + 목록 + 인용과_콜아웃 + 코드 + 표 + 캡션;
+    h.clock.set("2026-12-01T10:00:00+09:00");
+    let first = 빈_공개_글(&h, &owner, &category).await;
+    let second = 빈_공개_글(&h, &owner, &category).await;
 
     h.clock.set("2026-12-03T10:00:00+09:00");
-    let post = 새_초안(&h, &owner).await;
     let body = 모든_블록과_채우는_문단(&image, 299 - 모든_블록의_글자);
-    고친다(&h, &owner, &post, "", body).await;
+    고쳐서_다시_발행한다(&h, &owner, &first, "", body).await;
     h.clock.set(CLOCK_START);
-    let post = 새_초안(&h, &owner).await;
     let body = 모든_블록과_채우는_문단(&image, 300 - 모든_블록의_글자);
-    고친다(&h, &owner, &post, "", body).await;
+    고쳐서_다시_발행한다(&h, &owner, &second, "", body).await;
 
     assert_eq!(그날(&h, "12월 3일").await, 칸("level-1", "글을 썼어요"));
     assert_eq!(그날(&h, "12월 4일").await, 칸("level-2", "글을 썼어요"));
 }
 
 #[sqlx::test]
-async fn 발행하면_쓴_양_0으로_그날을_남기고_비공개로_바꿔도_그날은_남는다(
-    pool: PgPool,
-) {
+async fn 발행한_날은_비공개로_바꿔도_글쓰기_기록에_남는다(pool: PgPool) {
     let h = Harness::new(pool).await;
     let owner = h.log_in().await;
     let category = 카테고리(&h, &owner, "개발").await;
@@ -206,54 +251,34 @@ async fn 발행하면_쓴_양_0으로_그날을_남기고_비공개로_바꿔도
     let post = 글을_저장한다(&h, &owner, &post, edit).await.json();
 
     h.clock.set("2026-12-05T10:00:00+09:00");
-    let reply = 발행한다(&h, &owner, &post).await;
+    let post = 공개한다(&h, &owner, &post).await;
 
-    assert_eq!(reply.status, StatusCode::OK, "{}", reply.text());
+    assert_eq!(그날(&h, "12월 4일").await, 칸("level-0", "기록 없음"));
     assert_eq!(
         그날(&h, "12월 5일").await,
         칸("level-3 published", "글을 쓰고 1편 발행")
     );
-    숨긴다(&h, &owner, &reply.json()).await;
+    숨긴다(&h, &owner, &post).await;
     assert_eq!(그날(&h, "12월 5일").await, 칸("level-1", "글을 썼어요"));
 }
 
 #[sqlx::test]
-async fn 거절된_저장과_발행은_기록을_남기지_않는다(pool: PgPool) {
+async fn 거절된_발행은_기록을_남기지_않는다(pool: PgPool) {
     let h = Harness::new(pool).await;
     let owner = h.log_in().await;
     let category = 카테고리(&h, &owner, "개발").await;
     let draft = 새_초안(&h, &owner).await;
     let post = 새_초안(&h, &owner).await;
-    let moved = 글을_저장한다(&h, &owner, &post, json!({ "category_id": category })).await;
-    assert_eq!(moved.status, StatusCode::OK, "{}", moved.text());
-    let 쓴_글 = json!({ "title": "쓴 제목", "body": 본문("쓴 본문") });
-    let 모르는_블록 = json!({ "type": "doc", "content": [{ "type": "taskList", "content": [] }] });
-    let mut 없는_글 = post.clone();
+    let 쓴_글 = json!({ "title": "쓴 제목", "body": 본문("쓴 본문"), "category_id": category });
+    let saved = 글을_저장한다(&h, &owner, &post, 쓴_글).await;
+    assert_eq!(saved.status, StatusCode::OK, "{}", saved.text());
+    let mut 없는_글 = saved.json();
     없는_글["id"] = json!("01936f1e-0000-7000-8000-000000000000");
-    let mut 쓴_글_없는_카테고리 = 쓴_글.clone();
-    쓴_글_없는_카테고리["category_id"] = json!("01936f1e-0000-7000-8000-000000000000");
-    let mut 쓴_글_모르는_블록 = 쓴_글.clone();
-    쓴_글_모르는_블록["body"] = 모르는_블록;
 
     let rejected = [
-        (
-            글을_저장한다(&h, &owner, &moved.json(), 쓴_글_모르는_블록).await,
-            "validation",
-        ),
-        (
-            글을_저장한다(&h, &owner, &없는_글, 쓴_글.clone()).await,
-            "not_found",
-        ),
-        (
-            글을_저장한다(&h, &owner, &moved.json(), 쓴_글_없는_카테고리).await,
-            "not_found",
-        ),
-        (
-            글을_저장한다(&h, &owner, &post, 쓴_글).await,
-            "version_conflict",
-        ),
         (발행한다(&h, &owner, &post).await, "version_conflict"),
         (발행한다(&h, &owner, &draft).await, "category_required"),
+        (발행한다(&h, &owner, &없는_글).await, "not_found"),
     ];
 
     for (reply, code) in rejected {
@@ -271,8 +296,11 @@ async fn 거절된_저장과_발행은_기록을_남기지_않는다(pool: PgPoo
 async fn 글을_지워도_글쓰기_기록은_그대로다(pool: PgPool) {
     let h = Harness::new(pool).await;
     let owner = h.log_in().await;
-    let post = 새_초안(&h, &owner).await;
-    let post = 고친다(&h, &owner, &post, "지울 글", 본문("본문")).await;
+    let category = 카테고리(&h, &owner, "개발").await;
+    h.clock.set("2026-12-03T10:00:00+09:00");
+    let post = 본문을_쓴_공개_글(&h, &owner, &category, 10).await;
+    숨긴다(&h, &owner, &post).await;
+    h.clock.set(CLOCK_START);
 
     let reply = h
         .delete(&format!("/api/posts/{}", post["id"].as_str().unwrap()))
@@ -280,7 +308,7 @@ async fn 글을_지워도_글쓰기_기록은_그대로다(pool: PgPool) {
         .await;
 
     assert_eq!(reply.status, StatusCode::NO_CONTENT, "{}", reply.text());
-    assert_eq!(그날(&h, "12월 4일").await, 칸("level-1", "글을 썼어요"));
+    assert_eq!(그날(&h, "12월 3일").await, 칸("level-1", "글을 썼어요"));
 }
 
 #[sqlx::test]
@@ -288,17 +316,22 @@ async fn 홈에는_요청한_블로그의_글쓰기_기록만_보인다(pool: Pg
     let h = Harness::new(pool).await;
     let owner = h.log_in().await;
     let other = h.another_blog().await;
-    let mine = 새_초안(&h, &owner).await;
-    let theirs = 새_초안(&h, &other.owner).await;
-
-    고친다(&h, &owner, &mine, "", 본문("가나다")).await;
-    let theirs = 고친다(&h, &other.owner, &theirs, "", 글자_본문(5_000)).await;
+    let mine = 카테고리(&h, &owner, "개발").await;
+    let theirs = 카테고리(&h, &other.owner, "남의 카테고리").await;
+    h.clock.set("2026-12-02T10:00:00+09:00");
+    let their_post = 빈_공개_글(&h, &other.owner, &theirs).await;
     h.clock.set("2026-12-03T10:00:00+09:00");
-    고친다(&h, &other.owner, &theirs, "", 글자_본문(10)).await;
+    고쳐서_다시_발행한다(&h, &other.owner, &their_post, "", 글자_본문(10)).await;
     h.clock.set(CLOCK_START);
 
-    assert_eq!(그날(&h, "12월 4일").await, 칸("level-1", "글을 썼어요"));
+    본문을_쓴_공개_글(&h, &owner, &mine, 10).await;
+    본문을_쓴_공개_글(&h, &other.owner, &theirs, 5_000).await;
+
     assert_eq!(그날(&h, "12월 3일").await, 칸("level-0", "기록 없음"));
+    assert_eq!(
+        그날(&h, "12월 4일").await,
+        칸("level-3 published", "글을 쓰고 1편 발행")
+    );
 }
 
 #[sqlx::test]
@@ -307,6 +340,7 @@ async fn 칸은_그날_쓴_양이_300자_1500자_5000자를_넘을_때마다_한
 ) {
     let h = Harness::new(pool).await;
     let owner = h.log_in().await;
+    let category = 카테고리(&h, &owner, "개발").await;
     let days = [
         ("2026-11-28", "11월 28일", 299, "level-1"),
         ("2026-11-29", "11월 29일", 300, "level-2"),
@@ -315,10 +349,15 @@ async fn 칸은_그날_쓴_양이_300자_1500자_5000자를_넘을_때마다_한
         ("2026-12-02", "12월 2일", 4_999, "level-3"),
         ("2026-12-03", "12월 3일", 5_000, "level-4"),
     ];
-    for (date, _, amount, _) in days {
+    h.clock.set("2026-11-27T10:00:00+09:00");
+    let mut posts = Vec::new();
+    for _ in days {
+        posts.push(빈_공개_글(&h, &owner, &category).await);
+    }
+
+    for ((date, _, amount, _), post) in days.iter().zip(&posts) {
         h.clock.set(&format!("{date}T10:00:00+09:00"));
-        let post = 새_초안(&h, &owner).await;
-        고친다(&h, &owner, &post, "", 글자_본문(amount)).await;
+        고쳐서_다시_발행한다(&h, &owner, post, "", 글자_본문(*amount)).await;
     }
     h.clock.set(CLOCK_START);
 
@@ -351,7 +390,7 @@ async fn 공개_글을_발행한_날은_점을_찍고_적어도_3단계로_칠�
         그날(&h, "12월 2일").await,
         칸("level-4 published", "글을 쓰고 1편 발행")
     );
-    assert_eq!(그날(&h, "12월 4일").await, 칸("level-1", "글을 썼어요"));
+    assert_eq!(그날(&h, "12월 4일").await, 칸("level-0", "기록 없음"));
 }
 
 #[sqlx::test]

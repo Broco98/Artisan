@@ -49,6 +49,18 @@ async fn 고친다(h: &Harness, owner: &Session, post: &Value, body_characters: 
     reply.json()
 }
 
+async fn 고쳐서_다시_발행한다(
+    h: &Harness,
+    owner: &Session,
+    post: &Value,
+    body_characters: usize,
+) -> Value {
+    let post = 고친다(h, owner, post, body_characters).await;
+    let reply = 발행한다(h, owner, &post).await;
+    assert_eq!(reply.status, StatusCode::OK, "{}", reply.text());
+    reply.json()
+}
+
 #[sqlx::test]
 async fn 공개_글이_없는_블로그의_홈도_나오고_첫_글은_비고_나머지는_0이다(
     pool: PgPool,
@@ -133,18 +145,21 @@ async fn 글_쓴_날은_오늘까지_지난_365일_가운데_글쓰기_기록이
 ) {
     let h = Harness::new(pool).await;
     let owner = h.log_in().await;
-    let mut post = 새_초안(&h, &owner).await;
-    let saves = [
-        "2025-12-04T10:00:00+09:00",
+    let category = 카테고리(&h, &owner, "개발").await;
+    let mut post = 이날_발행한다(&h, &owner, &category, "2025-12-04T10:00:00+09:00").await;
+    let republished = [
         "2025-12-05T10:00:00+09:00",
         "2026-06-01T09:00:00+09:00",
         "2026-06-01T21:00:00+09:00",
         "2026-12-04T09:00:00+09:00",
     ];
-    for (n, at) in saves.iter().enumerate() {
+    for (n, at) in republished.iter().enumerate() {
         h.clock.set(at);
-        post = 고친다(&h, &owner, &post, n + 1).await;
+        post = 고쳐서_다시_발행한다(&h, &owner, &post, 11 + n).await;
     }
+    h.clock.set("2026-11-01T10:00:00+09:00");
+    let draft = 새_초안(&h, &owner).await;
+    고친다(&h, &owner, &draft, 30_000).await;
     h.clock.set(CLOCK_START);
 
     assert_eq!(홈의_정보(&h, "글 쓴 날 (1년)").await, "3일");

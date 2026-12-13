@@ -60,8 +60,6 @@ pub async fn update(
     if current.version != seen_version {
         return Ok(Edited::Conflict(current));
     }
-    let blocks_before = content::from_prosemirror(&current.body)
-        .map_err(|e| ApiError::internal(format!("글 {id}의 본문: {e}")))?;
     let post = repositories::posts::update(
         &mut *tx,
         blog,
@@ -85,20 +83,6 @@ pub async fn update(
         blog,
         ImageUser::PostBody(id),
         &content::ir::images(&blocks),
-    )
-    .await?;
-    services::writing_records::record_edit(
-        &mut tx,
-        clock,
-        blog,
-        PostText {
-            title: &current.title,
-            body: &blocks_before,
-        },
-        PostText {
-            title: &edit.title,
-            body: &blocks,
-        },
     )
     .await?;
     tx.commit().await?;
@@ -132,6 +116,12 @@ pub async fn publish(
     let published_on = post.published_on.unwrap_or_else(|| clock.today());
     let blocks = content::from_prosemirror(&post.body)
         .map_err(|e| ApiError::internal(format!("글 {id}의 본문: {e}")))?;
+    let published_before = repositories::posts::published_text(&mut *tx, blog, id).await?;
+    let published_blocks_before = published_before
+        .as_ref()
+        .map(|before| content::from_prosemirror(&before.body))
+        .transpose()
+        .map_err(|e| ApiError::internal(format!("글 {id}의 발행본: {e}")))?;
     let post =
         repositories::posts::publish(&mut *tx, blog, id, number, published_on, clock.now()).await?;
     services::images::record_uses(
@@ -141,7 +131,23 @@ pub async fn publish(
         &content::ir::images(&blocks),
     )
     .await?;
-    services::writing_records::record_publish(&mut tx, clock, blog).await?;
+    services::writing_records::record_publish(
+        &mut tx,
+        clock,
+        blog,
+        published_before
+            .as_ref()
+            .zip(published_blocks_before.as_deref())
+            .map(|(before, body)| PostText {
+                title: &before.title,
+                body,
+            }),
+        PostText {
+            title: &post.title,
+            body: &blocks,
+        },
+    )
+    .await?;
     tx.commit().await?;
     Ok(Edited::Saved(post))
 }
