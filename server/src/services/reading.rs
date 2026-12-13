@@ -62,10 +62,13 @@ impl PageRange {
         Self { first, last }
     }
 
+    fn shown_posts(&self) -> i64 {
+        i64::from(self.last - self.first + 1) * i64::from(PAGE_SIZE)
+    }
+
     fn limit_and_offset(&self) -> (i64, i64) {
-        let pages = i64::from(self.last - self.first + 1);
         let offset = i64::from(self.first - 1) * i64::from(PAGE_SIZE);
-        (pages * i64::from(PAGE_SIZE) + 1, offset)
+        (self.shown_posts() + 1, offset)
     }
 }
 
@@ -127,7 +130,7 @@ fn card_page(
     categories: &[ReaderCategory],
     range: &PageRange,
 ) -> Result<PostCardPage, ApiError> {
-    let shown = (range.last - range.first + 1) as usize * PAGE_SIZE as usize;
+    let shown = usize::try_from(range.shown_posts()).unwrap_or(usize::MAX);
     let has_more = rows.len() > shown;
     rows.truncate(shown);
     let cards = rows
