@@ -1,7 +1,7 @@
 import { createServer, type Server } from 'node:http'
 import { expect, test, type Page } from '@playwright/test'
-import type { Card } from '../src/api/types/Card.ts'
-import { ko } from '../src/i18n/ko.ts'
+import type { Card } from '../src/shared/api/types/Card.ts'
+import { ko } from '../src/shared/i18n/ko.ts'
 import { E2E } from './env.ts'
 
 const fakePagesPort = Number(process.env.FERRY_E2E_PAGES_PORT)

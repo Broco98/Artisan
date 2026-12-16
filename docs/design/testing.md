@@ -19,7 +19,7 @@
 - Playwright는 설정 파일을 워커 프로세스마다 다시 읽는다. 그래서 무작위로 고른 포트와 DB 이름을 `process.env`에 넣어, 워커와 webServer(`start-server.sh`)와 globalTeardown이 같은 값을 물려받게 한다. 지역 상수로만 두면 워커마다 포트가 달라진다.
 - globalTeardown은 webServer를 멈추기 전에 돈다(Playwright 1.65). 그래서 E2E DB를 지울 때 서버가 아직 붙어 있어 `dropdb --force`로 끊고 지운다.
 - 링크 미리보기 E2E는 `link-previews.spec.ts`가 `FERRY_E2E_PAGES_PORT`(E2E 포트 + 8000)에 가짜 바깥 페이지를 띄운다. 서버는 `e2e` 기능으로 빌드해, `FERRY_LINK_PREVIEW_ALLOW_PRIVATE`에 적은 그 주소에서만 사설 주소의 페이지를 가져온다.
-- E2E는 `tsconfig.node.json`(`module: nodenext`)으로 검사하므로 상대 import에 확장자가 있어야 한다. ts-rs가 만든 타입 가운데 다른 타입을 확장자 없이 가져오는 것(`CardList`, `Post`)은 E2E에서 쓰지 못해 spec 안에 보는 필드만 다시 적는다. 같은 까닭으로 `src/i18n/ko.ts`는 경로 별칭(`@/`) 없이 확장자를 붙인 상대 경로로만 가져온다. e2e가 ko.ts를 가져다 쓴다.
+- E2E는 `tsconfig.node.json`(`module: nodenext`)으로 검사하므로 상대 import에 확장자가 있어야 한다. ts-rs가 만든 타입 가운데 다른 타입을 확장자 없이 가져오는 것(`CardList`, `Post`)은 E2E에서 쓰지 못해 spec 안에 보는 필드만 다시 적는다. 같은 까닭으로 `src/shared/i18n/ko.ts`는 경로 별칭(`@/`) 없이 확장자를 붙인 상대 경로로만 가져온다. e2e가 ko.ts를 가져다 쓴다.
 - 이 화면이 모르는 블록(더 새 Ferry가 저장한 것)은 서버도 모르므로 API로 만들 수 없다. `page.route`로 카드 응답이나 409 응답의 지금 글에 블록을 넣어 흉내 낸다.
 - E2E의 사진은 ImageMagick이나 exiftool 없이 만든다. 브라우저 canvas로 JPEG를 그리고, Node에서 GPS가 든 EXIF APP1 세그먼트를 끼운다(`e2e/photo.ts`). 검사하는 컴퓨터에 그림 도구가 없어도 돌게 하려는 것이다.
 - E2E는 Pixel 7(Chromium) 하나로만 돈다. 그래서 그림을 WebP로 다시 인코딩하는 경로만 보고, WebP를 만들지 못하는 브라우저가 JPEG로 올리는 경로는 보지 않는다.

@@ -1,6 +1,6 @@
 # 본문 모양
 
-글 본문은 공개 글 페이지와 글쓰기 화면에서 같은 모양이어야 한다(ADR 0015). 두 화면은 다른 앱(서버의 askama 페이지와 관리 화면의 React)이지만, 본문 모양은 `packages/styles/post-body.css` 한 파일에만 적는다. 공개 CSS(`apps/server/assets/public.css`)와 관리 화면 CSS(`apps/studio/src/index.css`)가 둘 다 이 파일을 가져온다.
+글 본문은 공개 글 페이지와 글쓰기 화면에서 같은 모양이어야 한다(ADR 0015). 두 화면은 다른 앱(서버의 askama 페이지와 관리 화면의 React)이지만, 본문 모양은 `packages/styles/post-body.css` 한 파일에만 적는다. 공개 CSS(`apps/server/assets/public.css`)와 관리 화면 CSS(`apps/studio/src/app/index.css`)가 둘 다 이 파일을 가져온다.
 
 ## 한 파일을 두 화면이 쓰는 법
 
@@ -18,7 +18,7 @@
 
 본문 규칙은 색을 `--body-*` 변수로만 쓴다. 값은 화면마다 그 화면의 테마 변수를 가리킨다.
 
-| 변수 | 쓰는 곳 | 공개 페이지(`public/theme.css`) | 글쓰기 화면(`editor/editor.css`) |
+| 변수 | 쓰는 곳 | 공개 페이지(`public/theme.css`) | 글쓰기 화면(`pages/post-edit/ui/editor.css`) |
 | --- | --- | --- | --- |
 | `--body-text` | 인용 선, 표 머리 선의 바탕색 | `--fg` | `--foreground` |
 | `--body-muted` | 인용 글자, 표 머리 글자 | `--fg2` | `--muted-foreground` |

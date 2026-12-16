@@ -38,8 +38,8 @@
 
 1. 서버: `content/ir.rs`, `content/from_prosemirror.rs`(match 팔), `content/html.rs`, 그 모양 `packages/styles/post-body.css`(글쓰기 화면과 같이 쓴다)
 2. 테스트: `apps/server/tests/fixtures/all-blocks.json`, `apps/server/tests/public_pages.rs`의 `ALL_BLOCKS_HTML`
-3. 에디터: `apps/studio/src/editor/post-extensions.ts`, `/` 메뉴(`slash-command.tsx`의 `BLOCK_CHOICES`), 문구(`ko.postEdit.blocks`), 에디터에만 있는 모양(`editor.css`). 블록 모양은 1의 `post-body.css`가 두 화면에 같이 건다
+3. 에디터: `apps/studio/src/pages/post-edit/ui/post-extensions.ts`, `/` 메뉴(`slash-command.tsx`의 `BLOCK_CHOICES`), 문구(`ko.postEdit.blocks`), 에디터에만 있는 모양(`editor.css`). 블록 모양은 1의 `post-body.css`가 두 화면에 같이 건다
 
 `e2e/blocks.spec.ts`가 `all-blocks.json`을 에디터로 열어 모양이 그대로인지 본다. 서버는 아는데 에디터가 모르는 노드나 속성이 있으면 그 테스트가 깨진다.
 
-코드 블록의 언어 목록(`CODE_LANGUAGES`, `apps/studio/src/editor/code-languages.ts`)을 바꾸면 서버의 색칠 표(`content::highlight`)도 고친다. 순서는 [code-highlight.md](code-highlight.md)의 "언어를 더할 때"에 있다. 서버는 목록에 없는 `language`도 글자로 받아 저장하고, 그 코드는 색 없이 낸다.
+코드 블록의 언어 목록(`CODE_LANGUAGES`, `apps/studio/src/pages/post-edit/config/code-languages.ts`)을 바꾸면 서버의 색칠 표(`content::highlight`)도 고친다. 순서는 [code-highlight.md](code-highlight.md)의 "언어를 더할 때"에 있다. 서버는 목록에 없는 `language`도 글자로 받아 저장하고, 그 코드는 색 없이 낸다.

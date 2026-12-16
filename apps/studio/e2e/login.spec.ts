@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { ko } from '../src/i18n/ko.ts'
+import { ko } from '../src/shared/i18n/ko.ts'
 import { E2E } from './env.ts'
 
 test('주인은 휴대폰에서 로그인했다가 로그아웃한다', async ({ page }) => {

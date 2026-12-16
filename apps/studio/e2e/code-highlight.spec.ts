@@ -1,6 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { CODE_LANGUAGES, type CodeLanguage } from '../src/editor/code-languages.ts'
-import { ko } from '../src/i18n/ko.ts'
+import { CODE_LANGUAGES, type CodeLanguage } from '../src/pages/post-edit/config/code-languages.ts'
+import { ko } from '../src/shared/i18n/ko.ts'
 import { E2E } from './env.ts'
 
 const headers = { 'X-Ferry': '1' }

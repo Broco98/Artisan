@@ -12,7 +12,7 @@ pub enum Language {
 }
 
 const GENERATED: &[&str] = &[
-    "apps/studio/src/api/types/",
+    "apps/studio/src/shared/api/types/",
     "apps/server/static/",
     ".sqlx/",
 ];
@@ -76,7 +76,7 @@ mod tests {
         assert_eq!(language_of("apps/server/src/lib.rs"), Some(Language::Rust));
         assert_eq!(language_of("xtask/src/main.rs"), Some(Language::Rust));
         assert_eq!(
-            language_of("apps/studio/src/index.css"),
+            language_of("apps/studio/src/app/index.css"),
             Some(Language::Css)
         );
         assert_eq!(
@@ -100,7 +100,7 @@ mod tests {
             "docker-compose.yml",
             "apps/studio/package.json",
             "scripts/ts-types.sh",
-            "apps/studio/src/main.tsx",
+            "apps/studio/src/app/main.tsx",
             "GLOSSARY.md",
         ] {
             assert_eq!(language_of(path), None, "{path}");
@@ -110,7 +110,7 @@ mod tests {
     #[test]
     fn 생성물은_보지_않는다() {
         for path in [
-            "apps/studio/src/api/types/Card.ts",
+            "apps/studio/src/shared/api/types/Card.ts",
             "apps/server/static/public.css",
             ".sqlx/query-0123.json",
         ] {

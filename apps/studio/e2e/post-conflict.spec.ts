@@ -1,5 +1,5 @@
 import { expect, test, type Browser, type Page } from '@playwright/test'
-import { ko } from '../src/i18n/ko.ts'
+import { ko } from '../src/shared/i18n/ko.ts'
 import { E2E } from './env.ts'
 
 const headers = { 'X-Ferry': '1' }

@@ -7,5 +7,5 @@
     "ferry/no-comments": "error",
     "import/no-cycle": ["error", { "ignoreTypes": false }]
   },
-  "ignorePatterns": ["src/api/types/**"]
+  "ignorePatterns": ["src/shared/api/types/**"]
 }

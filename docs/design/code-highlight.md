@@ -16,7 +16,7 @@
 
 ### 글쓰기 화면: lowlight
 
-- `apps/studio/src/editor/code-highlight.ts`가 [lowlight](https://www.npmjs.com/package/lowlight) 3(highlight.js 11을 감싸 HTML 대신 hast 나무를 내는 것)으로 칠하고, ProseMirror 장식(`Decoration.inline`)으로 토큰에 클래스를 단다. 코드 블록 확장(`CodeBlockWithLanguage`)이 이 플러그인을 단다.
+- `apps/studio/src/pages/post-edit/ui/code-highlight.ts`가 [lowlight](https://www.npmjs.com/package/lowlight) 3(highlight.js 11을 감싸 HTML 대신 hast 나무를 내는 것)으로 칠하고, ProseMirror 장식(`Decoration.inline`)으로 토큰에 클래스를 단다. 코드 블록 확장(`CodeBlockWithLanguage`)이 이 플러그인을 단다.
 - Tiptap의 공식 `@tiptap/extension-code-block-lowlight`도 lowlight를 쓰지만 그 확장은 쓰지 않았다. 언어가 없거나 모르는 언어면 `highlightAuto`로 언어를 짐작해 칠하는데, 서버는 그런 코드를 칠하지 않아 두 화면이 달라진다. 플러그인은 `CODE_LANGUAGES`에 있는 언어만 칠한다.
 - 플러그인은 문서가 바뀔 때마다 장식을 다시 만들지만, 토큰은 코드 블록 노드마다 한 번만 나눈다(`WeakMap`). ProseMirror는 바뀌지 않은 노드를 그대로 다시 쓰므로 고친 코드 블록만 다시 칠한다. 언어를 바꾸면 노드가 바뀌어 바로 다시 칠한다.
 - highlight.js 문법은 21개만 등록한다(`GRAMMAR_BY_LANGUAGE`). `html`은 `xml` 문법, `toml`은 `ini` 문법이다. 표의 타입이 `Record<CodeLanguage, LanguageFn>`이라 `CODE_LANGUAGES`에 언어를 더하면 `tsc`가 문법을 요구한다.
@@ -56,7 +56,7 @@
   - `keyword.operator`는 글자에 문자가 있으면(`and`, `typeof`, `AS`) 키워드, 기호(`+`, `&&`, `->`)면 색이 없다.
   - JSON 키는 문법이 문자열로 표시하므로 `meta.mapping.key` 안의 문자열을 속성으로 바꾼다.
   - 이웃한 같은 종류의 토큰은 `span` 하나로 합친다. 코드 글자는 `content::html::code_text`가 `escape_into`로 이스케이프한 채 `span` 안에 쓰므로 글자가 바뀌거나 빠지지 않는다. 칠하다 문법 오류가 나면 그 블록은 색 없이 낸다.
-- 글쓰기 화면: `editor/code-highlight.ts`의 `KIND_BY_SCOPE`. highlight.js의 스코프(`hljs-keyword`, `hljs-title function_`)를 안쪽 요소부터 본다.
+- 글쓰기 화면: `pages/post-edit/ui/code-highlight.ts`의 `KIND_BY_SCOPE`. highlight.js의 스코프(`hljs-keyword`, `hljs-title function_`)를 안쪽 요소부터 본다.
   - `title`은 `function_`이면 함수, `class_`이면 타입, 둘 다 아니면 바깥에 `function`이 있을 때 함수, 아니면 타입이다.
   - `variable`은 `language_`(`this`, `self`)면 키워드, `constant_`면 상수다.
   - `literal` 안의 `keyword`(JSON의 `true`, `null`)는 상수다.
@@ -79,8 +79,8 @@
 
 ## 언어를 더할 때
 
-1. `apps/studio/src/editor/code-languages.ts`의 `CODE_LANGUAGES`
-2. `apps/studio/src/editor/code-highlight.ts`의 `GRAMMAR_BY_LANGUAGE`(빠뜨리면 `tsc`가 막는다)
+1. `apps/studio/src/pages/post-edit/config/code-languages.ts`의 `CODE_LANGUAGES`
+2. `apps/studio/src/pages/post-edit/ui/code-highlight.ts`의 `GRAMMAR_BY_LANGUAGE`(빠뜨리면 `tsc`가 막는다)
 3. `apps/server/src/content/highlight.rs`의 `SYNTAX_NAME_BY_LANGUAGE`. 문법 이름은 two-face의 README 표에 있다.
 4. 테스트: `apps/server/tests/code_highlight.rs`의 `고를_수_있는_언어와_보기`, `apps/studio/e2e/code-highlight.spec.ts`의 `SAMPLE_BY_LANGUAGE`(빠뜨리면 `tsc`가 막는다). E2E가 `CODE_LANGUAGES`의 모든 언어가 공개 페이지와 글쓰기 화면에서 칠해지는지 보므로, 서버 표를 빠뜨리면 E2E가 깨진다.
 
