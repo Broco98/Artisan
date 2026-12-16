@@ -40,7 +40,7 @@ async fn main() -> anyhow::Result<()> {
             .parse()
             .context("FERRY_PUBLIC_URL은 http(s) 주소여야 한다")?,
         media_dir,
-        admin_dir: PathBuf::from(optional("FERRY_ADMIN_DIR", "frontend/dist")),
+        admin_dir: PathBuf::from(optional("FERRY_ADMIN_DIR", "apps/studio/dist")),
         link_preview,
     };
     let listen: SocketAddr = optional("FERRY_LISTEN", "127.0.0.1:3000")

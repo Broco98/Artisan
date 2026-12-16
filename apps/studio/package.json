@@ -1,19 +1,15 @@
 {
-  "name": "ferry-admin",
+  "name": "@ferry/studio",
   "private": true,
   "version": "0.1.0",
   "license": "MIT",
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc -b && vite build && pnpm public-css",
-    "public-css": "tailwindcss -i src/public.css -o ../server/static/public.css --minify",
-    "public-css:check": "sh ../scripts/public-css.sh --check",
+    "build": "tsc -b && vite build",
     "typecheck": "tsc -b",
     "lint": "oxlint",
-    "lint:test": "node --test 'lint/*.test.js'",
-    "types": "sh ../scripts/ts-types.sh",
-    "types:check": "sh ../scripts/ts-types.sh --check",
+    "types": "sh ../../scripts/ts-types.sh",
     "e2e": "playwright test"
   },
   "dependencies": {
@@ -55,8 +51,9 @@
     "yjs": "^13.6.33"
   },
   "devDependencies": {
+    "@ferry/lint": "workspace:*",
+    "@ferry/styles": "workspace:*",
     "@playwright/test": "^1.65.2",
-    "@tailwindcss/cli": "^4.3.5",
     "@tailwindcss/vite": "^4.3.5",
     "@types/node": "^26.6.6",
     "@types/react": "^19.3.0",

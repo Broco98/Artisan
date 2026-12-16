@@ -50,13 +50,13 @@ jobs:
         with:
           version: 11.15.0
           cache: true
-          cache_dependency_path: frontend/pnpm-lock.yaml
+          cache_dependency_path: pnpm-lock.yaml
 
-      - name: 관리 화면 의존성
-        run: pnpm -C frontend install --frozen-lockfile
+      - name: Node 의존성
+        run: pnpm install --frozen-lockfile
 
       - name: Playwright Chromium
-        run: pnpm -C frontend exec playwright install --with-deps chromium
+        run: pnpm -C apps/studio exec playwright install --with-deps chromium
 
       - name: 검사
         run: scripts/check.sh

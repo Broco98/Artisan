@@ -13,8 +13,11 @@ apps/
 crates/       두 앱 이상이 쓰는 Rust 크레이트. 지금은 없다
 packages/
   styles/     공개 페이지와 관리 화면이 같이 쓰는 CSS(테마, 본문, 코드 강조, 글꼴)
+  lint/       두 앱의 JavaScript가 같이 쓰는 주석 금지 oxlint 규칙
 xtask/  scripts/  docs/
 ```
+
+JavaScript 쪽은 저장소 루트의 pnpm 워크스페이스(`pnpm-workspace.yaml`) 하나로 묶고 lockfile도 하나만 둔다. 공용 패키지는 `@ferry/styles`처럼 이름으로 가져온다(`workspace:*`).
 
 앱 이름은 맡은 일로 짓는다. 관리 화면을 `studio`라고 부르는 것은 GLOSSARY가 "어드민"과 "관리자"를 피할 말로 두기 때문이다. `frontend`와 `backend`로 나누지 않는다. 서버도 공개 페이지라는 프런트를 내기 때문이다(ADR 0014). 같은 까닭으로 서버를 `api`라고 부르지 않는다.
 
@@ -28,4 +31,4 @@ xtask/  scripts/  docs/
 
 - 공개 페이지 파일(템플릿, `public.js`, 공개 페이지만 쓰는 CSS, 글꼴)은 `apps/server`로 옮긴다. 공개 페이지 CSS를 만드는 Tailwind 빌드는 `apps/server`의 작은 `package.json`이 맡는다. 두 앱이 다 쓰는 CSS만 `packages/styles`에 둔다.
 - 경로가 바뀌므로 `scripts/check.sh`, `docs/agents/checks.md`, `docs/design/`, E2E 스크립트, 배포 파일을 옮길 때 같이 고친다.
-- `/admin` 주소, `FERRY_ADMIN_DIR`, 관리 화면 패키지 이름 `ferry-admin`을 studio에 맞춰 바꿀지는 옮길 때 정한다.
+- 옮기면서 관리 화면 패키지 이름은 `@ferry/studio`로 바꿨다. `/admin` 주소와 `FERRY_ADMIN_DIR`은 배포한 설정과 주인의 즐겨찾기를 깨지 않도록 그대로 둔다. 바꾸려면 주소를 옮기는 리다이렉트와 설정 이름의 별칭을 함께 둔다.

@@ -6,7 +6,7 @@
 
 ### 서버: syntect와 two-face
 
-- `server/src/content/highlight.rs`가 [syntect](https://crates.io/crates/syntect) 5.3으로 칠한다. Sublime Text 문법(TextMate 스코프)으로 칠하는 Rust 크레이트로, bat·delta·zola가 쓰고 crates.io에서 최근 90일에 2천만 번 넘게 받았다.
+- `apps/server/src/content/highlight.rs`가 [syntect](https://crates.io/crates/syntect) 5.3으로 칠한다. Sublime Text 문법(TextMate 스코프)으로 칠하는 Rust 크레이트로, bat·delta·zola가 쓰고 crates.io에서 최근 90일에 2천만 번 넘게 받았다.
 - syntect에 든 문법 묶음에는 TypeScript, Kotlin, Swift, TOML이 없다. 그래서 bat의 문법 묶음을 담은 [two-face](https://crates.io/crates/two-face) 0.5(bat 0.27)를 쓴다. `CODE_LANGUAGES`의 21개 언어가 모두 있다. 언어 이름과 문법 이름의 짝은 `SYNTAX_NAME_BY_LANGUAGE`다(`csharp` → `C#`, `bash` → `Bourne Again Shell (bash)`처럼 이름이 다르다). 표에 없는 언어는 색 없이 글자만 낸다.
 - 정규식 엔진은 syntect와 bat의 기본인 Oniguruma(`syntect-onig`)다. 순수 Rust인 fancy-regex는 bat 문법 몇 개(JavaScript (Babel) 등)를 못 읽어 two-face가 빼고, 더 느리다. 대신 Oniguruma C 라이브러리를 `cc`로 빌드한다.
 - tree-sitter는 고르지 않았다. 언어마다 문법 크레이트(C 파서)를 하나씩 더해야 해 21개면 빌드가 크게 늘고, 크레이트마다 색칠 쿼리의 이름과 관리 상태가 고르지 않다.
@@ -16,7 +16,7 @@
 
 ### 글쓰기 화면: lowlight
 
-- `frontend/src/editor/code-highlight.ts`가 [lowlight](https://www.npmjs.com/package/lowlight) 3(highlight.js 11을 감싸 HTML 대신 hast 나무를 내는 것)으로 칠하고, ProseMirror 장식(`Decoration.inline`)으로 토큰에 클래스를 단다. 코드 블록 확장(`CodeBlockWithLanguage`)이 이 플러그인을 단다.
+- `apps/studio/src/editor/code-highlight.ts`가 [lowlight](https://www.npmjs.com/package/lowlight) 3(highlight.js 11을 감싸 HTML 대신 hast 나무를 내는 것)으로 칠하고, ProseMirror 장식(`Decoration.inline`)으로 토큰에 클래스를 단다. 코드 블록 확장(`CodeBlockWithLanguage`)이 이 플러그인을 단다.
 - Tiptap의 공식 `@tiptap/extension-code-block-lowlight`도 lowlight를 쓰지만 그 확장은 쓰지 않았다. 언어가 없거나 모르는 언어면 `highlightAuto`로 언어를 짐작해 칠하는데, 서버는 그런 코드를 칠하지 않아 두 화면이 달라진다. 플러그인은 `CODE_LANGUAGES`에 있는 언어만 칠한다.
 - 플러그인은 문서가 바뀔 때마다 장식을 다시 만들지만, 토큰은 코드 블록 노드마다 한 번만 나눈다(`WeakMap`). ProseMirror는 바뀌지 않은 노드를 그대로 다시 쓰므로 고친 코드 블록만 다시 칠한다. 언어를 바꾸면 노드가 바뀌어 바로 다시 칠한다.
 - highlight.js 문법은 21개만 등록한다(`GRAMMAR_BY_LANGUAGE`). `html`은 `xml` 문법, `toml`은 `ini` 문법이다. 표의 타입이 `Record<CodeLanguage, LanguageFn>`이라 `CODE_LANGUAGES`에 언어를 더하면 `tsc`가 문법을 요구한다.
@@ -61,11 +61,11 @@
   - `variable`은 `language_`(`this`, `self`)면 키워드, `constant_`면 상수다.
   - `literal` 안의 `keyword`(JSON의 `true`, `null`)는 상수다.
   - `subst`(문자열 안의 식)는 색이 없다. 서버의 `Plain`과 같은 뜻이다.
-- CSS: `frontend/src/code-highlight.css`. 종류마다 `.post-body pre .hl-<종류> { color: var(--hl-<종류>) }`. 주석은 기울이고(JetBrains Mono 기울임 글꼴), 제목은 굵게 한다.
+- CSS: `packages/styles/code-highlight.css`. 종류마다 `.post-body pre .hl-<종류> { color: var(--hl-<종류>) }`. 주석은 기울이고(JetBrains Mono 기울임 글꼴), 제목은 굵게 한다.
 
 ## 색 변수를 두는 곳
 
-- 변수는 `frontend/src/code-highlight.css`의 `.post-body`에 `light-dark(밝은, 어두운)`로 적는다(결정 9). 공개 CSS(`public.css`)와 관리 화면 CSS(`index.css`)가 이 파일을 둘 다 가져온다. 다른 테마 변수처럼 `public/theme.css`에 두지 않은 까닭은 관리 화면이 그 파일을 가져올 수 없어서다(이름이 겹친다, [post-body.md](post-body.md)의 "색"). 코드 색은 두 화면이 같은 값이므로 `--body-*`처럼 화면마다 값을 나누지 않고 한 곳에 둔다.
+- 변수는 `packages/styles/code-highlight.css`의 `.post-body`에 `light-dark(밝은, 어두운)`로 적는다(결정 9). 공개 CSS(`public.css`)와 관리 화면 CSS(`index.css`)가 이 파일을 둘 다 가져온다. 다른 테마 변수처럼 `public/theme.css`에 두지 않은 까닭은 관리 화면이 그 파일을 가져올 수 없어서다(이름이 겹친다, [post-body.md](post-body.md)의 "색"). 코드 색은 두 화면이 같은 값이므로 `--body-*`처럼 화면마다 값을 나누지 않고 한 곳에 둔다.
 - `:root`가 아니라 `.post-body`에 두는 까닭: 관리 화면 빌드(lightningcss)는 `light-dark(a, b)`를 `var(--lightningcss-light, a) var(--lightningcss-dark, b)`로 바꾸고, 그 두 변수는 `color-scheme`을 적은 요소에서만 생긴다. 사용자 정의 속성 안의 `var()`는 그 속성을 적은 요소에서 풀리므로, `:root`에 적으면 관리 화면에서는 두 색이 이어 붙은 무효 값이 되어 색이 빠진다. 그래서 글쓰기 화면 `.ferry-editor`에 `color-scheme: light`(관리 화면은 밝은 테마뿐이다)를 주고, 변수는 그 안의 `.post-body`에서 푼다. 공개 CSS 빌드(Tailwind CLI)는 `light-dark()`를 그대로 두고 `html`의 `color-scheme`을 따른다.
 
 ## 두 화면이 다른 곳
@@ -79,10 +79,10 @@
 
 ## 언어를 더할 때
 
-1. `frontend/src/editor/code-languages.ts`의 `CODE_LANGUAGES`
-2. `frontend/src/editor/code-highlight.ts`의 `GRAMMAR_BY_LANGUAGE`(빠뜨리면 `tsc`가 막는다)
-3. `server/src/content/highlight.rs`의 `SYNTAX_NAME_BY_LANGUAGE`. 문법 이름은 two-face의 README 표에 있다.
-4. 테스트: `server/tests/code_highlight.rs`의 `고를_수_있는_언어와_보기`, `frontend/e2e/code-highlight.spec.ts`의 `SAMPLE_BY_LANGUAGE`(빠뜨리면 `tsc`가 막는다). E2E가 `CODE_LANGUAGES`의 모든 언어가 공개 페이지와 글쓰기 화면에서 칠해지는지 보므로, 서버 표를 빠뜨리면 E2E가 깨진다.
+1. `apps/studio/src/editor/code-languages.ts`의 `CODE_LANGUAGES`
+2. `apps/studio/src/editor/code-highlight.ts`의 `GRAMMAR_BY_LANGUAGE`(빠뜨리면 `tsc`가 막는다)
+3. `apps/server/src/content/highlight.rs`의 `SYNTAX_NAME_BY_LANGUAGE`. 문법 이름은 two-face의 README 표에 있다.
+4. 테스트: `apps/server/tests/code_highlight.rs`의 `고를_수_있는_언어와_보기`, `apps/studio/e2e/code-highlight.spec.ts`의 `SAMPLE_BY_LANGUAGE`(빠뜨리면 `tsc`가 막는다). E2E가 `CODE_LANGUAGES`의 모든 언어가 공개 페이지와 글쓰기 화면에서 칠해지는지 보므로, 서버 표를 빠뜨리면 E2E가 깨진다.
 
 ## 토큰 규칙을 고칠 때
 

@@ -4,7 +4,7 @@ target/
 
 # 관리 화면
 node_modules/
-frontend/dist/
+apps/studio/dist/
 *.tsbuildinfo
 
 # Playwright

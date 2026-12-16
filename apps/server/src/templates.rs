@@ -7,7 +7,7 @@ use crate::{
 };
 
 pub const PUBLIC_CSS: &str = include_str!("../static/public.css");
-pub const PUBLIC_JS: &str = include_str!("../../frontend/src/public.js");
+pub const PUBLIC_JS: &str = include_str!("../assets/public.js");
 pub const FONT_STYLESHEET: &str = "/fonts/pretendard-1.3.9/pretendardvariable-dynamic-subset.css";
 pub const FERRY_REPOSITORY: &str = "https://github.com/Broco98/Ferry";
 

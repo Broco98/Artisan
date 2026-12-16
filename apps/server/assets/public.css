@@ -1,8 +1,8 @@
 @import "tailwindcss" source(none);
-@import "./theme.css";
-@import "./post-body.css";
-@import "./code-highlight.css";
-@import "./public/fonts.css";
+@import "@ferry/styles/theme.css";
+@import "@ferry/styles/post-body.css";
+@import "@ferry/styles/code-highlight.css";
+@import "@ferry/styles/fonts.css";
 @import "./public/theme.css";
 @import "./public/frame.css";
 @import "./public/hover.css";
@@ -10,4 +10,4 @@
 @import "./public/home.css";
 @import "./public/not-found.css";
 @import "./public/post.css";
-@source "../../server/templates";
+@source "../templates";

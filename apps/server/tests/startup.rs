@@ -10,7 +10,7 @@ use sqlx::PgPool;
 use url::Url;
 
 const FERRY: &str = env!("CARGO_BIN_EXE_ferry");
-const ENV_EXAMPLE: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../.env.example");
+const ENV_EXAMPLE: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../.env.example");
 
 fn ferry_in(dir: &Path) -> Command {
     let mut command = Command::new(FERRY);

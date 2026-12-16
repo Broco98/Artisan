@@ -20,8 +20,8 @@ export FERRY_DB_PORT DATABASE_URL
 all="fmt clippy test sqlx typecheck types public-css comments e2e"
 quick="fmt comments typecheck"
 
-frontend_ready() {
-    [ -d frontend/node_modules ] || pnpm -C frontend install --frozen-lockfile
+node_ready() {
+    [ -d node_modules ] || pnpm install --frozen-lockfile
 }
 
 check_fmt() {
@@ -46,31 +46,31 @@ check_test() {
 
 check_sqlx() {
     database_ready &&
-        cargo sqlx migrate run --source server/migrations &&
+        cargo sqlx migrate run --source apps/server/migrations &&
         cargo sqlx prepare --workspace --check
 }
 
 check_typecheck() {
-    frontend_ready && pnpm -C frontend typecheck
+    node_ready && pnpm -C apps/studio typecheck
 }
 
 check_types() {
-    frontend_ready && SQLX_OFFLINE=true pnpm -C frontend types:check
+    SQLX_OFFLINE=true scripts/ts-types.sh --check
 }
 
 check_public_css() {
-    frontend_ready && pnpm -C frontend public-css:check
+    node_ready && scripts/public-css.sh --check
 }
 
 check_comments() {
-    frontend_ready &&
+    node_ready &&
         cargo xtask no-comments &&
-        pnpm -C frontend lint &&
-        pnpm -C frontend lint:test
+        pnpm -r --silent run lint &&
+        pnpm -C packages/lint --silent test
 }
 
 check_e2e() {
-    frontend_ready && pnpm -C frontend e2e
+    node_ready && pnpm -C apps/studio e2e
 }
 
 run() {

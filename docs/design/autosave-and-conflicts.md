@@ -1,6 +1,6 @@
 # 자동 저장과 버전 충돌
 
-영감 카드와 글은 관리 화면이 저절로 저장한다(`frontend/src/hooks/use-autosave.ts`). 여러 기기에서 같은 것을 고칠 수 있으므로, 저장마다 주인이 본 `version`을 보내고 서버가 견준다.
+영감 카드와 글은 관리 화면이 저절로 저장한다(`apps/studio/src/hooks/use-autosave.ts`). 여러 기기에서 같은 것을 고칠 수 있으므로, 저장마다 주인이 본 `version`을 보내고 서버가 견준다.
 
 ## 서버
 

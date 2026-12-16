@@ -2,7 +2,7 @@
   "$schema": "./node_modules/oxlint/configuration_schema.json",
   "plugins": ["import"],
   "categories": { "correctness": "off" },
-  "jsPlugins": ["./lint/ferry.js"],
+  "jsPlugins": ["@ferry/lint"],
   "rules": {
     "ferry/no-comments": "error",
     "import/no-cycle": ["error", { "ignoreTypes": false }]
