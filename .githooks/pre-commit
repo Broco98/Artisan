@@ -1,4 +1,7 @@
 #!/bin/sh
 # 커밋 전에 빠른 검사(fmt, comments, typecheck, arch)를 돌린다. 켜기: git config core.hooksPath .githooks
 # 스테이지한 것이 아니라 작업 폴더의 파일을 본다. 모든 검사는 CI가 돌린다(docs/agents/checks.md).
+# macOS의 git(xcrun)은 훅에 SDKROOT, CPATH, LIBRARY_PATH를 넣는다. C를 빌드하는 의존성(aws-lc-sys, onig_sys)은
+# 이 값이 바뀌면 다시 빌드하므로, 셸에서 돌린 검사와 빌드 캐시를 나눠 쓰도록 지운다.
+unset SDKROOT CPATH LIBRARY_PATH
 exec scripts/check.sh quick

@@ -59,6 +59,8 @@ git config core.hooksPath .githooks
 
 이 설정은 저장소의 모든 워크트리에 걸린다. 훅은 스테이지한 것이 아니라 작업 폴더의 파일을 본다. 나머지 검사는 CI가 돌린다.
 
+macOS의 git(xcrun)은 훅에 `SDKROOT`, `CPATH`, `LIBRARY_PATH`를 넣는다. C를 빌드하는 의존성(`aws-lc-sys`, `onig_sys`)은 이 값이 바뀌면 다시 빌드하므로, 훅이 이 값을 지운다. 그대로 두면 커밋할 때와 셸에서 검사할 때마다 서로의 빌드를 버려서 `arch`가 10초 넘게 걸린다.
+
 ## CI
 
 `.github/workflows/ci.yml`이 PR과 `main` push마다 `scripts/check.sh`(모든 검사)를 돌린다.
