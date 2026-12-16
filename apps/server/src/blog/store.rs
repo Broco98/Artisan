@@ -2,7 +2,7 @@ use chrono::{DateTime, Utc};
 use sqlx::PgExecutor;
 use uuid::Uuid;
 
-use super::BlogProfile;
+use super::domain::BlogProfile;
 use crate::{blog_id::BlogId, config::WebAddress};
 
 pub async fn first(db: impl PgExecutor<'_>) -> sqlx::Result<Option<BlogId>> {

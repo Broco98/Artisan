@@ -1,10 +1,7 @@
 use serde::Deserialize;
 use serde_json::{Map, Value};
 
-use super::{
-    ContentError,
-    from_prosemirror::{PmMark, PmNode},
-};
+use super::from_prosemirror::{ContentError, PmMark, PmNode};
 use crate::image_file::ImageFile;
 
 #[derive(Debug, Default, Clone, PartialEq, Eq)]

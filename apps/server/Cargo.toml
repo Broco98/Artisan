@@ -49,3 +49,4 @@ http-body-util = "0.1.5"                           # BodyExt::collect
 cookie = "0.18"                                    # Set-Cookie 읽기
 wiremock = "0.6.5"
 tempfile = "3.27"
+archunit = "0.0.9"                                 # ADR 0027: 기능 사이 허용 목록(tests/architecture.rs). 0.x라 Cargo.lock으로 고정한다

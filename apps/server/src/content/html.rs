@@ -4,8 +4,8 @@ use super::{
     highlight,
     ir::{
         self, Block, Code, HeadingLevel, Image, Inline, List, ListItem, ListKind, Table, TableCell,
+        is_allowed_link,
     },
-    is_allowed_link,
 };
 
 pub struct RenderedBody {

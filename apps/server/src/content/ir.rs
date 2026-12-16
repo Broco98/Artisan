@@ -1,5 +1,9 @@
 use crate::image_file::ImageFile;
 
+pub fn is_allowed_link(href: &str) -> bool {
+    url::Url::parse(href).is_ok_and(|url| matches!(url.scheme(), "http" | "https" | "mailto"))
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub enum Block {
     Paragraph(Vec<Inline>),
