@@ -1,6 +1,6 @@
 use std::{collections::BTreeSet, fs, path::Path};
 
-use archunit::{assert_passes, pattern, project_files, project_layers};
+use archunit::{PatternSpec, assert_passes, pattern, project_files, project_layers};
 
 const SOURCE: &str = "apps/server/src";
 
@@ -34,6 +34,15 @@ fn feature_names() -> impl Iterator<Item = &'static str> {
     FEATURES.iter().map(|(feature, _)| *feature)
 }
 
+fn feature_files_except(more: &[&str]) -> PatternSpec {
+    let outside_features = KERNEL
+        .iter()
+        .chain(COMPOSITION.iter())
+        .flat_map(|name| module_files(name))
+        .chain(more.iter().map(|path| format!("{SOURCE}/{path}")));
+    pattern(format!("{SOURCE}/**")).except_all(outside_features)
+}
+
 #[test]
 fn 기능은_표에_적은_기능만_부르고_공용_부품은_기능을_부르지_않는다() {
     let mut rule = project_layers();
@@ -59,12 +68,8 @@ fn 기능은_표에_적은_기능만_부르고_공용_부품은_기능을_부르
 
 #[test]
 fn 기능_폴더의_파일은_서로_돌아_부르지_않는다() {
-    let outside_features = KERNEL
-        .iter()
-        .chain(COMPOSITION.iter())
-        .flat_map(|name| module_files(name));
     let rule = project_files()
-        .in_path(pattern(format!("{SOURCE}/**")).except_all(outside_features))
+        .in_path(feature_files_except(&[]))
         .should()
         .have_no_cycles();
     assert_passes!(rule);
@@ -88,33 +93,33 @@ fn domain은_db도_http도_비동기_실행기도_모른다() {
 
 #[test]
 fn domain은_store_usecases_http와_http_공용_부품을_부르지_않는다() {
-    let rule = project_files()
-        .in_path(format!("{SOURCE}/*/domain**"))
-        .should_not()
-        .depend_on_files()
-        .in_path(format!("{SOURCE}/*/store**"))
-        .in_path(format!("{SOURCE}/*/usecases**"))
-        .in_path(format!("{SOURCE}/*/http**"))
-        .in_path(format!("{SOURCE}/web/**"))
-        .in_path(format!("{SOURCE}/error.rs"))
-        .in_path(format!("{SOURCE}/lib.rs"));
-    assert_passes!(rule);
+    for target in [
+        "*/store**",
+        "*/usecases**",
+        "*/http**",
+        "web/**",
+        "error.rs",
+        "lib.rs",
+    ] {
+        let rule = project_files()
+            .in_path(format!("{SOURCE}/*/domain**"))
+            .should_not()
+            .depend_on_files()
+            .in_path(format!("{SOURCE}/{target}"));
+        assert_passes!(rule);
+    }
 }
 
 #[test]
-fn api_오류와_요청_부품은_기능의_http에서만_쓴다() {
-    let rule = project_files()
-        .in_path(pattern(format!("{SOURCE}/*/**")).except_all([
-            format!("{SOURCE}/*/http.rs"),
-            format!("{SOURCE}/*/http/**"),
-            format!("{SOURCE}/web/**"),
-        ]))
-        .should_not()
-        .depend_on_files()
-        .in_path(format!("{SOURCE}/web/**"))
-        .in_path(format!("{SOURCE}/error.rs"))
-        .in_path(format!("{SOURCE}/lib.rs"));
-    assert_passes!(rule);
+fn api_오류와_요청_부품과_appstate는_기능의_http만_부른다() {
+    for target in ["web/**", "error.rs", "lib.rs"] {
+        let rule = project_files()
+            .in_path(feature_files_except(&["*/http.rs", "*/http/**"]))
+            .should_not()
+            .depend_on_files()
+            .in_path(format!("{SOURCE}/{target}"));
+        assert_passes!(rule);
+    }
 }
 
 #[test]
