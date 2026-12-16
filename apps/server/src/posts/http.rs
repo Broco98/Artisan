@@ -11,13 +11,12 @@ use ts_rs::TS;
 use uuid::Uuid;
 
 use super::{
-    domain::PostState,
-    store::{PostRow, PostSummaryRow},
-    usecases::{self, PostEdit},
+    domain::{self, PostEdit, PostRefusal},
+    usecases::{self, PostError},
 };
 use crate::{
     AppState,
-    error::ApiError,
+    error::{ApiError, ErrorCode},
     web::{Json, Owner, Path, Query},
 };
 
@@ -27,6 +26,35 @@ pub fn router() -> Router<AppState> {
         .route("/posts/{id}", get(read).put(update).delete(remove))
         .route("/posts/{id}/publish", post(publish))
         .route("/posts/{id}/unpublish", post(unpublish))
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "lowercase")]
+#[ts(export)]
+pub enum PostState {
+    Draft,
+    Public,
+    Private,
+}
+
+impl From<domain::PostState> for PostState {
+    fn from(state: domain::PostState) -> Self {
+        match state {
+            domain::PostState::Draft => Self::Draft,
+            domain::PostState::Public => Self::Public,
+            domain::PostState::Private => Self::Private,
+        }
+    }
+}
+
+impl From<PostState> for domain::PostState {
+    fn from(state: PostState) -> Self {
+        match state {
+            PostState::Draft => Self::Draft,
+            PostState::Public => Self::Public,
+            PostState::Private => Self::Private,
+        }
+    }
 }
 
 #[derive(Debug, Deserialize)]
@@ -51,15 +79,15 @@ pub struct PostSummary {
     pub has_changes: bool,
 }
 
-impl From<PostSummaryRow> for PostSummary {
-    fn from(row: PostSummaryRow) -> Self {
+impl From<domain::PostSummary> for PostSummary {
+    fn from(summary: domain::PostSummary) -> Self {
         Self {
-            id: row.id,
-            state: row.state,
-            title: row.title,
-            updated_at: row.updated_at,
-            number: row.number,
-            has_changes: row.has_changes,
+            id: summary.id,
+            state: summary.state.into(),
+            title: summary.title,
+            updated_at: summary.updated_at,
+            number: summary.number,
+            has_changes: summary.has_changes,
         }
     }
 }
@@ -81,20 +109,20 @@ pub struct Post {
     pub has_changes: bool,
 }
 
-impl From<PostRow> for Post {
-    fn from(row: PostRow) -> Self {
+impl From<domain::Post> for Post {
+    fn from(post: domain::Post) -> Self {
         Self {
-            id: row.id,
-            state: row.state,
-            title: row.title,
-            body: row.body,
-            category_id: row.category_id,
-            version: row.version,
-            created_at: row.created_at,
-            updated_at: row.updated_at,
-            number: row.number,
-            published_on: row.published_on,
-            has_changes: row.has_changes,
+            id: post.id,
+            state: post.state.into(),
+            title: post.title,
+            body: post.body,
+            category_id: post.category_id,
+            version: post.version,
+            created_at: post.created_at,
+            updated_at: post.updated_at,
+            number: post.number,
+            published_on: post.published_on,
+            has_changes: post.has_changes,
         }
     }
 }
@@ -115,12 +143,33 @@ pub struct PublishRequest {
     pub version: i64,
 }
 
+fn api_error(e: PostError) -> ApiError {
+    match e {
+        PostError::NotFound => ApiError::not_found(),
+        PostError::Conflict(current) => ApiError::version_conflict(Post::from(*current)),
+        PostError::Refused(PostRefusal::CategoryRequired) => {
+            ApiError::new(ErrorCode::CategoryRequired, "카테고리를 골라야 발행한다")
+        }
+        PostError::Refused(PostRefusal::NotPublic) => {
+            ApiError::validation("공개 글만 비공개로 바꾼다")
+        }
+        PostError::Refused(PostRefusal::StillPublic) => ApiError::new(
+            ErrorCode::PostIsPublic,
+            "공개 글은 비공개로 바꾼 뒤에 지운다",
+        ),
+        PostError::InvalidBody(_) => ApiError::validation(e.to_string()),
+        PostError::Broken(_) | PostError::Storage(_) => ApiError::internal(e),
+    }
+}
+
 async fn list(
     State(state): State<AppState>,
     owner: Owner,
     Query(query): Query<ListQuery>,
 ) -> Result<Json<PostList>, ApiError> {
-    let posts = usecases::list(&state.pool, owner.blog, query.state).await?;
+    let posts = usecases::list(&state.pool, owner.blog, query.state.map(Into::into))
+        .await
+        .map_err(api_error)?;
     Ok(Json(PostList {
         posts: posts.into_iter().map(PostSummary::from).collect(),
     }))
@@ -130,7 +179,9 @@ async fn create(
     State(state): State<AppState>,
     owner: Owner,
 ) -> Result<(StatusCode, Json<Post>), ApiError> {
-    let post = usecases::create(&state.pool, state.clock.as_ref(), owner.blog).await?;
+    let post = usecases::create(&state.pool, state.clock.as_ref(), owner.blog)
+        .await
+        .map_err(api_error)?;
     Ok((StatusCode::CREATED, Json(post.into())))
 }
 
@@ -139,7 +190,9 @@ async fn read(
     owner: Owner,
     Path(id): Path<Uuid>,
 ) -> Result<Json<Post>, ApiError> {
-    let post = usecases::get(&state.pool, owner.blog, id).await?;
+    let post = usecases::get(&state.pool, owner.blog, id)
+        .await
+        .map_err(api_error)?;
     Ok(Json(post.into()))
 }
 
@@ -162,9 +215,9 @@ async fn update(
         req.version,
         edit,
     )
-    .await?
-    .into_result::<Post>()?;
-    Ok(Json(post))
+    .await
+    .map_err(api_error)?;
+    Ok(Json(post.into()))
 }
 
 async fn remove(
@@ -172,7 +225,9 @@ async fn remove(
     owner: Owner,
     Path(id): Path<Uuid>,
 ) -> Result<StatusCode, ApiError> {
-    usecases::delete(&state.pool, &state.storage, owner.blog, id).await?;
+    usecases::delete(&state.pool, &state.storage, owner.blog, id)
+        .await
+        .map_err(api_error)?;
     Ok(StatusCode::NO_CONTENT)
 }
 
@@ -189,9 +244,9 @@ async fn publish(
         id,
         req.version,
     )
-    .await?
-    .into_result::<Post>()?;
-    Ok(Json(post))
+    .await
+    .map_err(api_error)?;
+    Ok(Json(post.into()))
 }
 
 async fn unpublish(
@@ -199,6 +254,8 @@ async fn unpublish(
     owner: Owner,
     Path(id): Path<Uuid>,
 ) -> Result<Json<Post>, ApiError> {
-    let post = usecases::unpublish(&state.pool, owner.blog, id).await?;
+    let post = usecases::unpublish(&state.pool, owner.blog, id)
+        .await
+        .map_err(api_error)?;
     Ok(Json(post.into()))
 }

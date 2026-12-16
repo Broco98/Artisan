@@ -2,7 +2,7 @@ use axum::{Router, extract::State, routing::post};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-use super::usecases;
+use super::domain;
 use crate::{AppState, error::ApiError, web::Json};
 
 pub fn router() -> Router<AppState> {
@@ -30,8 +30,8 @@ pub struct LinkPreview {
     pub site_name: Option<String>,
 }
 
-impl From<usecases::LinkPreview> for LinkPreview {
-    fn from(preview: usecases::LinkPreview) -> Self {
+impl From<domain::LinkPreview> for LinkPreview {
+    fn from(preview: domain::LinkPreview) -> Self {
         Self {
             url: preview.url,
             title: preview.title,
@@ -45,6 +45,10 @@ async fn fetch(
     State(state): State<AppState>,
     Json(req): Json<LinkPreviewRequest>,
 ) -> Result<Json<LinkPreview>, ApiError> {
-    let preview = state.link_previews.fetch(&req.url).await?;
+    let preview = state
+        .link_previews
+        .fetch(&req.url)
+        .await
+        .map_err(|_| ApiError::validation("링크 미리보기는 http나 https 주소만 가져온다"))?;
     Ok(Json(preview.into()))
 }

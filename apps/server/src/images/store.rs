@@ -4,7 +4,7 @@ use chrono::{DateTime, Utc};
 use sqlx::{PgConnection, PgExecutor};
 use uuid::Uuid;
 
-use super::domain::ImageUser;
+use super::domain::{Image, ImageUser, StoredImage};
 use crate::blog_id::BlogId;
 
 pub use files::Storage;
@@ -100,12 +100,6 @@ pub async fn delete_unused(
     .await
 }
 
-pub struct ImageRow {
-    pub id: Uuid,
-    pub width: i32,
-    pub height: i32,
-}
-
 pub async fn upload(
     db: impl PgExecutor<'_>,
     blog: BlogId,
@@ -113,7 +107,7 @@ pub async fn upload(
     width: i32,
     height: i32,
     now: DateTime<Utc>,
-) -> sqlx::Result<Uploaded> {
+) -> sqlx::Result<StoredImage> {
     let id_if_created = Uuid::now_v7();
     let row = sqlx::query!(
         r#"INSERT INTO images (id, blog_id, file_name, width, height, created_at, unsaved_upload_at)
@@ -129,19 +123,14 @@ pub async fn upload(
     )
     .fetch_one(db)
     .await?;
-    Ok(Uploaded {
-        image: ImageRow {
+    Ok(StoredImage {
+        image: Image {
             id: row.id,
             width: row.width,
             height: row.height,
         },
         created: row.id == id_if_created,
     })
-}
-
-pub struct Uploaded {
-    pub image: ImageRow,
-    pub created: bool,
 }
 
 pub async fn lock_file_until_commit(
@@ -185,9 +174,9 @@ pub async fn by_file_name(
     db: impl PgExecutor<'_>,
     blog: BlogId,
     file_name: &str,
-) -> sqlx::Result<Option<ImageRow>> {
+) -> sqlx::Result<Option<Image>> {
     sqlx::query_as!(
-        ImageRow,
+        Image,
         r#"SELECT id, width, height FROM images WHERE blog_id = $1 AND file_name = $2"#,
         blog.as_uuid(),
         file_name,

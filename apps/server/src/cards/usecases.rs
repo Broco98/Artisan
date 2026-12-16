@@ -1,68 +1,32 @@
-use serde_json::Value;
 use sqlx::PgPool;
 use uuid::Uuid;
 
 use super::{
-    domain::{CardCursor, CardSort},
-    store::{self, CardContent, CardFilter, CardRow, CardSummaryRow},
+    domain::{self, Card, CardCursor, CardEdit, CardRefusal, CardSort, CardSummary},
+    store::{self, CardFilter},
 };
 use crate::{
     blog_id::BlogId,
     clock::Clock,
-    content::memo,
-    error::{ApiError, Edited},
-    image_file::ImageFile,
     images::{self, ImageUser, Storage},
 };
 
-pub struct CardEdit {
-    pub title: String,
-    pub tags: Vec<String>,
-    pub memo: Value,
+#[derive(Debug, thiserror::Error)]
+pub enum CardError {
+    #[error("카드가 없다")]
+    NotFound,
+    #[error("다른 기기가 먼저 고쳤다")]
+    Conflict(Box<Card>),
+    #[error("받지 않는다: {0:?}")]
+    Refused(CardRefusal),
+    #[error(transparent)]
+    Storage(#[from] sqlx::Error),
 }
 
-struct Checked {
-    title: String,
-    tags: Vec<String>,
-    memo: Value,
-    search_text: String,
-    images: Vec<ImageFile>,
-}
-
-impl Checked {
-    fn content(&self) -> CardContent<'_> {
-        CardContent {
-            title: &self.title,
-            tags: &self.tags,
-            memo: &self.memo,
-            search_text: &self.search_text,
-        }
+impl From<CardRefusal> for CardError {
+    fn from(refusal: CardRefusal) -> Self {
+        Self::Refused(refusal)
     }
-}
-
-fn check(edit: CardEdit) -> Result<Checked, ApiError> {
-    if edit.title.trim().is_empty() {
-        return Err(ApiError::validation("제목이 비었다"));
-    }
-    let memo = memo::read(&edit.memo).map_err(|e| ApiError::validation(format!("메모: {e}")))?;
-    Ok(Checked {
-        title: edit.title,
-        tags: tidy_tags(edit.tags),
-        memo: edit.memo,
-        search_text: memo.search_text,
-        images: memo.images,
-    })
-}
-
-fn tidy_tags(tags: Vec<String>) -> Vec<String> {
-    let mut tidy: Vec<String> = Vec::with_capacity(tags.len());
-    for tag in tags {
-        let tag = tag.trim();
-        if !tag.is_empty() && !tidy.iter().any(|t| t == tag) {
-            tidy.push(tag.to_owned());
-        }
-    }
-    tidy
 }
 
 pub async fn create(
@@ -70,10 +34,10 @@ pub async fn create(
     clock: &dyn Clock,
     blog: BlogId,
     edit: CardEdit,
-) -> Result<CardRow, ApiError> {
-    let checked = check(edit)?;
+) -> Result<Card, CardError> {
+    let checked = domain::check(edit)?;
     let mut tx = pool.begin().await?;
-    let card = store::insert(&mut *tx, blog, checked.content(), clock.now()).await?;
+    let card = store::insert(&mut *tx, blog, &checked, clock.now()).await?;
     images::record_uses(&mut tx, blog, ImageUser::Card(card.id), &checked.images).await?;
     tx.commit().await?;
     Ok(card)
@@ -86,24 +50,22 @@ pub async fn update(
     id: Uuid,
     seen_version: i64,
     edit: CardEdit,
-) -> Result<Edited<CardRow>, ApiError> {
-    let checked = check(edit)?;
+) -> Result<Card, CardError> {
+    let checked = domain::check(edit)?;
     let mut tx = pool.begin().await?;
     let current = store::lock(&mut *tx, blog, id)
         .await?
-        .ok_or_else(ApiError::not_found)?;
-    if current.version != seen_version {
-        return Ok(Edited::Conflict(current));
+        .ok_or(CardError::NotFound)?;
+    if !domain::is_seen_version(&current, seen_version) {
+        return Err(CardError::Conflict(Box::new(current)));
     }
-    let card = store::update(&mut *tx, blog, id, checked.content(), clock.now())
+    let card = store::update(&mut *tx, blog, id, &checked, clock.now())
         .await?
-        .ok_or_else(ApiError::not_found)?;
+        .ok_or(CardError::NotFound)?;
     images::record_uses(&mut tx, blog, ImageUser::Card(id), &checked.images).await?;
     tx.commit().await?;
-    Ok(Edited::Saved(card))
+    Ok(card)
 }
-
-pub const PAGE_SIZE: usize = 50;
 
 #[derive(Debug, Default)]
 pub struct ListQuery {
@@ -114,39 +76,24 @@ pub struct ListQuery {
 }
 
 pub struct CardPage {
-    pub cards: Vec<CardSummaryRow>,
+    pub cards: Vec<CardSummary>,
     pub next: Option<CardCursor>,
 }
 
-pub async fn list(pool: &PgPool, blog: BlogId, query: ListQuery) -> Result<CardPage, ApiError> {
-    let limit = i64::try_from(PAGE_SIZE + 1).expect("작은 수");
-    let tags = tidy_tags(query.tags);
+pub async fn list(pool: &PgPool, blog: BlogId, query: ListQuery) -> sqlx::Result<CardPage> {
+    let limit = i64::try_from(domain::page_limit()).expect("작은 수");
+    let tags = domain::tidy_tags(query.tags);
     let filter = CardFilter {
-        text: query
-            .search
-            .as_deref()
-            .map(str::trim)
-            .filter(|q| !q.is_empty()),
+        text: domain::search_text(query.search.as_deref()),
         tags: &tags,
     };
     let mut cards = store::list(pool, blog, &filter, query.order, query.after, limit).await?;
-    let next = if cards.len() > PAGE_SIZE {
-        cards.truncate(PAGE_SIZE);
-        cards.last().map(|last| CardCursor {
-            at: match query.order {
-                CardSort::CreatedDesc | CardSort::CreatedAsc => last.created_at,
-                CardSort::UpdatedDesc => last.updated_at,
-            },
-            id: last.id,
-        })
-    } else {
-        None
-    };
+    let next = domain::cut_page(&mut cards, query.order);
     Ok(CardPage { cards, next })
 }
 
-pub async fn tags(pool: &PgPool, blog: BlogId) -> Result<Vec<String>, ApiError> {
-    Ok(store::tags(pool, blog).await?)
+pub async fn tags(pool: &PgPool, blog: BlogId) -> sqlx::Result<Vec<String>> {
+    store::tags(pool, blog).await
 }
 
 pub async fn delete(
@@ -154,19 +101,19 @@ pub async fn delete(
     storage: &Storage,
     blog: BlogId,
     id: Uuid,
-) -> Result<(), ApiError> {
+) -> Result<(), CardError> {
     let mut tx = pool.begin().await?;
     let released = images::release_before_delete(&mut tx, blog, &[ImageUser::Card(id)]).await?;
     if !store::delete(&mut *tx, blog, id).await? {
-        return Err(ApiError::not_found());
+        return Err(CardError::NotFound);
     }
     tx.commit().await?;
     released.remove_files(pool, storage).await;
     Ok(())
 }
 
-pub async fn get(pool: &PgPool, blog: BlogId, id: Uuid) -> Result<CardRow, ApiError> {
+pub async fn get(pool: &PgPool, blog: BlogId, id: Uuid) -> Result<Card, CardError> {
     store::of_blog(pool, blog, id)
         .await?
-        .ok_or_else(ApiError::not_found)
+        .ok_or(CardError::NotFound)
 }

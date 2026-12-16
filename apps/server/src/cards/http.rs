@@ -6,9 +6,8 @@ use ts_rs::TS;
 use uuid::Uuid;
 
 use super::{
-    domain::CardSort,
-    store::{CardRow, CardSummaryRow},
-    usecases::{self, CardEdit, ListQuery},
+    domain::{self, CardCursor, CardEdit, CardRefusal},
+    usecases::{self, CardError, ListQuery},
 };
 use crate::{
     AppState,
@@ -36,18 +35,55 @@ pub struct Card {
     pub updated_at: DateTime<Utc>,
 }
 
-impl From<CardRow> for Card {
-    fn from(row: CardRow) -> Self {
+impl From<domain::Card> for Card {
+    fn from(card: domain::Card) -> Self {
         Self {
-            id: row.id,
-            title: row.title,
-            tags: row.tags,
-            memo: row.memo,
-            version: row.version,
-            created_at: row.created_at,
-            updated_at: row.updated_at,
+            id: card.id,
+            title: card.title,
+            tags: card.tags,
+            memo: card.memo,
+            version: card.version,
+            created_at: card.created_at,
+            updated_at: card.updated_at,
         }
     }
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+#[ts(export)]
+pub enum CardSort {
+    #[default]
+    CreatedDesc,
+    UpdatedDesc,
+    CreatedAsc,
+}
+
+impl From<CardSort> for domain::CardSort {
+    fn from(sort: CardSort) -> Self {
+        match sort {
+            CardSort::CreatedDesc => Self::CreatedDesc,
+            CardSort::UpdatedDesc => Self::UpdatedDesc,
+            CardSort::CreatedAsc => Self::CreatedAsc,
+        }
+    }
+}
+
+fn api_error(e: CardError) -> ApiError {
+    match e {
+        CardError::NotFound => ApiError::not_found(),
+        CardError::Conflict(current) => ApiError::version_conflict(Card::from(*current)),
+        CardError::Refused(CardRefusal::EmptyTitle) => ApiError::validation("제목이 비었다"),
+        CardError::Refused(CardRefusal::InvalidMemo(e)) => {
+            ApiError::validation(format!("메모: {e}"))
+        }
+        CardError::Storage(_) => ApiError::internal(e),
+    }
+}
+
+fn cursor(raw: &str) -> Result<CardCursor, ApiError> {
+    raw.parse()
+        .map_err(|_| ApiError::validation(format!("읽지 못하는 커서: {raw}")))
 }
 
 #[derive(Debug, Default)]
@@ -99,15 +135,15 @@ pub struct CardSummary {
     pub updated_at: DateTime<Utc>,
 }
 
-impl From<CardSummaryRow> for CardSummary {
-    fn from(row: CardSummaryRow) -> Self {
+impl From<domain::CardSummary> for CardSummary {
+    fn from(summary: domain::CardSummary) -> Self {
         Self {
-            id: row.id,
-            title: row.title,
-            tags: row.tags,
-            memo_preview: row.memo_preview,
-            created_at: row.created_at,
-            updated_at: row.updated_at,
+            id: summary.id,
+            title: summary.title,
+            tags: summary.tags,
+            memo_preview: summary.memo_preview,
+            created_at: summary.created_at,
+            updated_at: summary.updated_at,
         }
     }
 }
@@ -140,10 +176,12 @@ async fn list(
     let query = ListQuery {
         search: params.q,
         tags: params.tags,
-        order: params.sort,
-        after: params.cursor.as_deref().map(str::parse).transpose()?,
+        order: params.sort.into(),
+        after: params.cursor.as_deref().map(cursor).transpose()?,
     };
-    let page = usecases::list(&state.pool, owner.blog, query).await?;
+    let page = usecases::list(&state.pool, owner.blog, query)
+        .await
+        .map_err(ApiError::internal)?;
     Ok(Json(CardList {
         cards: page.cards.into_iter().map(CardSummary::from).collect(),
         next_cursor: page.next.map(|cursor| cursor.to_string()),
@@ -157,7 +195,9 @@ pub struct TagList {
 }
 
 async fn tags(State(state): State<AppState>, owner: Owner) -> Result<Json<TagList>, ApiError> {
-    let tags = usecases::tags(&state.pool, owner.blog).await?;
+    let tags = usecases::tags(&state.pool, owner.blog)
+        .await
+        .map_err(ApiError::internal)?;
     Ok(Json(TagList { tags }))
 }
 
@@ -171,7 +211,9 @@ async fn create(
         tags: req.tags,
         memo: req.memo,
     };
-    let card = usecases::create(&state.pool, state.clock.as_ref(), owner.blog, edit).await?;
+    let card = usecases::create(&state.pool, state.clock.as_ref(), owner.blog, edit)
+        .await
+        .map_err(api_error)?;
     Ok((StatusCode::CREATED, Json(card.into())))
 }
 
@@ -180,7 +222,9 @@ async fn read(
     owner: Owner,
     Path(id): Path<Uuid>,
 ) -> Result<Json<Card>, ApiError> {
-    let card = usecases::get(&state.pool, owner.blog, id).await?;
+    let card = usecases::get(&state.pool, owner.blog, id)
+        .await
+        .map_err(api_error)?;
     Ok(Json(card.into()))
 }
 
@@ -203,9 +247,9 @@ async fn update(
         req.version,
         edit,
     )
-    .await?
-    .into_result::<Card>()?;
-    Ok(Json(card))
+    .await
+    .map_err(api_error)?;
+    Ok(Json(card.into()))
 }
 
 async fn remove(
@@ -213,6 +257,8 @@ async fn remove(
     owner: Owner,
     Path(id): Path<Uuid>,
 ) -> Result<StatusCode, ApiError> {
-    usecases::delete(&state.pool, &state.storage, owner.blog, id).await?;
+    usecases::delete(&state.pool, &state.storage, owner.blog, id)
+        .await
+        .map_err(api_error)?;
     Ok(StatusCode::NO_CONTENT)
 }

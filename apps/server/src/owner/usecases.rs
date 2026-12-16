@@ -1,30 +1,56 @@
-mod password;
-
 use std::net::IpAddr;
 
 use anyhow::Context;
-use chrono::TimeDelta;
-use sha2::{Digest, Sha256};
 use sqlx::PgPool;
+use uuid::Uuid;
 
-use super::{domain::LoginAttempts, store};
+use super::{
+    domain::{self, LoginAttempts, Session},
+    store,
+};
 use crate::{
     blog::{self, BlogProfile},
     blog_id::BlogId,
     clock::Clock,
-    error::{ApiError, ErrorCode},
-    web::Owner,
 };
 
-pub const LIFETIME: TimeDelta = TimeDelta::days(30);
-const EXTEND_AT_MOST_EVERY: TimeDelta = TimeDelta::days(1);
+#[derive(Debug, thiserror::Error)]
+pub enum OwnerError {
+    #[error("비밀번호를 여러 번 틀려 잠시 로그인을 막았다")]
+    LoginBlocked,
+    #[error("블로그에 주인이 없다")]
+    NoOwner,
+    #[error("비밀번호가 맞지 않는다")]
+    WrongPassword,
+    #[error("비밀번호 해시: {0}")]
+    Password(String),
+    #[error(transparent)]
+    Storage(#[from] sqlx::Error),
+}
+
+async fn hash_password(password: &str) -> Result<String, OwnerError> {
+    let password = password.to_owned();
+    tokio::task::spawn_blocking(move || {
+        domain::hash_password(&password).map_err(|e| OwnerError::Password(e.to_string()))
+    })
+    .await
+    .map_err(|e| OwnerError::Password(e.to_string()))?
+}
+
+async fn password_matches(password: &str, phc: &str) -> Result<bool, OwnerError> {
+    let password = password.to_owned();
+    let phc = phc.to_owned();
+    tokio::task::spawn_blocking(move || domain::password_matches(&password, &phc))
+        .await
+        .map_err(|e| OwnerError::Password(e.to_string()))
+}
 
 pub async fn prepare_blog(
     pool: &PgPool,
     clock: &dyn Clock,
     profile: &BlogProfile,
     owner_password: &str,
-) -> Result<BlogId, ApiError> {
+) -> Result<BlogId, OwnerError> {
     if let Some(blog) = blog::first(pool).await? {
         blog::set_profile(pool, blog, profile).await?;
         set_owner_password(pool, blog, owner_password).await?;
@@ -37,14 +63,14 @@ async fn set_owner_password(
     pool: &PgPool,
     blog: BlogId,
     owner_password: &str,
-) -> Result<(), ApiError> {
+) -> Result<(), OwnerError> {
     let owner = store::owner_of_blog(pool, blog)
         .await?
-        .ok_or_else(|| ApiError::internal("블로그에 주인이 없다"))?;
-    if password::matches(owner_password, &owner.password_hash).await? {
+        .ok_or(OwnerError::NoOwner)?;
+    if password_matches(owner_password, &owner.password_hash).await? {
         return Ok(());
     }
-    let password_hash = password::hash(owner_password).await?;
+    let password_hash = hash_password(owner_password).await?;
     let mut tx = pool.begin().await?;
     store::set_password_hash(&mut *tx, blog, &password_hash).await?;
     store::delete_all_sessions(&mut *tx, blog).await?;
@@ -53,13 +79,13 @@ async fn set_owner_password(
     Ok(())
 }
 
-pub async fn create_blog(
+async fn create_blog(
     pool: &PgPool,
     clock: &dyn Clock,
     profile: &BlogProfile,
     owner_password: &str,
-) -> Result<BlogId, ApiError> {
-    let password_hash = password::hash(owner_password).await?;
+) -> Result<BlogId, OwnerError> {
+    let password_hash = hash_password(owner_password).await?;
     let now = clock.now();
     let mut tx = pool.begin().await?;
     let blog = blog::insert(&mut *tx, profile, now).await?;
@@ -75,75 +101,68 @@ pub async fn log_in(
     ip: IpAddr,
     blog: BlogId,
     password: &str,
-) -> Result<String, ApiError> {
-    let attempt = attempts.begin(ip, clock.now())?;
+) -> Result<String, OwnerError> {
+    let attempt = attempts
+        .begin(ip, clock.now())
+        .map_err(|_| OwnerError::LoginBlocked)?;
     let owner = store::owner_of_blog(pool, blog)
         .await?
-        .ok_or_else(ApiError::unauthorized)?;
-    if !password::matches(password, &owner.password_hash).await? {
+        .ok_or(OwnerError::NoOwner)?;
+    if !password_matches(password, &owner.password_hash).await? {
         attempt.failed(clock.now());
-        return Err(ApiError::new(
-            ErrorCode::Unauthorized,
-            "비밀번호가 맞지 않는다",
-        ));
+        return Err(OwnerError::WrongPassword);
     }
-    start_session(pool, clock, blog, owner.id).await
+    Ok(start_session(pool, clock, blog, owner.id).await?)
 }
 
-pub async fn start_session(
+async fn start_session(
     pool: &PgPool,
     clock: &dyn Clock,
     blog: BlogId,
-    owner_id: uuid::Uuid,
-) -> Result<String, ApiError> {
+    owner_id: Uuid,
+) -> sqlx::Result<String> {
     let token = hex::encode(rand::random::<[u8; 32]>());
     let now = clock.now();
     store::insert_session(
         pool,
         blog,
         owner_id,
-        &token_hash(&token),
+        &domain::token_hash(&token),
         now,
-        now + LIFETIME,
+        domain::session_expiry(now),
     )
     .await?;
     Ok(token)
 }
 
-pub struct OwnerSession {
-    pub owner: Owner,
+pub struct ActiveSession {
+    pub session: Session,
     pub extended: bool,
 }
 
-pub async fn owner_of_session(
+pub async fn session_of_token(
     pool: &PgPool,
     clock: &dyn Clock,
     token: &str,
-) -> Result<Option<OwnerSession>, ApiError> {
+) -> sqlx::Result<Option<ActiveSession>> {
     let now = clock.now();
-    let Some(found) = store::owner_by_token(pool, &token_hash(token), now).await? else {
+    let Some(session) = store::session_by_token(pool, &domain::token_hash(token), now).await?
+    else {
         return Ok(None);
     };
-    let expires_at = now + LIFETIME;
-    let extended = expires_at - found.expires_at >= EXTEND_AT_MOST_EVERY;
+    let extended = domain::should_extend(&session, now);
     if extended {
-        let owner = &found.owner;
-        store::extend_session(pool, owner.blog, owner.session_id, expires_at).await?;
+        store::extend_session(pool, session.blog, session.id, domain::session_expiry(now)).await?;
     }
-    Ok(Some(OwnerSession {
-        owner: found.owner,
-        extended,
-    }))
+    Ok(Some(ActiveSession { session, extended }))
 }
 
-pub async fn log_out(pool: &PgPool, owner: &Owner) -> Result<(), ApiError> {
-    store::delete_session(pool, owner.blog, owner.session_id).await?;
-    Ok(())
+pub async fn log_out(pool: &PgPool, blog: BlogId, session_id: Uuid) -> sqlx::Result<()> {
+    store::delete_session(pool, blog, session_id).await
 }
 
-pub async fn log_out_everywhere(pool: &PgPool, owner: &Owner) -> Result<(), ApiError> {
-    store::delete_all_sessions(pool, owner.blog).await?;
-    Ok(())
+pub async fn log_out_everywhere(pool: &PgPool, blog: BlogId) -> sqlx::Result<()> {
+    store::delete_all_sessions(pool, blog).await
 }
 
 pub async fn another_blog_owner_session(
@@ -157,8 +176,4 @@ pub async fn another_blog_owner_session(
         .await?
         .context("방금 만든 블로그의 주인")?;
     Ok(start_session(pool, clock, blog, owner.id).await?)
-}
-
-fn token_hash(token: &str) -> Vec<u8> {
-    Sha256::digest(token.as_bytes()).to_vec()
 }

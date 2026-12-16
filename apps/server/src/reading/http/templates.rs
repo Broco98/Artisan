@@ -3,7 +3,7 @@ use chrono::{Datelike, NaiveDate};
 
 use crate::{
     config::WebAddress,
-    reading::usecases::{BlogInfo, WritingRecordYear},
+    reading::domain::{BlogInfo, WritingRecordYear},
 };
 
 pub const PUBLIC_CSS: &str = include_str!("../../../static/public.css");

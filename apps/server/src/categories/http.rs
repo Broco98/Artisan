@@ -10,12 +10,12 @@ use ts_rs::TS;
 use uuid::Uuid;
 
 use super::{
-    store::CategoryRow,
-    usecases::{self, CategoryNode},
+    domain::{self, CategoryNode, CategoryRefusal, MAX_DEPTH},
+    usecases::{self, CategoryError},
 };
 use crate::{
     AppState,
-    error::ApiError,
+    error::{ApiError, ErrorCode},
     web::{Json, Owner, Path},
 };
 
@@ -35,15 +35,38 @@ pub struct Category {
     pub created_at: DateTime<Utc>,
 }
 
-impl From<CategoryRow> for Category {
-    fn from(row: CategoryRow) -> Self {
+impl From<domain::Category> for Category {
+    fn from(category: domain::Category) -> Self {
         Self {
-            id: row.id,
-            number: row.number,
-            name: row.name,
-            parent_id: row.parent_id,
-            created_at: row.created_at,
+            id: category.id,
+            number: category.number,
+            name: category.name,
+            parent_id: category.parent_id,
+            created_at: category.created_at,
         }
+    }
+}
+
+fn api_error(e: CategoryError) -> ApiError {
+    let in_use =
+        |reason: &str| ApiError::new(ErrorCode::CategoryInUse, format!("지울 수 없다: {reason}"));
+    match e {
+        CategoryError::NotFound => ApiError::not_found(),
+        CategoryError::Refused(CategoryRefusal::EmptyName) => {
+            ApiError::validation("카테고리 이름이 비었다")
+        }
+        CategoryError::Refused(CategoryRefusal::NameTaken) => {
+            ApiError::validation("같은 상위 카테고리 아래에 같은 이름의 카테고리가 있다")
+        }
+        CategoryError::Refused(CategoryRefusal::TooDeep) => ApiError::new(
+            ErrorCode::CategoryTooDeep,
+            format!("카테고리는 {MAX_DEPTH}단계까지 둔다"),
+        ),
+        CategoryError::Refused(CategoryRefusal::HasChildren) => in_use("하위 카테고리가 있다"),
+        CategoryError::Refused(CategoryRefusal::PublicPostsUseIt) => {
+            in_use("발행본의 카테고리가 이것인 공개 글이 있다")
+        }
+        CategoryError::Storage(_) => ApiError::internal(e),
     }
 }
 
@@ -94,7 +117,9 @@ pub struct RenameCategoryRequest {
 }
 
 async fn tree(State(state): State<AppState>, owner: Owner) -> Result<Json<CategoryTree>, ApiError> {
-    let nodes = usecases::tree(&state.pool, owner.blog).await?;
+    let nodes = usecases::tree(&state.pool, owner.blog)
+        .await
+        .map_err(ApiError::internal)?;
     Ok(Json(CategoryTree {
         categories: nodes.into_iter().map(CategoryTreeNode::from).collect(),
     }))
@@ -112,7 +137,8 @@ async fn create(
         &req.name,
         req.parent_id,
     )
-    .await?;
+    .await
+    .map_err(api_error)?;
     Ok((StatusCode::CREATED, Json(category.into())))
 }
 
@@ -122,7 +148,9 @@ async fn rename(
     Path(id): Path<Uuid>,
     Json(req): Json<RenameCategoryRequest>,
 ) -> Result<Json<Category>, ApiError> {
-    let category = usecases::rename(&state.pool, owner.blog, id, &req.name).await?;
+    let category = usecases::rename(&state.pool, owner.blog, id, &req.name)
+        .await
+        .map_err(api_error)?;
     Ok(Json(category.into()))
 }
 
@@ -131,6 +159,8 @@ async fn remove(
     owner: Owner,
     Path(id): Path<Uuid>,
 ) -> Result<StatusCode, ApiError> {
-    usecases::delete(&state.pool, owner.blog, id).await?;
+    usecases::delete(&state.pool, owner.blog, id)
+        .await
+        .map_err(api_error)?;
     Ok(StatusCode::NO_CONTENT)
 }

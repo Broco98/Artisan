@@ -1,43 +1,25 @@
 use chrono::{DateTime, Utc};
-use serde_json::Value;
 use sqlx::PgExecutor;
 use uuid::Uuid;
 
-use super::domain::{CardCursor, CardSort};
+use super::domain::{Card, CardCursor, CardSort, CardSummary, CheckedCard};
 use crate::blog_id::BlogId;
-
-pub struct CardRow {
-    pub id: Uuid,
-    pub title: String,
-    pub tags: Vec<String>,
-    pub memo: Value,
-    pub version: i64,
-    pub created_at: DateTime<Utc>,
-    pub updated_at: DateTime<Utc>,
-}
-
-pub struct CardContent<'a> {
-    pub title: &'a str,
-    pub tags: &'a [String],
-    pub memo: &'a Value,
-    pub search_text: &'a str,
-}
 
 pub async fn insert(
     db: impl PgExecutor<'_>,
     blog: BlogId,
-    content: CardContent<'_>,
+    content: &CheckedCard,
     now: DateTime<Utc>,
-) -> sqlx::Result<CardRow> {
+) -> sqlx::Result<Card> {
     sqlx::query_as!(
-        CardRow,
+        Card,
         r#"INSERT INTO cards (id, blog_id, title, tags, memo, search_text, version, created_at, updated_at)
            VALUES ($1, $2, $3, $4, $5, $6, 1, $7, $7)
            RETURNING id, title, tags, memo, version, created_at, updated_at"#,
         Uuid::now_v7(),
         blog.as_uuid(),
         content.title,
-        content.tags,
+        content.tags.as_slice(),
         content.memo,
         content.search_text,
         now,
@@ -46,13 +28,9 @@ pub async fn insert(
     .await
 }
 
-pub async fn lock(
-    db: impl PgExecutor<'_>,
-    blog: BlogId,
-    id: Uuid,
-) -> sqlx::Result<Option<CardRow>> {
+pub async fn lock(db: impl PgExecutor<'_>, blog: BlogId, id: Uuid) -> sqlx::Result<Option<Card>> {
     sqlx::query_as!(
-        CardRow,
+        Card,
         r#"SELECT id, title, tags, memo, version, created_at, updated_at
            FROM cards WHERE blog_id = $1 AND id = $2
            FOR UPDATE"#,
@@ -67,11 +45,11 @@ pub async fn update(
     db: impl PgExecutor<'_>,
     blog: BlogId,
     id: Uuid,
-    content: CardContent<'_>,
+    content: &CheckedCard,
     now: DateTime<Utc>,
-) -> sqlx::Result<Option<CardRow>> {
+) -> sqlx::Result<Option<Card>> {
     sqlx::query_as!(
-        CardRow,
+        Card,
         r#"UPDATE cards
            SET title = $3, tags = $4, memo = $5, search_text = $6, version = version + 1, updated_at = $7
            WHERE blog_id = $1 AND id = $2
@@ -79,7 +57,7 @@ pub async fn update(
         blog.as_uuid(),
         id,
         content.title,
-        content.tags,
+        content.tags.as_slice(),
         content.memo,
         content.search_text,
         now,
@@ -88,16 +66,7 @@ pub async fn update(
     .await
 }
 
-pub struct CardSummaryRow {
-    pub id: Uuid,
-    pub title: String,
-    pub tags: Vec<String>,
-    pub memo_preview: String,
-    pub created_at: DateTime<Utc>,
-    pub updated_at: DateTime<Utc>,
-}
-
-pub const MEMO_PREVIEW_CHARS: i32 = 200;
+const MEMO_PREVIEW_CHARS: i32 = 200;
 
 #[derive(Debug, Default)]
 pub struct CardFilter<'a> {
@@ -125,13 +94,13 @@ pub async fn list(
     order: CardSort,
     after: Option<CardCursor>,
     limit: i64,
-) -> sqlx::Result<Vec<CardSummaryRow>> {
+) -> sqlx::Result<Vec<CardSummary>> {
     let text = filter.text.map(ilike_pattern_containing);
     let (after_at, after_id) = (after.map(|c| c.at), after.map(|c| c.id));
     macro_rules! list_query {
         ($after:literal, $order_by:literal) => {
             sqlx::query_as!(
-                CardSummaryRow,
+                CardSummary,
                 r#"SELECT id, title, tags, left(search_text, $5) AS "memo_preview!", created_at, updated_at
                    FROM cards
                    WHERE blog_id = $1
@@ -200,9 +169,9 @@ pub async fn of_blog(
     db: impl PgExecutor<'_>,
     blog: BlogId,
     id: Uuid,
-) -> sqlx::Result<Option<CardRow>> {
+) -> sqlx::Result<Option<Card>> {
     sqlx::query_as!(
-        CardRow,
+        Card,
         r#"SELECT id, title, tags, memo, version, created_at, updated_at
            FROM cards WHERE blog_id = $1 AND id = $2"#,
         blog.as_uuid(),

@@ -1,25 +1,17 @@
-use chrono::{DateTime, NaiveDate, Utc};
-use serde_json::Value;
+use chrono::NaiveDate;
 use sqlx::PgExecutor;
 use uuid::Uuid;
 
+use super::domain::{PublishedBody, PublishedCard, PublishedSummary, PublishedVersion};
 use crate::blog_id::BlogId;
-
-pub struct PublishedPostRow {
-    pub title: String,
-    pub body: Value,
-    pub published_on: NaiveDate,
-    pub published_at: DateTime<Utc>,
-    pub category_number: i64,
-}
 
 pub async fn published_by_number(
     db: impl PgExecutor<'_>,
     blog: BlogId,
     number: i64,
-) -> sqlx::Result<Option<PublishedPostRow>> {
+) -> sqlx::Result<Option<PublishedVersion>> {
     sqlx::query_as!(
-        PublishedPostRow,
+        PublishedVersion,
         r#"SELECT p.published_title AS "title!", p.published_body AS "body!",
                   p.published_on AS "published_on!", p.published_at AS "published_at!",
                   c.number AS category_number
@@ -33,20 +25,14 @@ pub async fn published_by_number(
     .await
 }
 
-pub struct PublishedSummaryRow {
-    pub number: i64,
-    pub title: String,
-    pub published_on: NaiveDate,
-}
-
 pub async fn published_list(
     db: impl PgExecutor<'_>,
     blog: BlogId,
     limit: i64,
     offset: i64,
-) -> sqlx::Result<Vec<PublishedSummaryRow>> {
+) -> sqlx::Result<Vec<PublishedSummary>> {
     sqlx::query_as!(
-        PublishedSummaryRow,
+        PublishedSummary,
         r#"SELECT p.number AS "number!", p.published_title AS "title!",
                   p.published_on AS "published_on!"
            FROM posts p
@@ -61,17 +47,12 @@ pub async fn published_list(
     .await
 }
 
-pub struct PublishedBodyRow {
-    pub published_on: NaiveDate,
-    pub body: Value,
-}
-
 pub async fn published_bodies(
     db: impl PgExecutor<'_>,
     blog: BlogId,
-) -> sqlx::Result<Vec<PublishedBodyRow>> {
+) -> sqlx::Result<Vec<PublishedBody>> {
     sqlx::query_as!(
-        PublishedBodyRow,
+        PublishedBody,
         r#"SELECT published_on AS "published_on!", published_body AS "body!"
            FROM posts
            WHERE blog_id = $1 AND state = 'public'"#,
@@ -87,9 +68,9 @@ pub async fn published_list_in_category_except(
     category_id: Uuid,
     except_number: i64,
     limit: i64,
-) -> sqlx::Result<Vec<PublishedSummaryRow>> {
+) -> sqlx::Result<Vec<PublishedSummary>> {
     sqlx::query_as!(
-        PublishedSummaryRow,
+        PublishedSummary,
         r#"SELECT p.number AS "number!", p.published_title AS "title!",
                   p.published_on AS "published_on!"
            FROM posts p
@@ -112,9 +93,9 @@ pub async fn published_just_before(
     blog: BlogId,
     published_on: NaiveDate,
     number: i64,
-) -> sqlx::Result<Option<PublishedSummaryRow>> {
+) -> sqlx::Result<Option<PublishedSummary>> {
     sqlx::query_as!(
-        PublishedSummaryRow,
+        PublishedSummary,
         r#"SELECT p.number AS "number!", p.published_title AS "title!",
                   p.published_on AS "published_on!"
            FROM posts p
@@ -135,9 +116,9 @@ pub async fn published_just_after(
     blog: BlogId,
     published_on: NaiveDate,
     number: i64,
-) -> sqlx::Result<Option<PublishedSummaryRow>> {
+) -> sqlx::Result<Option<PublishedSummary>> {
     sqlx::query_as!(
-        PublishedSummaryRow,
+        PublishedSummary,
         r#"SELECT p.number AS "number!", p.published_title AS "title!",
                   p.published_on AS "published_on!"
            FROM posts p
@@ -153,24 +134,15 @@ pub async fn published_just_after(
     .await
 }
 
-pub struct PublishedCardRow {
-    pub number: i64,
-    pub title: String,
-    pub body: Value,
-    pub published_on: NaiveDate,
-    pub category_name: String,
-    pub category_number: i64,
-}
-
 pub async fn published_cards(
     db: impl PgExecutor<'_>,
     blog: BlogId,
     newest_first: bool,
     limit: i64,
     offset: i64,
-) -> sqlx::Result<Vec<PublishedCardRow>> {
+) -> sqlx::Result<Vec<PublishedCard>> {
     sqlx::query_as!(
-        PublishedCardRow,
+        PublishedCard,
         r#"SELECT p.number AS "number!", p.published_title AS "title!", p.published_body AS "body!",
                   p.published_on AS "published_on!", c.name AS category_name, c.number AS category_number
            FROM posts p
@@ -195,9 +167,9 @@ pub async fn published_cards_in_category(
     newest_first: bool,
     limit: i64,
     offset: i64,
-) -> sqlx::Result<Vec<PublishedCardRow>> {
+) -> sqlx::Result<Vec<PublishedCard>> {
     sqlx::query_as!(
-        PublishedCardRow,
+        PublishedCard,
         r#"SELECT p.number AS "number!", p.published_title AS "title!", p.published_body AS "body!",
                   p.published_on AS "published_on!", c.name AS category_name, c.number AS category_number
            FROM posts p

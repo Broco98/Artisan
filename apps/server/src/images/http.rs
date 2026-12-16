@@ -12,7 +12,10 @@ use serde::Serialize;
 use ts_rs::TS;
 use uuid::Uuid;
 
-use super::usecases::{self, MAX_BYTES, Viewer};
+use super::{
+    domain::{ImageRefusal, MAX_BYTES},
+    usecases::{self, ImageError, Viewer},
+};
 use crate::{
     AppState,
     error::{ApiError, ErrorCode},
@@ -68,7 +71,8 @@ async fn upload(
         owner.blog,
         &bytes,
     )
-    .await?;
+    .await
+    .map_err(api_error)?;
     let status = if uploaded.created {
         StatusCode::CREATED
     } else {
@@ -87,9 +91,30 @@ async fn upload(
 
 fn read_error(e: MultipartError) -> ApiError {
     if e.status() == StatusCode::PAYLOAD_TOO_LARGE {
-        ApiError::new(ErrorCode::ImageTooLarge, "그림은 10MB까지다")
+        refused(ImageRefusal::TooManyBytes)
     } else {
         ApiError::validation(format!("multipart를 읽지 못했다: {}", e.body_text()))
+    }
+}
+
+fn refused(refusal: ImageRefusal) -> ApiError {
+    let too_large = |message| ApiError::new(ErrorCode::ImageTooLarge, message);
+    match refusal {
+        ImageRefusal::TooManyBytes => too_large("그림은 10MB까지다"),
+        ImageRefusal::TooManyPixels => too_large("그림은 4천만 픽셀까지다"),
+        ImageRefusal::TooWide => too_large("그림이 너무 넓다"),
+        ImageRefusal::TooHigh => too_large("그림이 너무 높다"),
+        ImageRefusal::TypeNotAllowed => ApiError::new(
+            ErrorCode::ImageTypeNotAllowed,
+            "JPEG, PNG, WebP, GIF만 받는다",
+        ),
+    }
+}
+
+fn api_error(e: ImageError) -> ApiError {
+    match e {
+        ImageError::Refused(refusal) => refused(refusal),
+        ImageError::Files { .. } | ImageError::Storage(_) => ApiError::internal(e),
     }
 }
 
@@ -117,6 +142,6 @@ async fn media(
         )
             .into_response(),
         Ok(None) => StatusCode::NOT_FOUND.into_response(),
-        Err(e) => e.into_response(),
+        Err(e) => api_error(e).into_response(),
     }
 }

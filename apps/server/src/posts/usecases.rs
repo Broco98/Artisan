@@ -1,47 +1,81 @@
-use serde_json::{Value, json};
-use sqlx::PgPool;
+use sqlx::{PgConnection, PgPool};
 use uuid::Uuid;
 
 use super::{
-    domain::PostState,
-    store::{self, PostRow, PostSummaryRow},
+    domain::{self, Post, PostEdit, PostNumber, PostRefusal, PostState, PostSummary},
+    store,
 };
 use crate::{
     blog,
     blog_id::BlogId,
     clock::Clock,
-    content,
-    error::{ApiError, Edited, ErrorCode},
+    content::{self, ContentError},
     images::{self, ImageUser, Storage},
-    writing_records::{self, PostText},
+    writing_records::{self, PostText, RecordError},
 };
 
-fn tiptap_empty_doc() -> Value {
-    json!({ "type": "doc", "content": [{ "type": "paragraph" }] })
+#[derive(Debug, thiserror::Error)]
+pub enum PostError {
+    #[error("글이 없다")]
+    NotFound,
+    #[error("다른 기기가 먼저 고쳤다")]
+    Conflict(Box<Post>),
+    #[error("받지 않는다: {0:?}")]
+    Refused(PostRefusal),
+    #[error("본문: {0}")]
+    InvalidBody(ContentError),
+    #[error("{0}")]
+    Broken(String),
+    #[error(transparent)]
+    Storage(#[from] sqlx::Error),
 }
 
-pub async fn create(pool: &PgPool, clock: &dyn Clock, blog: BlogId) -> Result<PostRow, ApiError> {
-    Ok(store::insert_draft(pool, blog, "", &tiptap_empty_doc(), clock.now()).await?)
+impl From<PostRefusal> for PostError {
+    fn from(refusal: PostRefusal) -> Self {
+        Self::Refused(refusal)
+    }
+}
+
+impl From<RecordError> for PostError {
+    fn from(e: RecordError) -> Self {
+        match e {
+            RecordError::Storage(e) => Self::Storage(e),
+            RecordError::AmountTooLarge(_) => Self::Broken(e.to_string()),
+        }
+    }
+}
+
+pub async fn create(pool: &PgPool, clock: &dyn Clock, blog: BlogId) -> Result<Post, PostError> {
+    Ok(store::insert_draft(pool, blog, "", &domain::empty_body(), clock.now()).await?)
 }
 
 pub async fn list(
     pool: &PgPool,
     blog: BlogId,
     state: Option<PostState>,
-) -> Result<Vec<PostSummaryRow>, ApiError> {
+) -> Result<Vec<PostSummary>, PostError> {
     Ok(store::list(pool, blog, state).await?)
 }
 
-pub async fn get(pool: &PgPool, blog: BlogId, id: Uuid) -> Result<PostRow, ApiError> {
+pub async fn get(pool: &PgPool, blog: BlogId, id: Uuid) -> Result<Post, PostError> {
     store::of_blog(pool, blog, id)
         .await?
-        .ok_or_else(ApiError::not_found)
+        .ok_or(PostError::NotFound)
 }
 
-pub struct PostEdit {
-    pub title: String,
-    pub body: Value,
-    pub category_id: Option<Uuid>,
+async fn lock_seen(
+    conn: &mut PgConnection,
+    blog: BlogId,
+    id: Uuid,
+    seen_version: i64,
+) -> Result<Post, PostError> {
+    let current = store::lock(conn, blog, id)
+        .await?
+        .ok_or(PostError::NotFound)?;
+    if !domain::is_seen_version(&current, seen_version) {
+        return Err(PostError::Conflict(Box::new(current)));
+    }
+    Ok(current)
 }
 
 pub async fn update(
@@ -51,16 +85,10 @@ pub async fn update(
     id: Uuid,
     seen_version: i64,
     edit: PostEdit,
-) -> Result<Edited<PostRow>, ApiError> {
-    let blocks = content::from_prosemirror(&edit.body)
-        .map_err(|e| ApiError::validation(format!("본문: {e}")))?;
+) -> Result<Post, PostError> {
+    let blocks = content::from_prosemirror(&edit.body).map_err(PostError::InvalidBody)?;
     let mut tx = pool.begin().await?;
-    let current = store::lock(&mut *tx, blog, id)
-        .await?
-        .ok_or_else(ApiError::not_found)?;
-    if current.version != seen_version {
-        return Ok(Edited::Conflict(current));
-    }
+    lock_seen(&mut tx, blog, id, seen_version).await?;
     let post = store::update(
         &mut *tx,
         blog,
@@ -73,12 +101,12 @@ pub async fn update(
     .await
     .map_err(|e| {
         if store::is_unknown_category(&e) {
-            ApiError::not_found()
+            PostError::NotFound
         } else {
             e.into()
         }
     })?
-    .ok_or_else(ApiError::not_found)?;
+    .ok_or(PostError::NotFound)?;
     images::record_uses(
         &mut tx,
         blog,
@@ -87,7 +115,7 @@ pub async fn update(
     )
     .await?;
     tx.commit().await?;
-    Ok(Edited::Saved(post))
+    Ok(post)
 }
 
 pub async fn publish(
@@ -96,34 +124,31 @@ pub async fn publish(
     blog: BlogId,
     id: Uuid,
     seen_version: i64,
-) -> Result<Edited<PostRow>, ApiError> {
+) -> Result<Post, PostError> {
     let mut tx = pool.begin().await?;
-    let post = store::lock(&mut *tx, blog, id)
-        .await?
-        .ok_or_else(ApiError::not_found)?;
-    if post.version != seen_version {
-        return Ok(Edited::Conflict(post));
-    }
-    if post.category_id.is_none() {
-        return Err(ApiError::new(
-            ErrorCode::CategoryRequired,
-            "카테고리를 골라야 발행한다",
-        ));
-    }
-    let number = match post.number {
-        Some(number) => number,
-        None => blog::take_post_number(&mut *tx, blog).await?,
+    let post = lock_seen(&mut tx, blog, id, seen_version).await?;
+    let publication = domain::publication(&post, clock.today())?;
+    let number = match publication.number {
+        PostNumber::Kept(number) => number,
+        PostNumber::Next => blog::take_post_number(&mut *tx, blog).await?,
     };
-    let published_on = post.published_on.unwrap_or_else(|| clock.today());
     let blocks = content::from_prosemirror(&post.body)
-        .map_err(|e| ApiError::internal(format!("글 {id}의 본문: {e}")))?;
+        .map_err(|e| PostError::Broken(format!("글 {id}의 본문: {e}")))?;
     let published_before = store::published_text(&mut *tx, blog, id).await?;
     let published_blocks_before = published_before
         .as_ref()
         .map(|before| content::from_prosemirror(&before.body))
         .transpose()
-        .map_err(|e| ApiError::internal(format!("글 {id}의 발행본: {e}")))?;
-    let post = store::publish(&mut *tx, blog, id, number, published_on, clock.now()).await?;
+        .map_err(|e| PostError::Broken(format!("글 {id}의 발행본: {e}")))?;
+    let post = store::publish(
+        &mut *tx,
+        blog,
+        id,
+        number,
+        publication.published_on,
+        clock.now(),
+    )
+    .await?;
     images::record_uses(
         &mut tx,
         blog,
@@ -149,17 +174,15 @@ pub async fn publish(
     )
     .await?;
     tx.commit().await?;
-    Ok(Edited::Saved(post))
+    Ok(post)
 }
 
-pub async fn unpublish(pool: &PgPool, blog: BlogId, id: Uuid) -> Result<PostRow, ApiError> {
+pub async fn unpublish(pool: &PgPool, blog: BlogId, id: Uuid) -> Result<Post, PostError> {
     let mut tx = pool.begin().await?;
     let post = store::lock(&mut *tx, blog, id)
         .await?
-        .ok_or_else(ApiError::not_found)?;
-    if post.state != PostState::Public {
-        return Err(ApiError::validation("공개 글만 비공개로 바꾼다"));
-    }
+        .ok_or(PostError::NotFound)?;
+    domain::may_unpublish(&post)?;
     let post = store::unpublish(&mut *tx, blog, id).await?;
     tx.commit().await?;
     Ok(post)
@@ -170,17 +193,12 @@ pub async fn delete(
     storage: &Storage,
     blog: BlogId,
     id: Uuid,
-) -> Result<(), ApiError> {
+) -> Result<(), PostError> {
     let mut tx = pool.begin().await?;
     let post = store::lock(&mut *tx, blog, id)
         .await?
-        .ok_or_else(ApiError::not_found)?;
-    if post.state == PostState::Public {
-        return Err(ApiError::new(
-            ErrorCode::PostIsPublic,
-            "공개 글은 비공개로 바꾼 뒤에 지운다",
-        ));
-    }
+        .ok_or(PostError::NotFound)?;
+    domain::may_delete(&post)?;
     let released = images::release_before_delete(
         &mut tx,
         blog,
@@ -191,4 +209,22 @@ pub async fn delete(
     tx.commit().await?;
     released.remove_files(pool, storage).await;
     Ok(())
+}
+
+pub enum CategoryRelease {
+    Released,
+    PublicPostsUseIt,
+}
+
+pub async fn release_category(
+    conn: &mut PgConnection,
+    blog: BlogId,
+    category_id: Uuid,
+) -> sqlx::Result<CategoryRelease> {
+    if store::has_public_in_category(&mut *conn, blog, category_id).await? {
+        return Ok(CategoryRelease::PublicPostsUseIt);
+    }
+    store::clear_category(&mut *conn, blog, category_id).await?;
+    store::clear_private_published_category(&mut *conn, blog, category_id).await?;
+    Ok(CategoryRelease::Released)
 }

@@ -2,19 +2,12 @@ use chrono::{DateTime, Utc};
 use sqlx::PgExecutor;
 use uuid::Uuid;
 
+use super::domain::Category;
 use crate::blog_id::BlogId;
 
-pub struct CategoryRow {
-    pub id: Uuid,
-    pub number: i64,
-    pub name: String,
-    pub parent_id: Option<Uuid>,
-    pub created_at: DateTime<Utc>,
-}
-
-pub async fn list(db: impl PgExecutor<'_>, blog: BlogId) -> sqlx::Result<Vec<CategoryRow>> {
+pub async fn list(db: impl PgExecutor<'_>, blog: BlogId) -> sqlx::Result<Vec<Category>> {
     sqlx::query_as!(
-        CategoryRow,
+        Category,
         "SELECT id, number, name, parent_id, created_at
          FROM categories WHERE blog_id = $1
          ORDER BY number",
@@ -30,9 +23,9 @@ pub async fn insert(
     name: &str,
     parent_id: Option<Uuid>,
     now: DateTime<Utc>,
-) -> sqlx::Result<CategoryRow> {
+) -> sqlx::Result<Category> {
     sqlx::query_as!(
-        CategoryRow,
+        Category,
         "WITH next AS (
              UPDATE blogs SET next_category_number = next_category_number + 1
              WHERE id = $1
@@ -56,9 +49,9 @@ pub async fn rename(
     blog: BlogId,
     id: Uuid,
     name: &str,
-) -> sqlx::Result<Option<CategoryRow>> {
+) -> sqlx::Result<Option<Category>> {
     sqlx::query_as!(
-        CategoryRow,
+        Category,
         "UPDATE categories SET name = $3
          WHERE blog_id = $1 AND id = $2
          RETURNING id, number, name, parent_id, created_at",
@@ -74,9 +67,9 @@ pub async fn lock_for_delete(
     db: impl PgExecutor<'_>,
     blog: BlogId,
     id: Uuid,
-) -> sqlx::Result<Option<CategoryRow>> {
+) -> sqlx::Result<Option<Category>> {
     sqlx::query_as!(
-        CategoryRow,
+        Category,
         "SELECT id, number, name, parent_id, created_at
          FROM categories WHERE blog_id = $1 AND id = $2
          FOR UPDATE",

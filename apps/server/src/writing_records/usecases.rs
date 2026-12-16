@@ -1,22 +1,19 @@
+use std::num::TryFromIntError;
+
 use sqlx::PgConnection;
 
-use super::store;
-use crate::{
-    blog_id::BlogId,
-    clock::Clock,
-    content::{self, ir::Block},
-    error::ApiError,
+use super::{
+    domain::{self, PostText},
+    store,
 };
+use crate::{blog_id::BlogId, clock::Clock};
 
-pub struct PostText<'a> {
-    pub title: &'a str,
-    pub body: &'a [Block],
-}
-
-impl PostText<'_> {
-    fn characters(&self) -> usize {
-        self.title.chars().count() + content::ir::characters(self.body)
-    }
+#[derive(Debug, thiserror::Error)]
+pub enum RecordError {
+    #[error("글쓰기 기록의 양: {0}")]
+    AmountTooLarge(#[from] TryFromIntError),
+    #[error(transparent)]
+    Storage(#[from] sqlx::Error),
 }
 
 pub async fn record_publish(
@@ -25,10 +22,8 @@ pub async fn record_publish(
     blog: BlogId,
     published_before: Option<PostText<'_>>,
     published_now: PostText<'_>,
-) -> Result<(), ApiError> {
-    let before = published_before.map_or(0, |text| text.characters());
-    let amount = before.abs_diff(published_now.characters());
-    let amount = i64::try_from(amount).map_err(ApiError::internal)?;
+) -> Result<(), RecordError> {
+    let amount = i64::try_from(domain::written_amount(published_before, published_now))?;
     store::add(conn, blog, clock.today(), amount).await?;
     Ok(())
 }

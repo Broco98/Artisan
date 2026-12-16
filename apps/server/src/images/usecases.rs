@@ -1,22 +1,27 @@
 use sqlx::{PgConnection, PgPool};
 
 use super::{
-    domain::ImageUser,
-    store::{self, ImageRow, Storage},
+    domain::{self, Image, ImageRefusal, ImageUser},
+    store::{self, Storage},
 };
-use crate::{
-    blog_id::BlogId,
-    clock::Clock,
-    error::{ApiError, ErrorCode},
-    image_file::{ImageFile, ImageFormat},
-};
+use crate::{blog_id::BlogId, clock::Clock, image_file::ImageFile};
 
-pub const MAX_BYTES: usize = 10 * 1024 * 1024;
-
-pub const MAX_PIXELS: u64 = 40_000_000;
+#[derive(Debug, thiserror::Error)]
+pub enum ImageError {
+    #[error("그림을 받지 않는다: {0:?}")]
+    Refused(ImageRefusal),
+    #[error("그림 {name}을 {doing}: {error}")]
+    Files {
+        name: String,
+        doing: &'static str,
+        error: std::io::Error,
+    },
+    #[error(transparent)]
+    Storage(#[from] sqlx::Error),
+}
 
 pub struct Uploaded {
-    pub image: ImageRow,
+    pub image: Image,
     pub file: ImageFile,
     pub created: bool,
 }
@@ -27,8 +32,8 @@ pub async fn upload(
     clock: &dyn Clock,
     blog: BlogId,
     bytes: &[u8],
-) -> Result<Uploaded, ApiError> {
-    let checked = inspect(bytes)?;
+) -> Result<Uploaded, ImageError> {
+    let checked = domain::inspect(bytes).map_err(ImageError::Refused)?;
     let file = ImageFile::of(bytes, checked.format);
     let name = file.name();
     let mut tx = pool.begin().await?;
@@ -36,8 +41,12 @@ pub async fn upload(
     storage
         .put(blog, &file, bytes)
         .await
-        .map_err(|e| ApiError::internal(format!("그림 {name}을 보관하지 못했다: {e}")))?;
-    let uploaded = store::upload(
+        .map_err(|error| ImageError::Files {
+            name: name.clone(),
+            doing: "보관하지 못했다",
+            error,
+        })?;
+    let stored = store::upload(
         &mut *tx,
         blog,
         &name,
@@ -48,53 +57,9 @@ pub async fn upload(
     .await?;
     tx.commit().await?;
     Ok(Uploaded {
-        image: uploaded.image,
+        image: stored.image,
         file,
-        created: uploaded.created,
-    })
-}
-
-struct Inspected {
-    format: ImageFormat,
-    width: i32,
-    height: i32,
-}
-
-fn inspect(bytes: &[u8]) -> Result<Inspected, ApiError> {
-    let too_large = |message: &str| ApiError::new(ErrorCode::ImageTooLarge, message);
-    let not_allowed = || {
-        ApiError::new(
-            ErrorCode::ImageTypeNotAllowed,
-            "JPEG, PNG, WebP, GIF만 받는다",
-        )
-    };
-    if bytes.len() > MAX_BYTES {
-        return Err(too_large("그림은 10MB까지다"));
-    }
-    let format = match imagesize::image_type(bytes).map_err(|_| not_allowed())? {
-        imagesize::ImageType::Jpeg => ImageFormat::Jpeg,
-        imagesize::ImageType::Png => ImageFormat::Png,
-        imagesize::ImageType::Webp => ImageFormat::Webp,
-        imagesize::ImageType::Gif => ImageFormat::Gif,
-        _ => return Err(not_allowed()),
-    };
-    let size = imagesize::blob_size(bytes).map_err(|_| not_allowed())?;
-    if size.width == 0 || size.height == 0 {
-        return Err(not_allowed());
-    }
-    let pixels = u64::try_from(size.width)
-        .ok()
-        .zip(u64::try_from(size.height).ok())
-        .and_then(|(w, h)| w.checked_mul(h));
-    if pixels.is_none_or(|pixels| pixels > MAX_PIXELS) {
-        return Err(too_large("그림은 4천만 픽셀까지다"));
-    }
-    let width = i32::try_from(size.width).map_err(|_| too_large("그림이 너무 넓다"))?;
-    let height = i32::try_from(size.height).map_err(|_| too_large("그림이 너무 높다"))?;
-    Ok(Inspected {
-        format,
-        width,
-        height,
+        created: stored.created,
     })
 }
 
@@ -103,11 +68,10 @@ pub async fn record_uses(
     blog: BlogId,
     user: ImageUser,
     files: &[ImageFile],
-) -> Result<(), ApiError> {
+) -> sqlx::Result<()> {
     let names: Vec<String> = files.iter().map(ImageFile::name).collect();
     let newly_used = store::set_uses(&mut *conn, blog, user, &names).await?;
-    let published_copy_of_saved_body = matches!(user, ImageUser::PostPublished(_));
-    if !published_copy_of_saved_body {
+    if !user.is_published_copy_of_saved_body() {
         store::mark_saved(&mut *conn, blog, &newly_used).await?;
     }
     Ok(())
@@ -117,7 +81,7 @@ pub async fn release_before_delete(
     conn: &mut PgConnection,
     blog: BlogId,
     users: &[ImageUser],
-) -> Result<Released, ApiError> {
+) -> sqlx::Result<Released> {
     let mut used = Vec::new();
     for &user in users {
         used.extend(store::delete_uses(&mut *conn, blog, user).await?);
@@ -174,7 +138,7 @@ pub async fn open(
     storage: &Storage,
     viewer: Viewer,
     file: &ImageFile,
-) -> Result<Option<Vec<u8>>, ApiError> {
+) -> Result<Option<Vec<u8>>, ImageError> {
     let name = file.name();
     if let Some(owner_blog) = viewer.owner_blog
         && store::by_file_name(pool, owner_blog, &name)
@@ -193,9 +157,13 @@ async fn read(
     storage: &Storage,
     blog: BlogId,
     file: &ImageFile,
-) -> Result<Option<Vec<u8>>, ApiError> {
+) -> Result<Option<Vec<u8>>, ImageError> {
     storage
         .read(blog, file)
         .await
-        .map_err(|e| ApiError::internal(format!("그림 {}을 읽지 못했다: {e}", file.name())))
+        .map_err(|error| ImageError::Files {
+            name: file.name(),
+            doing: "읽지 못했다",
+            error,
+        })
 }

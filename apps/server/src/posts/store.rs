@@ -3,21 +3,67 @@ use serde_json::Value;
 use sqlx::PgExecutor;
 use uuid::Uuid;
 
-use super::domain::PostState;
+use super::domain::{self, Post, PostSummary, PublishedText};
 use crate::blog_id::BlogId;
 
-pub struct PostRow {
-    pub id: Uuid,
-    pub state: PostState,
-    pub title: String,
-    pub body: Value,
-    pub category_id: Option<Uuid>,
-    pub version: i64,
-    pub created_at: DateTime<Utc>,
-    pub updated_at: DateTime<Utc>,
-    pub number: Option<i64>,
-    pub published_on: Option<NaiveDate>,
-    pub has_changes: bool,
+#[derive(Clone, Copy, sqlx::Type)]
+#[sqlx(type_name = "post_state", rename_all = "lowercase")]
+enum PostState {
+    Draft,
+    Public,
+    Private,
+}
+
+impl From<PostState> for domain::PostState {
+    fn from(state: PostState) -> Self {
+        match state {
+            PostState::Draft => Self::Draft,
+            PostState::Public => Self::Public,
+            PostState::Private => Self::Private,
+        }
+    }
+}
+
+impl From<domain::PostState> for PostState {
+    fn from(state: domain::PostState) -> Self {
+        match state {
+            domain::PostState::Draft => Self::Draft,
+            domain::PostState::Public => Self::Public,
+            domain::PostState::Private => Self::Private,
+        }
+    }
+}
+
+struct PostRow {
+    id: Uuid,
+    state: PostState,
+    title: String,
+    body: Value,
+    category_id: Option<Uuid>,
+    version: i64,
+    created_at: DateTime<Utc>,
+    updated_at: DateTime<Utc>,
+    number: Option<i64>,
+    published_on: Option<NaiveDate>,
+    has_changes: bool,
+}
+
+impl From<PostRow> for Post {
+    fn from(row: PostRow) -> Self {
+        Self {
+            id: row.id,
+            state: row.state.into(),
+            title: row.title,
+            body: row.body,
+            category_id: row.category_id,
+            version: row.version,
+            created_at: row.created_at,
+            updated_at: row.updated_at,
+            number: row.number,
+            published_on: row.published_on,
+            has_changes: row.has_changes,
+        }
+    }
 }
 
 pub async fn insert_draft(
@@ -26,7 +72,7 @@ pub async fn insert_draft(
     title: &str,
     body: &Value,
     now: DateTime<Utc>,
-) -> sqlx::Result<PostRow> {
+) -> sqlx::Result<Post> {
     sqlx::query_as!(
         PostRow,
         r#"INSERT INTO posts (id, blog_id, state, title, body, version, created_at, updated_at)
@@ -41,22 +87,36 @@ pub async fn insert_draft(
     )
     .fetch_one(db)
     .await
+    .map(Post::from)
 }
 
-pub struct PostSummaryRow {
-    pub id: Uuid,
-    pub state: PostState,
-    pub title: String,
-    pub updated_at: DateTime<Utc>,
-    pub number: Option<i64>,
-    pub has_changes: bool,
+struct PostSummaryRow {
+    id: Uuid,
+    state: PostState,
+    title: String,
+    updated_at: DateTime<Utc>,
+    number: Option<i64>,
+    has_changes: bool,
+}
+
+impl From<PostSummaryRow> for PostSummary {
+    fn from(row: PostSummaryRow) -> Self {
+        Self {
+            id: row.id,
+            state: row.state.into(),
+            title: row.title,
+            updated_at: row.updated_at,
+            number: row.number,
+            has_changes: row.has_changes,
+        }
+    }
 }
 
 pub async fn list(
     db: impl PgExecutor<'_>,
     blog: BlogId,
-    state: Option<PostState>,
-) -> sqlx::Result<Vec<PostSummaryRow>> {
+    state: Option<domain::PostState>,
+) -> sqlx::Result<Vec<PostSummary>> {
     sqlx::query_as!(
         PostSummaryRow,
         r#"SELECT id, state AS "state: PostState", title, updated_at, number,
@@ -65,17 +125,18 @@ pub async fn list(
            WHERE blog_id = $1 AND ($2::post_state IS NULL OR state = $2)
            ORDER BY updated_at DESC, id DESC"#,
         blog.as_uuid(),
-        state as Option<PostState>,
+        state.map(PostState::from) as Option<PostState>,
     )
     .fetch_all(db)
     .await
+    .map(|rows| rows.into_iter().map(PostSummary::from).collect())
 }
 
 pub async fn of_blog(
     db: impl PgExecutor<'_>,
     blog: BlogId,
     id: Uuid,
-) -> sqlx::Result<Option<PostRow>> {
+) -> sqlx::Result<Option<Post>> {
     sqlx::query_as!(
         PostRow,
         r#"SELECT id, state AS "state: PostState", title, body, category_id, version,
@@ -87,13 +148,10 @@ pub async fn of_blog(
     )
     .fetch_optional(db)
     .await
+    .map(|row| row.map(Post::from))
 }
 
-pub async fn lock(
-    db: impl PgExecutor<'_>,
-    blog: BlogId,
-    id: Uuid,
-) -> sqlx::Result<Option<PostRow>> {
+pub async fn lock(db: impl PgExecutor<'_>, blog: BlogId, id: Uuid) -> sqlx::Result<Option<Post>> {
     sqlx::query_as!(
         PostRow,
         r#"SELECT id, state AS "state: PostState", title, body, category_id, version,
@@ -106,18 +164,28 @@ pub async fn lock(
     )
     .fetch_optional(db)
     .await
+    .map(|row| row.map(Post::from))
 }
 
-pub struct PublishedTextRow {
-    pub title: String,
-    pub body: Value,
+struct PublishedTextRow {
+    title: String,
+    body: Value,
+}
+
+impl From<PublishedTextRow> for PublishedText {
+    fn from(row: PublishedTextRow) -> Self {
+        Self {
+            title: row.title,
+            body: row.body,
+        }
+    }
 }
 
 pub async fn published_text(
     db: impl PgExecutor<'_>,
     blog: BlogId,
     id: Uuid,
-) -> sqlx::Result<Option<PublishedTextRow>> {
+) -> sqlx::Result<Option<PublishedText>> {
     sqlx::query_as!(
         PublishedTextRow,
         r#"SELECT published_title AS "title!", published_body AS "body!"
@@ -128,6 +196,7 @@ pub async fn published_text(
     )
     .fetch_optional(db)
     .await
+    .map(|row| row.map(PublishedText::from))
 }
 
 pub async fn publish(
@@ -137,7 +206,7 @@ pub async fn publish(
     number: i64,
     published_on: NaiveDate,
     now: DateTime<Utc>,
-) -> sqlx::Result<PostRow> {
+) -> sqlx::Result<Post> {
     sqlx::query_as!(
         PostRow,
         r#"UPDATE posts
@@ -159,9 +228,10 @@ pub async fn publish(
     )
     .fetch_one(db)
     .await
+    .map(Post::from)
 }
 
-pub async fn unpublish(db: impl PgExecutor<'_>, blog: BlogId, id: Uuid) -> sqlx::Result<PostRow> {
+pub async fn unpublish(db: impl PgExecutor<'_>, blog: BlogId, id: Uuid) -> sqlx::Result<Post> {
     sqlx::query_as!(
         PostRow,
         r#"UPDATE posts SET state = 'private'
@@ -173,6 +243,7 @@ pub async fn unpublish(db: impl PgExecutor<'_>, blog: BlogId, id: Uuid) -> sqlx:
     )
     .fetch_one(db)
     .await
+    .map(Post::from)
 }
 
 pub async fn delete(db: impl PgExecutor<'_>, blog: BlogId, id: Uuid) -> sqlx::Result<bool> {
@@ -194,7 +265,7 @@ pub async fn update(
     body: &Value,
     category_id: Option<Uuid>,
     now: DateTime<Utc>,
-) -> sqlx::Result<Option<PostRow>> {
+) -> sqlx::Result<Option<Post>> {
     sqlx::query_as!(
         PostRow,
         r#"UPDATE posts
@@ -212,6 +283,7 @@ pub async fn update(
     )
     .fetch_optional(db)
     .await
+    .map(|row| row.map(Post::from))
 }
 
 pub async fn clear_category(

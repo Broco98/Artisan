@@ -1,6 +1,7 @@
 use chrono::NaiveDate;
 use sqlx::PgExecutor;
 
+use super::domain::WrittenDay;
 use crate::blog_id::BlogId;
 
 pub async fn add(
@@ -22,19 +23,14 @@ pub async fn add(
     Ok(())
 }
 
-pub struct WritingRecordRow {
-    pub written_on: NaiveDate,
-    pub amount: i64,
-}
-
 pub async fn between(
     db: impl PgExecutor<'_>,
     blog: BlogId,
     first_day: NaiveDate,
     last_day: NaiveDate,
-) -> sqlx::Result<Vec<WritingRecordRow>> {
+) -> sqlx::Result<Vec<WrittenDay>> {
     sqlx::query_as!(
-        WritingRecordRow,
+        WrittenDay,
         "SELECT written_on, amount FROM writing_records
          WHERE blog_id = $1 AND written_on BETWEEN $2 AND $3
          ORDER BY written_on",

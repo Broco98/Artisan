@@ -1,8 +1,58 @@
 use std::{collections::HashMap, net::IpAddr, sync::Mutex};
 
+use argon2::{
+    Argon2,
+    password_hash::{PasswordHasher, PasswordVerifier, phc::PasswordHash},
+};
 use chrono::{DateTime, TimeDelta, Utc};
+use sha2::{Digest, Sha256};
+use uuid::Uuid;
 
-use crate::error::{ApiError, ErrorCode};
+use crate::blog_id::BlogId;
+
+pub const SESSION_LIFETIME: TimeDelta = TimeDelta::days(30);
+const EXTEND_SESSION_AT_MOST_EVERY: TimeDelta = TimeDelta::days(1);
+
+pub struct OwnerAccount {
+    pub id: Uuid,
+    pub password_hash: String,
+}
+
+pub struct Session {
+    pub id: Uuid,
+    pub blog: BlogId,
+    pub expires_at: DateTime<Utc>,
+}
+
+pub fn session_expiry(now: DateTime<Utc>) -> DateTime<Utc> {
+    now + SESSION_LIFETIME
+}
+
+pub fn should_extend(session: &Session, now: DateTime<Utc>) -> bool {
+    session_expiry(now) - session.expires_at >= EXTEND_SESSION_AT_MOST_EVERY
+}
+
+pub fn token_hash(token: &str) -> Vec<u8> {
+    Sha256::digest(token.as_bytes()).to_vec()
+}
+
+pub fn hash_password(password: &str) -> Result<String, argon2::password_hash::Error> {
+    Argon2::default()
+        .hash_password(password.as_bytes())
+        .map(|h| h.to_string())
+}
+
+pub fn password_matches(password: &str, phc: &str) -> bool {
+    let Ok(parsed) = PasswordHash::new(phc) else {
+        return false;
+    };
+    Argon2::default()
+        .verify_password(password.as_bytes(), &parsed)
+        .is_ok()
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct LoginBlocked;
 
 const MAX_FAILURES: usize = 5;
 const FAILURE_WINDOW: TimeDelta = TimeDelta::minutes(15);
@@ -39,7 +89,7 @@ pub struct Attempt<'a> {
 }
 
 impl LoginAttempts {
-    pub fn begin(&self, ip: IpAddr, now: DateTime<Utc>) -> Result<Attempt<'_>, ApiError> {
+    pub fn begin(&self, ip: IpAddr, now: DateTime<Utc>) -> Result<Attempt<'_>, LoginBlocked> {
         let mut records = self.records.lock().unwrap();
         records.retain(|_, record| {
             record.prune(now);
@@ -48,10 +98,7 @@ impl LoginAttempts {
         let record = records.entry(ip).or_default();
         let worst_case_failures = record.failures.len() + record.in_flight;
         if record.blocked_until.is_some() || worst_case_failures >= MAX_FAILURES {
-            return Err(ApiError::new(
-                ErrorCode::TooManyAttempts,
-                "비밀번호를 여러 번 틀려 잠시 로그인을 막았다",
-            ));
+            return Err(LoginBlocked);
         }
         record.in_flight += 1;
         Ok(Attempt { attempts: self, ip })

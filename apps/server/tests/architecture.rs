@@ -71,6 +71,53 @@ fn 기능_폴더의_파일은_서로_돌아_부르지_않는다() {
 }
 
 #[test]
+fn domain은_db도_http도_비동기_실행기도_모른다() {
+    let rule = project_files()
+        .in_path(format!("{SOURCE}/*/domain**"))
+        .should_not()
+        .depend_on_external_modules()
+        .matching("sqlx")
+        .matching("axum")
+        .matching("axum_extra")
+        .matching("tower_http")
+        .matching("reqwest")
+        .matching("tokio")
+        .matching("ts_rs");
+    assert_passes!(rule);
+}
+
+#[test]
+fn domain은_store_usecases_http와_http_공용_부품을_부르지_않는다() {
+    let rule = project_files()
+        .in_path(format!("{SOURCE}/*/domain**"))
+        .should_not()
+        .depend_on_files()
+        .in_path(format!("{SOURCE}/*/store**"))
+        .in_path(format!("{SOURCE}/*/usecases**"))
+        .in_path(format!("{SOURCE}/*/http**"))
+        .in_path(format!("{SOURCE}/web/**"))
+        .in_path(format!("{SOURCE}/error.rs"))
+        .in_path(format!("{SOURCE}/lib.rs"));
+    assert_passes!(rule);
+}
+
+#[test]
+fn api_오류와_요청_부품은_기능의_http에서만_쓴다() {
+    let rule = project_files()
+        .in_path(pattern(format!("{SOURCE}/*/**")).except_all([
+            format!("{SOURCE}/*/http.rs"),
+            format!("{SOURCE}/*/http/**"),
+            format!("{SOURCE}/web/**"),
+        ]))
+        .should_not()
+        .depend_on_files()
+        .in_path(format!("{SOURCE}/web/**"))
+        .in_path(format!("{SOURCE}/error.rs"))
+        .in_path(format!("{SOURCE}/lib.rs"));
+    assert_passes!(rule);
+}
+
+#[test]
 fn src_맨_위의_모듈은_기능이거나_공용_부품이다() {
     let known: BTreeSet<&str> = feature_names().chain(KERNEL).chain(COMPOSITION).collect();
     let source = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");

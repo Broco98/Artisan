@@ -2,18 +2,14 @@ use chrono::{DateTime, Utc};
 use sqlx::PgExecutor;
 use uuid::Uuid;
 
-use crate::{blog_id::BlogId, web::Owner};
+use super::domain::{OwnerAccount, Session};
+use crate::blog_id::BlogId;
 
-pub struct SessionOwner {
-    pub owner: Owner,
-    pub expires_at: DateTime<Utc>,
-}
-
-pub async fn owner_by_token(
+pub async fn session_by_token(
     db: impl PgExecutor<'_>,
     token_hash: &[u8],
     now: DateTime<Utc>,
-) -> sqlx::Result<Option<SessionOwner>> {
+) -> sqlx::Result<Option<Session>> {
     let row = sqlx::query!(
         "SELECT id, blog_id, expires_at FROM sessions WHERE token_hash = $1 AND expires_at > $2",
         token_hash,
@@ -21,11 +17,9 @@ pub async fn owner_by_token(
     )
     .fetch_optional(db)
     .await?;
-    Ok(row.map(|r| SessionOwner {
-        owner: Owner {
-            blog: BlogId::stored(r.blog_id),
-            session_id: r.id,
-        },
+    Ok(row.map(|r| Session {
+        id: r.id,
+        blog: BlogId::stored(r.blog_id),
         expires_at: r.expires_at,
     }))
 }
@@ -93,11 +87,6 @@ pub async fn insert_session(
     Ok(id)
 }
 
-pub struct OwnerRow {
-    pub id: Uuid,
-    pub password_hash: String,
-}
-
 pub async fn insert_owner(
     db: impl PgExecutor<'_>,
     blog: BlogId,
@@ -135,9 +124,9 @@ pub async fn set_password_hash(
 pub async fn owner_of_blog(
     db: impl PgExecutor<'_>,
     blog: BlogId,
-) -> sqlx::Result<Option<OwnerRow>> {
+) -> sqlx::Result<Option<OwnerAccount>> {
     sqlx::query_as!(
-        OwnerRow,
+        OwnerAccount,
         "SELECT id, password_hash FROM owners WHERE blog_id = $1",
         blog.as_uuid(),
     )
