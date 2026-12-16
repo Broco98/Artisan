@@ -1,0 +1,32 @@
+---
+status: accepted
+---
+
+# 서버는 기능별 폴더로 나누고, 폴더 안을 클린 아키텍처의 원으로 나눈다
+
+서버(`apps/server/src`)의 맨 위 폴더는 GLOSSARY의 기능이다: `posts`, `categories`, `cards`, `images`, `link_previews`, `writing_records`, `owner`, `blog`, `reading`(독자 화면). 본문 IR(`content`)과 `config`, `clock`, `error`도 맨 위에 둔다. 기능 폴더 안은 클린 아키텍처의 원을 파일로 나누고, 그 기능에 필요한 파일만 둔다.
+
+| 파일 | 원 | 담는 것 |
+| --- | --- | --- |
+| `domain.rs` | 엔티티 | 업무 규칙. 값을 받아 판단을 돌려준다. sqlx, axum, reqwest, tokio를 쓰지 않는다 |
+| `usecases.rs` | 유스케이스 | 동작 하나의 순서와 트랜잭션. HTTP를 모른다 |
+| `store.rs` | 어댑터 | Postgres 쿼리. DB 행 타입은 이 파일 밖으로 내지 않는다 |
+| `http.rs` | 어댑터 | axum 핸들러와 ts-rs 응답 타입. 거절을 `ApiError`로 바꾼다 |
+| `mod.rs` | | 다른 기능에 여는 것만 `pub use`한다 |
+
+`main.rs`는 설정을 읽고 진짜 부품(DB 연결, 시계)을 골라 `ferry::app`을 부른다. `lib.rs`의 `app()`이 부품을 `AppState`에 꽂고 기능들의 라우터를 합친다. 테스트도 같은 `app()`을 부른다.
+
+기능을 맨 위에 두는 까닭은 이렇다. 한 동작을 고칠 때 한 폴더만 연다. 서버 테스트가 이미 기능 이름으로 나뉘어 있다(`publish.rs`, `card_conflict.rs`). Rust 모듈은 기본이 비공개라서, `mod store;`로 두면 다른 기능이 안쪽을 부를 때 컴파일 오류가 난다. 관리 화면의 FSD 슬라이스(ADR 0025)와도 모양이 같다.
+
+## Considered Options
+
+- 층을 맨 위에 두기(지금의 `routes/`, `services/`, `repositories/`, 또는 `domain/`, `usecases/`, `db/`, `http/`): crates.io, Vaultwarden, Atuin, Plume 같은 Rust 오픈소스 서버와 Bulletproof Rust Web 가이드가 흔히 쓰는 모양이라 Rust 기여자에게 익숙하다. 하지만 Rust 공식 문서는 어느 쪽도 권하지 않고, 한 기능을 고치려면 폴더 네 곳을 오가야 한다. Spring Boot 문서의 예시, Spring Modulith, Angular, NestJS, Django는 기능을 맨 위에 두고, Rust 포럼의 의견도 기능 쪽이다.
+- 도메인을 따로 크레이트로 빼서 sqlx를 못 쓰게 컴파일러로 막기: 기능 하나가 크레이트 두 곳으로 갈라진다.
+
+## Consequences
+
+- 층별 구조에 익숙한 Rust 기여자에게는 낯설다. 기능 폴더마다 파일 이름을 똑같이 맞춰 이 비용을 줄인다.
+- 컴파일러는 같은 크레이트 안에서 `domain.rs`가 sqlx나 axum을 쓰는 것을 막지 못한다. 이것을 막는 검사를 `scripts/check.sh`에 더한다. 기능 사이 의존은 ADR 0027가 정한다.
+- 지금 코드에서 바뀌는 것: 서비스에 섞인 규칙(버전 비교, 카테고리 필수, 글 번호와 발행일 정하기 등)은 `domain.rs`로 간다. 서비스가 돌려주던 `ApiError`는 `http.rs`에서만 만든다. `PostRow` 같은 행 타입은 `store.rs` 밖으로 나가지 않는다. `repositories/posts.rs`의 공개 글 쿼리(`published_*`)는 `reading/store.rs`로 간다.
+- ADR 0019의 "SQL은 `repositories` 계층 밖에 두지 않는다"는 "SQL은 각 기능의 `store.rs` 밖에 두지 않는다"로 읽는다. ADR 0021의 "`BlogId`는 `repositories` 밖에서 만들 수 없다"도 `store.rs`로 옮겨야 한다. 여러 기능의 `store.rs`에서만 `BlogId`를 만들게 막는 방법은 옮길 때 정한다. `docs/design/api.md`의 계층 설명도 그때 고친다.
+- 유스케이스가 `store.rs`를 바로 부를지, trait를 거쳐 부를지는 이 ADR에서 정하지 않는다.
