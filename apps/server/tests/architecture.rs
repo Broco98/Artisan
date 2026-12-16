@@ -1,4 +1,8 @@
-use std::{collections::BTreeSet, fs, path::Path};
+use std::{
+    collections::BTreeSet,
+    fs,
+    path::{Path, PathBuf},
+};
 
 use archunit::{PatternSpec, assert_passes, pattern, project_files, project_layers};
 
@@ -162,4 +166,92 @@ fn declared_modules(lib: &Path) -> Vec<String> {
                 .to_owned()
         })
         .collect()
+}
+
+#[test]
+fn 쿼리는_기능의_store에서만_돌린다() {
+    let source = source_dir();
+    let mut outside_store: Vec<String> = rust_files(&source)
+        .into_iter()
+        .filter(|path| !is_store(&source, path))
+        .filter(|path| runs_queries(&fs::read_to_string(path).expect("소스를 읽는다")))
+        .map(|path| {
+            path.strip_prefix(&source)
+                .unwrap_or(&path)
+                .display()
+                .to_string()
+        })
+        .collect();
+    outside_store.sort();
+    assert!(
+        outside_store.is_empty(),
+        "{outside_store:?}가 쿼리를 돌린다. SQL은 기능의 store.rs에만 둔다(ADR 0019, 0026)"
+    );
+}
+
+#[test]
+fn blog_id는_쿼리_결과로만_생긴다() {
+    let text = fs::read_to_string(source_dir().join("blog_id.rs")).expect("blog_id.rs를 읽는다");
+    let other_ways = [
+        "Self(",
+        "Default",
+        "Deserialize",
+        "FromStr",
+        "From<",
+        "Into<",
+    ];
+    let found: Vec<&str> = other_ways
+        .into_iter()
+        .filter(|way| text.contains(way))
+        .chain((text.matches("BlogId(").count() != 1).then_some("BlogId("))
+        .collect();
+    assert!(
+        found.is_empty(),
+        "blog_id.rs에 BlogId를 만드는 다른 길({found:?})이 생겼다. BlogId는 store.rs의 쿼리가 \"id: BlogId\"로 돌려줄 때만 생긴다(ADR 0021)"
+    );
+}
+
+fn source_dir() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("src")
+}
+
+fn rust_files(dir: &Path) -> Vec<PathBuf> {
+    let mut files = Vec::new();
+    for entry in fs::read_dir(dir).expect("폴더를 읽는다") {
+        let path = entry.expect("폴더 항목").path();
+        if path.is_dir() {
+            files.extend(rust_files(&path));
+        } else if path.extension().is_some_and(|extension| extension == "rs") {
+            files.push(path);
+        }
+    }
+    files
+}
+
+fn is_store(source: &Path, path: &Path) -> bool {
+    let inside = path.strip_prefix(source).unwrap_or(path);
+    let mut parts = inside.iter().filter_map(|part| part.to_str());
+    let _feature = parts.next();
+    parts
+        .next()
+        .is_some_and(|part| part == "store.rs" || part == "store")
+}
+
+fn runs_queries(text: &str) -> bool {
+    let query_words = [
+        "sqlx::query",
+        "query!",
+        "query_as",
+        "query_scalar",
+        "query_file",
+        "QueryBuilder",
+        "raw_sql",
+    ];
+    query_words.iter().any(|word| text.contains(word))
+        || text.match_indices("use sqlx::").any(|(start, _)| {
+            let statement = text[start..].split(';').next().unwrap_or_default();
+            statement
+                .split(|c: char| !(c.is_alphanumeric() || c == '_'))
+                .any(|word| word == "query")
+        })
 }

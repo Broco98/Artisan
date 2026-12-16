@@ -1,11 +1,11 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT id FROM blogs ORDER BY created_at, id LIMIT 1",
+  "query": "SELECT id AS \"id: BlogId\" FROM blogs ORDER BY created_at, id LIMIT 1",
   "describe": {
     "columns": [
       {
         "ordinal": 0,
-        "name": "id",
+        "name": "id: BlogId",
         "type_info": "Uuid",
         "origin": {
           "Table": {
@@ -22,5 +22,5 @@
       false
     ]
   },
-  "hash": "f4c197af7b55c446b8d5228326c57402f241252aea9cf5b17a9fb5dff81de53f"
+  "hash": "da61bb87e3a49da9754d1fff2688329e9320acde2f8cb4811bd25db0826d6114"
 }

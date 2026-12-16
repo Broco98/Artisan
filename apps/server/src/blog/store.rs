@@ -6,10 +6,9 @@ use super::domain::BlogProfile;
 use crate::{blog_id::BlogId, config::WebAddress};
 
 pub async fn first(db: impl PgExecutor<'_>) -> sqlx::Result<Option<BlogId>> {
-    let id = sqlx::query_scalar!("SELECT id FROM blogs ORDER BY created_at, id LIMIT 1")
+    sqlx::query_scalar!(r#"SELECT id AS "id: BlogId" FROM blogs ORDER BY created_at, id LIMIT 1"#)
         .fetch_optional(db)
-        .await?;
-    Ok(id.map(BlogId::stored))
+        .await
 }
 
 pub async fn profile(db: impl PgExecutor<'_>, blog: BlogId) -> sqlx::Result<BlogProfile> {
@@ -79,11 +78,11 @@ pub async fn insert(
     profile: &BlogProfile,
     now: DateTime<Utc>,
 ) -> sqlx::Result<BlogId> {
-    let id = Uuid::now_v7();
-    sqlx::query!(
-        "INSERT INTO blogs (id, name, description, tagline, threads_url, github_url, created_at)
-         VALUES ($1, $2, $3, $4, $5, $6, $7)",
-        id,
+    sqlx::query_scalar!(
+        r#"INSERT INTO blogs (id, name, description, tagline, threads_url, github_url, created_at)
+           VALUES ($1, $2, $3, $4, $5, $6, $7)
+           RETURNING id AS "id: BlogId""#,
+        Uuid::now_v7(),
         profile.name,
         profile.description,
         profile.tagline,
@@ -91,7 +90,6 @@ pub async fn insert(
         link_to_store(profile.github_url.as_ref()),
         now,
     )
-    .execute(db)
-    .await?;
-    Ok(BlogId::stored(id))
+    .fetch_one(db)
+    .await
 }

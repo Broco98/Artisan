@@ -11,7 +11,7 @@
 
 - 카테고리를 지울 때 그 행을 `FOR UPDATE`로 잠그고(`lock_for_delete`) 판정한다. 하위 카테고리를 만들거나 글의 카테고리로 고를 때 PostgreSQL의 외래 키 검사가 참조하는 행에 `FOR KEY SHARE`를 거는데, 이것이 `FOR UPDATE`를 기다린다. 그래서 `has_children`, `has_public_in_category`로 판정한 뒤 지울 때까지 새 참조가 생기지 않는다.
 - 카테고리 안 공개 글 목록은 그 카테고리와 바로 아래 하위 카테고리만 본다(`c.id = $2 OR c.parent_id = $2`). 카테고리를 세 단계로 늘리면 이 쿼리도 고친다.
-- 관리 화면의 `MAX_CATEGORY_DEPTH`(2)는 서버 `services/categories.rs`의 `MAX_DEPTH`와 같아야 한다. 다르면 서버가 거절하는 곳에도 하위 카테고리 만들기 단추가 보인다.
+- 관리 화면의 `MAX_CATEGORY_DEPTH`(2)는 서버 `categories/domain.rs`의 `MAX_DEPTH`와 같아야 한다. 다르면 서버가 거절하는 곳에도 하위 카테고리 만들기 단추가 보인다.
 
 ## 고친 내용
 
@@ -27,10 +27,10 @@
 
 - 글쓰기 기록은 `writing_records` 표에 블로그와 날짜(`written_on`)마다 한 줄로 쌓는다. 쓴 양(`amount`)은 그날 더한 양의 합이다. 글 ID가 없으므로 글을 지워도 기록은 그대로다.
 - 날짜는 `clock.today()`, 곧 블로그 시간대(`BLOG_TIME_ZONE`)의 날짜다. 발행일과 같은 기준이다.
-- 독자가 홈에서 보는 기록이므로 발행만 남긴다(ADR 0022). 글을 저장하는 일(`services::posts::update`)은 비공개 글이든 공개 글이든 기록을 남기지 않는다. 비공개 글을 고친 날과 양이 독자에게 드러나지 않게 하려는 것이다.
-- 발행하면(`services::posts::publish`) 이전 발행본과 새 발행본의 제목·본문 글자 수 차이의 절댓값을 더한다. 처음 발행하면 이전 발행본을 빈 글로 본다. 발행 사이에 몇 번을 저장했는지는 세지 않는다. 글을 줄여도 쓴 양은 늘어난다. 글자 수는 [content.md](content.md)의 `content::ir::characters`로 센다.
-- 이전 발행본은 `repositories::posts::published_text`로 읽는다. 발행본을 새로 굳히기 전에, 같은 트랜잭션에서 잠근 글로 읽는다. 비공개로 돌렸다가 다시 발행해도 남아 있던 발행본과 견준다.
+- 독자가 홈에서 보는 기록이므로 발행만 남긴다(ADR 0022). 글을 저장하는 일(`posts/usecases.rs`의 `update`)은 비공개 글이든 공개 글이든 기록을 남기지 않는다. 비공개 글을 고친 날과 양이 독자에게 드러나지 않게 하려는 것이다.
+- 발행하면(`posts/usecases.rs`의 `publish`) 이전 발행본과 새 발행본의 제목·본문 글자 수 차이의 절댓값을 더한다. 처음 발행하면 이전 발행본을 빈 글로 본다. 발행 사이에 몇 번을 저장했는지는 세지 않는다. 글을 줄여도 쓴 양은 늘어난다. 글자 수는 [content.md](content.md)의 `content::ir::characters`로 센다.
+- 이전 발행본은 `posts/store.rs`의 `published_text`로 읽는다. 발행본을 새로 굳히기 전에, 같은 트랜잭션에서 잠근 글로 읽는다. 비공개로 돌렸다가 다시 발행해도 남아 있던 발행본과 견준다.
 - 달라진 글자가 없어도 다시 발행하면 0을 더해 그날을 글 쓴 날로 남긴다.
 - 기록은 발행과 같은 트랜잭션에서 쓴다. 발행이 거절되면 기록도 남지 않는다.
 - 같은 날의 두 발행은 `INSERT … ON CONFLICT DO UPDATE`로 한 줄에 더한다. 다른 글을 같은 날 동시에 발행해도 쓴 양이 빠지지 않는다.
-- 기록을 읽는 API와 화면은 홈(#33)이 만든다. 읽는 저장소 함수는 `repositories::writing_records::between(블로그, 첫날, 끝날)`이고, 날짜 차례로 기록이 있는 날만 돌려준다.
+- 기록을 읽는 API와 화면은 홈(#33)이 만든다. 읽는 저장소 함수는 `writing_records/store.rs`의 `between(블로그, 첫날, 끝날)`이고, 날짜 차례로 기록이 있는 날만 돌려준다.

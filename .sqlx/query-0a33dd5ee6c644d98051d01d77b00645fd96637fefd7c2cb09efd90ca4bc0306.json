@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT id, blog_id, expires_at FROM sessions WHERE token_hash = $1 AND expires_at > $2",
+  "query": "SELECT id, blog_id AS \"blog_id: BlogId\", expires_at\n           FROM sessions WHERE token_hash = $1 AND expires_at > $2",
   "describe": {
     "columns": [
       {
@@ -16,7 +16,7 @@
       },
       {
         "ordinal": 1,
-        "name": "blog_id",
+        "name": "blog_id: BlogId",
         "type_info": "Uuid",
         "origin": {
           "Table": {
@@ -49,5 +49,5 @@
       false
     ]
   },
-  "hash": "cf22de20a1ecd14c36ae62f49faec367887399bd99a3e3584dcef173e294cf2c"
+  "hash": "0a33dd5ee6c644d98051d01d77b00645fd96637fefd7c2cb09efd90ca4bc0306"
 }

@@ -11,7 +11,8 @@ pub async fn session_by_token(
     now: DateTime<Utc>,
 ) -> sqlx::Result<Option<Session>> {
     let row = sqlx::query!(
-        "SELECT id, blog_id, expires_at FROM sessions WHERE token_hash = $1 AND expires_at > $2",
+        r#"SELECT id, blog_id AS "blog_id: BlogId", expires_at
+           FROM sessions WHERE token_hash = $1 AND expires_at > $2"#,
         token_hash,
         now,
     )
@@ -19,7 +20,7 @@ pub async fn session_by_token(
     .await?;
     Ok(row.map(|r| Session {
         id: r.id,
-        blog: BlogId::stored(r.blog_id),
+        blog: r.blog_id,
         expires_at: r.expires_at,
     }))
 }
