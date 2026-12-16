@@ -5,7 +5,7 @@ use super::{
     ContentError,
     from_prosemirror::{PmMark, PmNode},
 };
-use crate::models::ImageFile;
+use crate::image_file::ImageFile;
 
 #[derive(Debug, Default, Clone, PartialEq, Eq)]
 pub struct Memo {

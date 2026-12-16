@@ -1,4 +1,4 @@
-use crate::models::ImageFile;
+use crate::image_file::ImageFile;
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum Block {

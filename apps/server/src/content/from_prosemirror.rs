@@ -7,7 +7,7 @@ use super::{
     },
     is_allowed_link,
 };
-use crate::models::ImageFile;
+use crate::image_file::ImageFile;
 
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum ContentError {
