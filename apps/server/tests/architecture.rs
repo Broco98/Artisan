@@ -127,6 +127,20 @@ fn api_오류와_요청_부품과_appstate는_기능의_http만_부른다() {
 }
 
 #[test]
+fn http_밖의_기능_파일은_axum도_템플릿도_ts_rs도_모른다() {
+    let rule = project_files()
+        .in_path(feature_files_except(&["*/http.rs", "*/http/**"]))
+        .should_not()
+        .depend_on_external_modules()
+        .matching("axum")
+        .matching("axum_extra")
+        .matching("tower_http")
+        .matching("askama")
+        .matching("ts_rs");
+    assert_passes!(rule);
+}
+
+#[test]
 fn src_맨_위의_모듈은_기능이거나_공용_부품이다() {
     let known: BTreeSet<&str> = feature_names().chain(KERNEL).chain(COMPOSITION).collect();
     let source = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
