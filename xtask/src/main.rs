@@ -126,7 +126,7 @@ mod tests {
     #[test]
     fn 저장소_루트에는_워크스페이스_매니페스트가_있다() {
         assert!(repository_root().join("Cargo.toml").is_file());
-        assert!(repository_root().join("server").is_dir());
+        assert!(repository_root().join("apps/server").is_dir());
     }
 
     #[test]

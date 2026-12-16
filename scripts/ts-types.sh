@@ -1,5 +1,5 @@
 #!/bin/sh
-# API 타입(Rust가 원본)을 ts-rs로 TypeScript로 내보낸다. 출력: frontend/src/api/types/
+# API 타입(Rust가 원본)을 ts-rs로 TypeScript로 내보낸다. 출력: apps/studio/src/shared/api/types/
 #
 #   scripts/ts-types.sh          타입을 다시 만든다
 #   scripts/ts-types.sh --check  다시 만든 타입이 git에 올린(스테이지한) 것과 같은지 본다. 다르면 실패한다
@@ -8,7 +8,7 @@
 set -eu
 
 root=$(cd "$(dirname "$0")/.." && pwd)
-dir=frontend/src/api/types
+dir=apps/studio/src/shared/api/types
 cd "$root"
 
 # 지운 타입의 낡은 파일이 남지 않게 먼저 지운다.

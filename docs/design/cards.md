@@ -2,7 +2,7 @@
 
 ## 메모
 
-- 메모는 공개 페이지에 나가지 않으므로 IR로 바꾸지 않고 `content::memo`가 따로 검사한다. 허락하는 노드와 마크는 `frontend/src/editor/memo.ts`의 확장 목록과 짝이라, 한쪽을 늘리면 다른 쪽도 고친다.
+- 메모는 공개 페이지에 나가지 않으므로 IR로 바꾸지 않고 `content::memo`가 따로 검사한다. 허락하는 노드와 마크는 `apps/studio/src/pages/card-edit/ui/memo.ts`의 확장 목록과 짝이라, 한쪽을 늘리면 다른 쪽도 고친다.
 - 메모의 링크는 http, https만 받는다(`isWebLink`). 글 본문은 mailto도 받는다.
 - 메모가 비었는지(카드를 만들지 않는 기준)는 관리 화면이 판정한다. 서버는 빈 메모도 받는다.
 

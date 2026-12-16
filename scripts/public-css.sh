@@ -1,5 +1,5 @@
 #!/bin/sh
-# 공개 페이지 CSS를 만든다. 입력: frontend/src/public.css(+ theme.css, server/templates의 클래스). 출력: server/static/public.css
+# 공개 페이지 CSS를 만든다. 입력: apps/server/assets/public.css(+ packages/styles, apps/server/templates의 클래스). 출력: apps/server/static/public.css
 # 서버가 이 파일을 넣어 /assets/public.css로 내므로 커밋한다.
 #
 #   scripts/public-css.sh          다시 만든다
@@ -7,10 +7,10 @@
 set -eu
 
 root=$(cd "$(dirname "$0")/.." && pwd)
-out=server/static/public.css
+out=apps/server/static/public.css
 cd "$root"
 
-pnpm -C frontend --silent public-css
+pnpm -C apps/server --silent public-css
 
 if [ "${1:-}" = "--check" ]; then
     if ! git diff --quiet -- "$out" || [ -n "$(git ls-files --others --exclude-standard -- "$out")" ]; then

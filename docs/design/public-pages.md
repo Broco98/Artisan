@@ -1,6 +1,6 @@
 # 공개 페이지
 
-서버가 askama 템플릿(`server/templates/`)으로 만드는 독자의 페이지다(ADR 0014). 본문 HTML은 [content.md](content.md)에 있다.
+서버가 askama 템플릿(`apps/server/templates/`)으로 만드는 독자의 페이지다(ADR 0014). 본문 HTML은 [content.md](content.md)에 있다.
 
 ## 무엇을 보이는가
 
@@ -11,19 +11,19 @@
 
 ## CSS
 
-- 템플릿의 Tailwind 클래스나 `frontend/src/public.css`를 고치면 `pnpm -C frontend public-css`로 `server/static/public.css`를 다시 만들어 함께 커밋한다. `scripts/check.sh public-css`가 어긋남을 잡는다. 서버가 그 파일을 바이너리에 넣어 내므로 관리 화면을 빌드하지 않아도 공개 페이지에 모양이 있다.
+- 템플릿의 Tailwind 클래스나 `apps/server/assets/public.css`를 고치면 `scripts/public-css.sh`로 `apps/server/static/public.css`를 다시 만들어 함께 커밋한다. `scripts/check.sh public-css`가 어긋남을 잡는다. 서버가 그 파일을 바이너리에 넣어 내므로 관리 화면을 빌드하지 않아도 공개 페이지에 모양이 있다.
 - 공개 CSS는 내용 해시를 붙인 주소(`/assets/public.css?v=<해시>`)로 걸고 1년 `immutable`로 캐시한다. CSS가 바뀌면 주소가 바뀌어서 괜찮다. 주소에서 해시를 빼면 독자 브라우저가 옛 CSS를 계속 쓴다.
-- 공개 CSS의 원본은 `frontend/src/public.css`와 그것이 모으는 `frontend/src/public/`의 파일(테마 변수, 글꼴, 틀, 호버, 글 목록, 홈, 404, 글 페이지)과 본문 모양 `frontend/src/post-body.css`, 코드 색 `frontend/src/code-highlight.css`다. 본문 모양과 코드 색은 글쓰기 화면과 같이 쓰므로 `public/` 밖에 있다([post-body.md](post-body.md), [code-highlight.md](code-highlight.md)).
+- 공개 CSS의 원본은 `apps/server/assets/public.css`와 그것이 모으는 `apps/server/assets/public/`의 파일(테마 변수, 글꼴, 틀, 호버, 글 목록, 홈, 404, 글 페이지)과 본문 모양 `packages/styles/post-body.css`, 코드 색 `packages/styles/code-highlight.css`다. 본문 모양과 코드 색은 글쓰기 화면과 같이 쓰므로 두 앱이 같이 쓰는 `packages/styles/`에 있다([post-body.md](post-body.md), [code-highlight.md](code-highlight.md)).
 - 본문에는 `@tailwindcss/typography`(`prose`)를 쓰지 않는다. 시안의 본문 모양을 그대로 적으려면 그 플러그인의 값을 거의 다 덮어야 했고, 글쓰기 화면에는 그 플러그인이 없어 두 화면이 어긋났다.
 
 ## 틀
 
-모든 공개 페이지는 `layout.html` 하나를 쓴다. 왼쪽에 사이드바(`sidebar.html`), 오른쪽 위에 위쪽 막대, 그 아래에 화면마다 다른 내용이 있다. 화면이 틀에 넘기는 값은 `templates::Frame` 하나다. `routes/pages.rs`의 `frame()`이 지금 화면(`Place`)을 받아 블로그 프로필, 카테고리 목록, 최근 글, 경로를 채운다.
+모든 공개 페이지는 `layout.html` 하나를 쓴다. 왼쪽에 사이드바(`sidebar.html`), 오른쪽 위에 위쪽 막대, 그 아래에 화면마다 다른 내용이 있다. 화면이 틀에 넘기는 값은 `reading/http/templates.rs`의 `Frame` 하나다. `reading/http.rs`의 `frame()`이 지금 화면(`Place`)을 받아 블로그 프로필, 카테고리 목록, 최근 글, 경로를 채운다.
 
 - 사이드바의 카테고리는 지금 보는 카테고리를 굵게(`aria-current="page"`), 지금 보는 글의 카테고리를 옅게(`aria-current="true"`) 표시하고, 그 상위 카테고리의 `<details>`를 펼쳐 둔다. 하위가 있는 카테고리만 `<details>`다.
 - 최근 글은 발행일 최신순 3편(`reading::RECENT_POSTS`)이다. 404 페이지도 같은 목록을 날짜와 함께 보인다.
 - 위쪽 막대의 경로는 상위 카테고리 › 하위 카테고리 › 글 제목이고, 카테고리는 링크다. 홈에는 경로가 없다.
-- 블로그 이름, 한 줄 소개, Threads·GitHub 주소는 서버 설정(`FERRY_BLOG_NAME`, `FERRY_BLOG_TAGLINE`, `FERRY_THREADS_URL`, `FERRY_GITHUB_URL`)이고, 서버가 뜰 때 블로그에 넣는다. 비운 것은 화면에서 빠진다. 링크 주소가 `http://`나 `https://`가 아니면 서버가 뜨지 않는다. `javascript:` 같은 주소가 링크로 나가지 않게 하려는 것이다. 검사는 `config::WebAddress`가 하고, `Config`와 블로그 프로필은 링크를 `Option<WebAddress>`로 들고 다닌다. 그래서 `ferry::app`을 바로 부르는 테스트도 검사를 거친다. 없는 링크를 빈 문자열로 두는 것은 `blogs` 표의 열뿐이다(`repositories::blogs`).
+- 블로그 이름, 한 줄 소개, Threads·GitHub 주소는 서버 설정(`FERRY_BLOG_NAME`, `FERRY_BLOG_TAGLINE`, `FERRY_THREADS_URL`, `FERRY_GITHUB_URL`)이고, 서버가 뜰 때 블로그에 넣는다. 비운 것은 화면에서 빠진다. 링크 주소가 `http://`나 `https://`가 아니면 서버가 뜨지 않는다. `javascript:` 같은 주소가 링크로 나가지 않게 하려는 것이다. 검사는 `config::WebAddress`가 하고, `Config`와 블로그 프로필은 링크를 `Option<WebAddress>`로 들고 다닌다. 그래서 `ferry::app`을 바로 부르는 테스트도 검사를 거친다. 없는 링크를 빈 문자열로 두는 것은 `blogs` 표의 열뿐이다(`blog/store.rs`).
 - 홈 맨 위의 블로그 이름과 한 줄 소개(`.home-hero`)는 휴대폰에서만 보인다. 넓은 화면에서는 사이드바에 같은 것이 있어 화면에서 숨기되, 홈의 `h1`이므로 읽기 프로그램에는 남긴다.
 - 아이콘은 `icons.html`의 `icon(name, size)` 매크로다. askama 매크로는 `{% call icons::icon("home", 18) %}{% endcall %}`처럼 `endcall`까지 적어야 한다.
 
@@ -32,14 +32,14 @@
 홈의 최근 글(6편), 전체 글(`/posts`), 카테고리 글 목록은 같은 카드와 목록 조각을 쓴다(`post_items.html`, `post_list.html`, `post_section_head.html`).
 
 - 글 하나는 `<li class="post-item">` 안에 카드(`.card`)와 목록의 한 줄(`.row`)을 둘 다 담는다. 어느 쪽이 보이는지는 `ul[data-post-list]`의 `data-view`(`card`/`list`)를 CSS가 본다. 그래서 보기만 바꿀 때는 속성 하나만 바꾸고 다시 받지 않는다. 글 제목을 세는 테스트는 `.card`만 센다.
-- 읽는 시간은 `content::ir::reading_minutes`(발행본 IR의 글자 수를 분당 500자로 나눠 올림, 최소 1분)이고, 첫 그림과 첫 문단은 `content::ir::first_image`, `first_paragraph_text`다. 카드는 `services::reading::PostCard`로 만든다.
+- 읽는 시간은 `content::ir::reading_minutes`(발행본 IR의 글자 수를 분당 500자로 나눠 올림, 최소 1분)이고, 첫 그림과 첫 문단은 `content::ir::first_image`, `first_paragraph_text`다. 카드는 `reading/domain.rs`의 `post_card`가 `PostCard`로 만든다.
 - 글자 표지의 색은 `ReaderCategory::cover_color`다. 공개 글이 없는 카테고리까지 포함한 상위 카테고리의 번호 순서로 정해, 다른 카테고리가 비거나 채워져도 색이 바뀌지 않는다. 하위는 상위의 색을 쓴다. 색 쌍은 `theme.css`의 `--cover-N-bg`, `--cover-N-fg`이고, `posts.css`의 `.cover-color-N`이 그 쌍을 고른다. 그림 표지는 그림이 잘리지 않게 담고 남는 자리를 `--cover-image-bg`로 칠한다. 어두운 테마에서 흰 띠로 남지 않게 이것도 테마마다 다르다.
 - 주소는 `?page=`(받을 묶음), `?sort=old`, `?view=list`다. 묶음은 20편이다. `?loaded=N`은 `?page=`의 묶음(없으면 첫 묶음)부터 N번째 묶음까지를 한 번에 그리라는 뜻이고(최대 20묶음), 자바스크립트가 받은 만큼을 `history.replaceState`로 주소에 남긴다. 시작 묶음도 남긴다(`?page=3&loaded=5`). 그래서 중간 묶음으로 들어와 이어 받은 뒤 글을 열었다가 뒤로 와도 서버가 같은 묶음들을 한 번에 그려, 브라우저가 스크롤 위치를 되살린다. 목록(`ul[data-post-list]`)의 `data-first`와 `data-loaded`가 그린 첫 묶음과 끝 묶음이다.
 - 무한 스크롤은 `[data-more-zone]`가 화면 아래 300px 안에 들면 `[data-more-link]`의 묶음을 받아 `[data-post-list]`의 항목과 새 `[data-more-zone]`를 가져다 붙인다. 목록용 API는 없다. 자바스크립트가 없으면 "더 보기"가 그냥 링크다. 받다가 실패하면 `data-failed`가 달려 링크가 다시 보인다.
 
 ## 홈의 블로그 정보와 글쓰기 기록
 
-홈은 블로그 소개 아래에 블로그 정보 여섯 칸(`dl.blog-info`)과 글쓰기 기록(`.writing-record`)을 보이고, 그 아래에 최근 글이 온다. 숫자는 `services::blog_info::with_writing_record`가 한 번에 만들고, 글로 바꾸는 일("N편", "1시간 7분", "—", 칸의 `title`, 달 이름)은 `templates.rs`가 한다.
+홈은 블로그 소개 아래에 블로그 정보 여섯 칸(`dl.blog-info`)과 글쓰기 기록(`.writing-record`)을 보이고, 그 아래에 최근 글이 온다. 숫자는 `reading/domain.rs`의 `blog_info_and_writing_record`가 한 번에 만들고, 글로 바꾸는 일("N편", "1시간 7분", "—", 칸의 `title`, 달 이름)은 `reading/http/templates.rs`가 한다.
 
 - 날짜와 주는 모두 `Clock::today()`(한국 시간)로 본다. "지난 1년"은 오늘까지의 365일(오늘 − 364일부터 오늘까지)이다. 글 쓴 날과 요약 줄의 발행한 편 수는 이 안만 센다.
 - 기록 칸은 "지난 1년"의 첫날이 든 주의 일요일부터 오늘까지 그린다. 그래서 늘 53열이고, 맨 앞 열의 며칠(지난 1년보다 이른 날)은 칸만 있고 숫자에는 들어가지 않는다. 달 이름은 달이 바뀐 첫 주의 열에 단다. 이름 하나가 열 두 칸쯤을 차지하므로, 앞 이름과 3열도 떨어지지 않으면 앞 것을 빼고(맨 앞의 짧은 달), 맨 끝까지 3열이 남지 않으면 달지 않는다. 맨 끝에 달면 이름이 칸 밖으로 나가 넓은 화면에서도 기록이 몇 px 옆으로 밀린다.
@@ -84,7 +84,7 @@
 
 ## 자바스크립트
 
-- 공개 페이지의 자바스크립트는 `frontend/src/public.js` 하나다. 손으로 쓰는 파일이라 `frontend/`에 두어 주석 금지 린트가 보게 하고, 서버가 `include_str!`로 바이너리에 넣는다. CSS처럼 내용 해시를 붙인 주소(`/assets/public.js?v=<해시>`)로 1년 `immutable`로 낸다. 빌드 단계는 없다.
+- 공개 페이지의 자바스크립트는 `apps/server/assets/public.js` 하나다. 손으로 쓰는 파일이라 `apps/server`의 oxlint(`packages/lint`의 규칙)가 주석을 막고, 서버가 `include_str!`로 바이너리에 넣는다. CSS처럼 내용 해시를 붙인 주소(`/assets/public.js?v=<해시>`)로 1년 `immutable`로 낸다. 빌드 단계는 없다.
 - 기능마다 객체 하나(`theme`, `drawer`, `sidebar`, `crumbs`, `postList`, `writingRecord`, `copying`, `readingBar`, `contents`)를 두고 `features` 배열에 넣는다. `beforePaint()`는 `<head>`에서 스크립트를 읽자마자 돌고, `ready()`는 DOM을 다 읽은 뒤 돈다. 접힌 사이드바가 펼쳐졌다 접히는 깜빡임이 없으려면 첫 그림 전에 `html`에 표시를 달아야 한다. 그래서 스크립트를 `defer` 없이 `<head>`에 둔다. 기능을 더할 때는 객체를 만들어 `features`에 넣는다.
 - 자바스크립트가 하는 일은 속성으로 드러나고 CSS가 그 속성을 본다: `html[data-js]`(스크립트가 돈다), `html[data-theme="light|dark"]`(고른 테마, 아래 "테마"), `html[data-sidebar="closed"]`(넓은 화면에서 접음), `html[data-drawer="open"]`(휴대폰 서랍이 열림), `[data-top-bar][data-title-hidden]`(제목이 막대 뒤로 감).
 - 사이드바를 접은 것은 브라우저마다 `localStorage`의 `ferry-sidebar`에 둔다. 단축키는 ⌘\ / Ctrl+\다. 테마처럼 뒤로 가기로 돌아온 페이지(bfcache, `pageshow`)에서도 기억한 상태를 다시 건다. 다른 페이지에서 접고 돌아왔을 때 옛 상태가 남지 않게 하려는 것이다.
@@ -101,8 +101,8 @@
 ## 글꼴
 
 - 공개 페이지와 관리 화면의 글꼴은 Pretendard 가변 다이나믹 서브셋 v1.3.9이고, 코드는 JetBrains Mono 2.304다. 근거는 `docs/research/korean-fonts.md`.
-- 글꼴 파일은 받은 그대로 `server/fonts/`에 둔다. Pretendard는 npm `pretendard@1.3.9`의 `dist/web/variable/woff2-dynamic-subset/`, JetBrains Mono는 공식 GitHub 릴리스 zip의 `fonts/webfonts/`다. 폴더마다 OFL 1.1 전문이 있다. 받은 CSS에 주석이 있어서 주석 금지 린트는 `server/fonts/`를 보지 않는다.
-- `build.rs`가 `server/fonts/`의 파일을 모두 바이너리에 넣고, 서버가 `/fonts/<폴더>/<파일>`로 1년 `immutable`로 낸다. 폴더 이름에 판이 들어 있다. 글꼴을 바꿀 때는 새 판의 폴더를 만들고 주소를 바꾼다. 같은 주소의 파일을 바꾸면 독자 브라우저가 옛 파일을 계속 쓴다.
+- 글꼴 파일은 받은 그대로 `apps/server/fonts/`에 둔다. Pretendard는 npm `pretendard@1.3.9`의 `dist/web/variable/woff2-dynamic-subset/`, JetBrains Mono는 공식 GitHub 릴리스 zip의 `fonts/webfonts/`다. 폴더마다 OFL 1.1 전문이 있다. 받은 CSS에 주석이 있어서 주석 금지 린트는 `apps/server/fonts/`를 보지 않는다.
+- `build.rs`가 `apps/server/fonts/`의 파일을 모두 바이너리에 넣고, 서버가 `/fonts/<폴더>/<파일>`로 1년 `immutable`로 낸다. 폴더 이름에 판이 들어 있다. 글꼴을 바꿀 때는 새 판의 폴더를 만들고 주소를 바꾼다. 같은 주소의 파일을 바꾸면 독자 브라우저가 옛 파일을 계속 쓴다.
 - Pretendard는 유니코드 범위마다 나눈 92개 파일이라, 브라우저는 페이지에 나온 글자가 든 파일만 받는다.
 - JetBrains Mono 2.304 릴리스에는 가변 WOFF2가 없다. 그래서 정적 WOFF2 4개(보통, 굵게, 기울임, 굵은 기울임)를 쓴다. 코드에는 이 넷이면 된다.
 - 코드 글꼴(`--font-mono`)은 JetBrains Mono 다음에 D2Coding, Pretendard를 둔다. JetBrains Mono에 없는 한글을 고정폭 한글 글꼴이나 본문 글꼴로 그리게 하려는 것이다.
@@ -110,8 +110,8 @@
 
 ## 색과 호버
 
-- 공개 페이지의 색은 `frontend/src/public/theme.css`의 테마 변수로만 쓴다. 변수 하나에 밝은 값과 어두운 값이 함께 있다(아래 "테마").
-- 호버는 밑줄 대신 배경을 칠한다. 밑줄은 글 본문의 링크에만 쓴다. 클래스는 `frontend/src/public/hover.css`에 있다.
+- 공개 페이지의 색은 `apps/server/assets/public/theme.css`의 테마 변수로만 쓴다. 변수 하나에 밝은 값과 어두운 값이 함께 있다(아래 "테마").
+- 호버는 밑줄 대신 배경을 칠한다. 밑줄은 글 본문의 링크에만 쓴다. 클래스는 `apps/server/assets/public/hover.css`에 있다.
   - `.hover-fill`: 배경만 칠한다.
   - `.hover-inline`: 글자 링크. 바깥 여백을 음수로 주고 그만큼 안쪽 여백을 주어, 칠해도 글자가 움직이지 않는다.
   - `.hover-row`: 줄 목록. 배경을 `::before`로 칠해 줄 사이 선에 닿지 않는다.
@@ -123,7 +123,7 @@
 
 ### 색을 적는 법
 
-- 테마마다 다른 색은 `frontend/src/public/theme.css`의 `:root`에 변수로 두고, 값은 `light-dark(밝은 값, 어두운 값)`로 한 선언에 적는다. 화면 CSS는 변수만 쓰고 테마 선택자를 쓰지 않는다. 새 화면의 어두운 색도 이렇게 적는다.
+- 테마마다 다른 색은 `apps/server/assets/public/theme.css`의 `:root`에 변수로 두고, 값은 `light-dark(밝은 값, 어두운 값)`로 한 선언에 적는다. 화면 CSS는 변수만 쓰고 테마 선택자를 쓰지 않는다. 새 화면의 어두운 색도 이렇게 적는다.
 
   ```css
   :root {

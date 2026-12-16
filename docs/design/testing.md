@@ -8,7 +8,7 @@
 - 서버 코드는 지금 시각을 `Clock`으로만 얻는다(`Utc::now()`를 직접 부르지 않는다). 테스트가 시계를 움직여 시간 규칙을 본다.
 - `ferry::test_support`는 통합 테스트가 API로 할 수 없는 준비만 한다. 결과를 읽지 않는다. 서버 코드는 부르지 않는다. 로그인 API는 서버가 뜰 때 정한 블로그만 보므로, 둘째 블로그의 주인은 API로 로그인할 수 없다. 그래서 `Harness::another_blog`가 둘째 블로그와 그 주인의 세션을 DB에 바로 만든다(`another_blog_owner_session`). 둘째 블로그의 홈은 열 수 없으므로, 블로그마다 따로인지는 첫 블로그의 홈에 둘째 블로그의 것이 없는 것으로 본다.
 - 글쓰기 기록은 홈의 칸으로만 읽는다(`writing_records.rs`). 칸에는 쓴 양이 아니라 단계(`level-0`~`level-4`)만 나오므로, 글자 수를 정확히 세는지는 단계가 바뀌는 경계(299자와 300자 등)에 맞춰 쓴 양을 만들어 본다. 발행한 날의 칸은 적어도 3단계로 칠하므로, 경계는 앞선 날에 빈 글로 발행해 둔 글을 그날 다시 발행해서 본다.
-- `server/tests/fixtures/all-blocks.json`은 글쓰기 화면이 지원하는 모든 블록과 글자 서식을 Tiptap이 내놓는 모양 그대로 담는다. 블록을 더하면 이 파일에도 더한다.
+- `apps/server/tests/fixtures/all-blocks.json`은 글쓰기 화면이 지원하는 모든 블록과 글자 서식을 Tiptap이 내놓는 모양 그대로 담는다. 블록을 더하면 이 파일에도 더한다.
 - `public_pages.rs`의 `ALL_BLOCKS_HTML`은 손으로 적은 기대값이다. 렌더 결과를 그대로 복사해 맞추지 않는다.
 - 그림 픽스처의 그림 주소 파일 이름은 그 파일 내용의 SHA-256(`shasum -a 256`)이다. 픽스처 그림을 바꾸면 `images.rs`의 `OWNERSHIP_PNG_SHA256_URL`, `all-blocks.json`, `ALL_BLOCKS_HTML`을 함께 고친다.
 - `startup.rs`만 실행 파일을 띄운다. 테스트의 환경 변수를 물려주지 않고, `.env.example`을 복사한 뒤 DB 주소와 듣는 주소만 환경 변수로 덮는다. 서버는 환경 변수를 `.env`보다 먼저 본다.
@@ -19,7 +19,7 @@
 - Playwright는 설정 파일을 워커 프로세스마다 다시 읽는다. 그래서 무작위로 고른 포트와 DB 이름을 `process.env`에 넣어, 워커와 webServer(`start-server.sh`)와 globalTeardown이 같은 값을 물려받게 한다. 지역 상수로만 두면 워커마다 포트가 달라진다.
 - globalTeardown은 webServer를 멈추기 전에 돈다(Playwright 1.65). 그래서 E2E DB를 지울 때 서버가 아직 붙어 있어 `dropdb --force`로 끊고 지운다.
 - 링크 미리보기 E2E는 `link-previews.spec.ts`가 `FERRY_E2E_PAGES_PORT`(E2E 포트 + 8000)에 가짜 바깥 페이지를 띄운다. 서버는 `e2e` 기능으로 빌드해, `FERRY_LINK_PREVIEW_ALLOW_PRIVATE`에 적은 그 주소에서만 사설 주소의 페이지를 가져온다.
-- E2E는 `tsconfig.node.json`(`module: nodenext`)으로 검사하므로 상대 import에 확장자가 있어야 한다. ts-rs가 만든 타입 가운데 다른 타입을 확장자 없이 가져오는 것(`CardList`, `Post`)은 E2E에서 쓰지 못해 spec 안에 보는 필드만 다시 적는다. 같은 까닭으로 `src/i18n/ko.ts`는 경로 별칭(`@/`) 없이 확장자를 붙인 상대 경로로만 가져온다. e2e가 ko.ts를 가져다 쓴다.
+- E2E는 `tsconfig.node.json`(`module: nodenext`)으로 검사하므로 상대 import에 확장자가 있어야 한다. ts-rs가 만든 타입 가운데 다른 타입을 확장자 없이 가져오는 것(`CardList`, `Post`)은 E2E에서 쓰지 못해 spec 안에 보는 필드만 다시 적는다. 같은 까닭으로 `src/shared/i18n/ko.ts`는 경로 별칭(`@/`) 없이 확장자를 붙인 상대 경로로만 가져온다. e2e가 ko.ts를 가져다 쓴다.
 - 이 화면이 모르는 블록(더 새 Ferry가 저장한 것)은 서버도 모르므로 API로 만들 수 없다. `page.route`로 카드 응답이나 409 응답의 지금 글에 블록을 넣어 흉내 낸다.
 - E2E의 사진은 ImageMagick이나 exiftool 없이 만든다. 브라우저 canvas로 JPEG를 그리고, Node에서 GPS가 든 EXIF APP1 세그먼트를 끼운다(`e2e/photo.ts`). 검사하는 컴퓨터에 그림 도구가 없어도 돌게 하려는 것이다.
 - E2E는 Pixel 7(Chromium) 하나로만 돈다. 그래서 그림을 WebP로 다시 인코딩하는 경로만 보고, WebP를 만들지 못하는 브라우저가 JPEG로 올리는 경로는 보지 않는다.

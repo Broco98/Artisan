@@ -1,0 +1,7 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+@import "@ferry/styles/theme.css";
+@import "@ferry/styles/fonts.css";
+@import "@ferry/styles/post-body.css";
+@import "@ferry/styles/code-highlight.css";

@@ -11,9 +11,13 @@ pub enum Language {
     Sql,
 }
 
-const GENERATED: &[&str] = &["frontend/src/api/types/", "server/static/", ".sqlx/"];
+const GENERATED: &[&str] = &[
+    "apps/studio/src/shared/api/types/",
+    "apps/server/static/",
+    ".sqlx/",
+];
 
-const VENDORED_FONTS: &str = "server/fonts/";
+const VENDORED_FONTS: &str = "apps/server/fonts/";
 
 const MERGED_MIGRATIONS: &[&str] = &[
     "20261204135305_blogs_owners_sessions.sql",
@@ -32,7 +36,7 @@ pub fn language_of(path: &str) -> Option<Language> {
     if GENERATED.iter().any(|prefix| path.starts_with(prefix)) || path.starts_with(VENDORED_FONTS) {
         return None;
     }
-    if let Some(name) = path.strip_prefix("server/migrations/")
+    if let Some(name) = path.strip_prefix("apps/server/migrations/")
         && MERGED_MIGRATIONS.contains(&name)
     {
         return None;
@@ -69,16 +73,22 @@ mod tests {
 
     #[test]
     fn 언어는_확장자로_정한다() {
-        assert_eq!(language_of("server/src/lib.rs"), Some(Language::Rust));
+        assert_eq!(language_of("apps/server/src/lib.rs"), Some(Language::Rust));
         assert_eq!(language_of("xtask/src/main.rs"), Some(Language::Rust));
-        assert_eq!(language_of("frontend/src/index.css"), Some(Language::Css));
         assert_eq!(
-            language_of("server/templates/home.html"),
+            language_of("apps/studio/src/app/index.css"),
+            Some(Language::Css)
+        );
+        assert_eq!(
+            language_of("apps/server/templates/home.html"),
             Some(Language::Template)
         );
-        assert_eq!(language_of("frontend/index.html"), Some(Language::Template));
         assert_eq!(
-            language_of("server/migrations/20270101000000_new.sql"),
+            language_of("apps/studio/index.html"),
+            Some(Language::Template)
+        );
+        assert_eq!(
+            language_of("apps/server/migrations/20270101000000_new.sql"),
             Some(Language::Sql)
         );
     }
@@ -88,9 +98,9 @@ mod tests {
         for path in [
             "Cargo.toml",
             "docker-compose.yml",
-            "frontend/package.json",
+            "apps/studio/package.json",
             "scripts/ts-types.sh",
-            "frontend/src/main.tsx",
+            "apps/studio/src/app/main.tsx",
             "GLOSSARY.md",
         ] {
             assert_eq!(language_of(path), None, "{path}");
@@ -100,8 +110,8 @@ mod tests {
     #[test]
     fn 생성물은_보지_않는다() {
         for path in [
-            "frontend/src/api/types/Card.ts",
-            "server/static/public.css",
+            "apps/studio/src/shared/api/types/Card.ts",
+            "apps/server/static/public.css",
             ".sqlx/query-0123.json",
         ] {
             assert_eq!(language_of(path), None, "{path}");
@@ -111,7 +121,7 @@ mod tests {
     #[test]
     fn 받은_그대로_두는_글꼴_배포_파일은_보지_않는다() {
         assert_eq!(
-            language_of("server/fonts/pretendard-1.3.9/pretendardvariable-dynamic-subset.css"),
+            language_of("apps/server/fonts/pretendard-1.3.9/pretendardvariable-dynamic-subset.css"),
             None
         );
     }
@@ -119,13 +129,14 @@ mod tests {
     #[test]
     fn 이미_합친_마이그레이션은_체크섬이_바뀌지_않게_보지_않는다() {
         for name in MERGED_MIGRATIONS {
-            assert_eq!(language_of(&format!("server/migrations/{name}")), None);
+            assert_eq!(language_of(&format!("apps/server/migrations/{name}")), None);
         }
     }
 
     #[test]
     fn 이미_합친_마이그레이션_목록은_저장소의_파일과_같다() {
-        let folder = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../server/migrations");
+        let folder =
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../apps/server/migrations");
         for name in MERGED_MIGRATIONS {
             assert!(folder.join(name).is_file(), "{name}");
         }

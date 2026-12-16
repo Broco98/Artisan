@@ -30,16 +30,16 @@
 - 글자 서식은 바깥부터 굵게, 기울임, 밑줄, 취소선, 인라인 코드 차례로 감싼다. Tiptap은 링크 안에서 서식이 바뀌면 글자 노드를 나누므로, 렌더러는 주소가 같은 링크 토막을 `<a>` 하나로 묶는다.
 - 그림의 `alt`는 비운다. 캡션(`figcaption`)이 그림을 설명하므로 화면 낭독기가 같은 말을 두 번 읽지 않게 한다. 캡션이 없으면 `figcaption`도 없다.
 - 그림에는 올릴 때 받은 `width`, `height`를 단다. 그림을 받기 전에 자리를 잡아 글이 밀리지 않게 하려는 것이다. 보이는 크기는 CSS(`max-width: 100%`, `height: auto`)가 정한다. 공개 페이지, 글쓰기 화면, 메모가 모두 같다.
-- 본문 블록은 클래스 대신 `data-*` 속성(`aside[data-callout]`, `[data-code-block]`, `[data-code-head]`, `[data-table]`)으로 표시하고, `frontend/src/post-body.css`가 그 선택자로 모양을 정한다([post-body.md](post-body.md)). 콜아웃의 `aside[data-callout]`과 코드 블록의 짜임은 에디터의 HTML과 같다.
+- 본문 블록은 클래스 대신 `data-*` 속성(`aside[data-callout]`, `[data-code-block]`, `[data-code-head]`, `[data-table]`)으로 표시하고, `packages/styles/post-body.css`가 그 선택자로 모양을 정한다([post-body.md](post-body.md)). 콜아웃의 `aside[data-callout]`과 코드 블록의 짜임은 에디터의 HTML과 같다.
 
 ## 블록 더하기
 
 글에 블록(노드나 마크) 하나를 켜려면 서버부터 고친다. 서버가 모르는 노드가 든 글은 자동 저장이 `validation`으로 실패한다.
 
-1. 서버: `content/ir.rs`, `content/from_prosemirror.rs`(match 팔), `content/html.rs`, 그 모양 `frontend/src/post-body.css`(글쓰기 화면과 같이 쓴다)
-2. 테스트: `server/tests/fixtures/all-blocks.json`, `server/tests/public_pages.rs`의 `ALL_BLOCKS_HTML`
-3. 에디터: `frontend/src/editor/post-extensions.ts`, `/` 메뉴(`slash-command.tsx`의 `BLOCK_CHOICES`), 문구(`ko.postEdit.blocks`), 에디터에만 있는 모양(`editor.css`). 블록 모양은 1의 `post-body.css`가 두 화면에 같이 건다
+1. 서버: `content/ir.rs`, `content/from_prosemirror.rs`(match 팔), `content/html.rs`, 그 모양 `packages/styles/post-body.css`(글쓰기 화면과 같이 쓴다)
+2. 테스트: `apps/server/tests/fixtures/all-blocks.json`, `apps/server/tests/public_pages.rs`의 `ALL_BLOCKS_HTML`
+3. 에디터: `apps/studio/src/pages/post-edit/ui/post-extensions.ts`, `/` 메뉴(`slash-command.tsx`의 `BLOCK_CHOICES`), 문구(`ko.postEdit.blocks`), 에디터에만 있는 모양(`editor.css`). 블록 모양은 1의 `post-body.css`가 두 화면에 같이 건다
 
 `e2e/blocks.spec.ts`가 `all-blocks.json`을 에디터로 열어 모양이 그대로인지 본다. 서버는 아는데 에디터가 모르는 노드나 속성이 있으면 그 테스트가 깨진다.
 
-코드 블록의 언어 목록(`CODE_LANGUAGES`, `frontend/src/editor/code-languages.ts`)을 바꾸면 서버의 색칠 표(`content::highlight`)도 고친다. 순서는 [code-highlight.md](code-highlight.md)의 "언어를 더할 때"에 있다. 서버는 목록에 없는 `language`도 글자로 받아 저장하고, 그 코드는 색 없이 낸다.
+코드 블록의 언어 목록(`CODE_LANGUAGES`, `apps/studio/src/pages/post-edit/config/code-languages.ts`)을 바꾸면 서버의 색칠 표(`content::highlight`)도 고친다. 순서는 [code-highlight.md](code-highlight.md)의 "언어를 더할 때"에 있다. 서버는 목록에 없는 `language`도 글자로 받아 저장하고, 그 코드는 색 없이 낸다.

@@ -1,7 +1,7 @@
 # 저장소 루트에서 `cargo test`, `cargo clippy`, `cargo check`를 그대로 부를 수 있게 하는 워크스페이스.
-# 서버 크레이트는 `server/` 하나다.
+# 서버 크레이트는 `apps/server/` 하나다. 두 앱 이상이 쓰는 크레이트가 생기면 `crates/`에 두고 여기 더한다(ADR 0024).
 [workspace]
-members = ["server", "xtask"]
+members = ["apps/server", "xtask"]
 resolver = "3"
 
 [profile.dev.package.sqlx-macros]
