@@ -101,7 +101,7 @@ TS 린트가 ESLint가 아니라 oxlint인 까닭: 관리 화면은 TypeScript 7
 
 관리 화면 코드는 파일끼리 서로를 import하는 순환을 두지 않는다(ADR 0027). oxlint의 `import/no-cycle`이 막는다(`frontend/.oxlintrc.json`). `@/` 별칭과 상대 경로를 모두 따라가고, 타입만 가져오는 import도 순환으로 센다(`ignoreTypes: false`). 이 규칙은 `comments` 검사의 `pnpm -C frontend lint`에서 돈다.
 
-서버 기능 사이의 의존을 막는 검사는 아직 없다. Rust는 크레이트 사이 순환만 막고, 한 크레이트 안 모듈 사이 순환은 허용한다. 서버를 기능별 폴더로 옮길 때 허용 목록 검사를 더한다(ADR 0026, 0027).
+서버 기능 사이의 의존을 막는 검사는 아직 없다. Rust는 크레이트 사이 순환만 막고, 한 크레이트 안 모듈 사이 순환은 허용한다. 서버를 기능별 폴더로 옮길 때 ArchUnitRust로 허용 목록 검사를 더한다(ADR 0026, 0027).
 
 ## 검사 더하기
 
