@@ -1,13 +1,11 @@
 use serde::Deserialize;
 use serde_json::{Map, Value};
 
-use super::{
-    ir::{
-        Block, Code, HeadingLevel, Image, Inline, List, ListItem, ListKind, Marks, Table, TableCell,
-    },
+use super::ir::{
+    Block, Code, HeadingLevel, Image, Inline, List, ListItem, ListKind, Marks, Table, TableCell,
     is_allowed_link,
 };
-use crate::models::ImageFile;
+use crate::image_file::ImageFile;
 
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum ContentError {

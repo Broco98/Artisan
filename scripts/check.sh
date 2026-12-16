@@ -5,7 +5,7 @@
 #   scripts/check.sh quick           빠른 묶음: fmt, comments, typecheck (커밋 전 훅)
 #   scripts/check.sh clippy test     고른 검사만, 적은 차례대로
 #
-# 검사 이름: fmt clippy test sqlx typecheck types public-css comments e2e
+# 검사 이름: fmt clippy test sqlx typecheck types public-css comments e2e arch
 # DB가 필요한 검사(test sqlx e2e)는 DATABASE_URL을 쓴다. 없으면 FERRY_DB_PORT(기본 5432)의 ferry DB다.
 # Rust는 커밋한 .sqlx 캐시로 컴파일한다(SQLX_OFFLINE=true, ADR 0019). 캐시가 DB와 맞는지는 sqlx 검사가 본다.
 set -eu
@@ -17,7 +17,7 @@ FERRY_DB_PORT=${FERRY_DB_PORT:-5432}
 DATABASE_URL=${DATABASE_URL:-postgres://ferry:ferry@localhost:$FERRY_DB_PORT/ferry}
 export FERRY_DB_PORT DATABASE_URL
 
-all="fmt clippy test sqlx typecheck types public-css comments e2e"
+all="fmt clippy test sqlx typecheck types public-css comments e2e arch"
 quick="fmt comments typecheck"
 
 node_ready() {
@@ -71,6 +71,10 @@ check_comments() {
 
 check_e2e() {
     node_ready && pnpm -C apps/studio e2e
+}
+
+check_arch() {
+    SQLX_OFFLINE=true cargo test -p ferry --test architecture
 }
 
 run() {

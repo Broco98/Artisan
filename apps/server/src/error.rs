@@ -89,24 +89,3 @@ impl fmt::Display for ApiError {
 }
 
 impl std::error::Error for ApiError {}
-
-impl From<sqlx::Error> for ApiError {
-    fn from(e: sqlx::Error) -> Self {
-        Self::internal(e)
-    }
-}
-
-#[derive(Debug)]
-pub enum Edited<T> {
-    Saved(T),
-    Conflict(T),
-}
-
-impl<T> Edited<T> {
-    pub fn into_result<U: From<T> + Serialize>(self) -> Result<U, ApiError> {
-        match self {
-            Self::Saved(saved) => Ok(saved.into()),
-            Self::Conflict(current) => Err(ApiError::version_conflict(U::from(current))),
-        }
-    }
-}

@@ -18,12 +18,12 @@
 
 ## 틀
 
-모든 공개 페이지는 `layout.html` 하나를 쓴다. 왼쪽에 사이드바(`sidebar.html`), 오른쪽 위에 위쪽 막대, 그 아래에 화면마다 다른 내용이 있다. 화면이 틀에 넘기는 값은 `templates::Frame` 하나다. `routes/pages.rs`의 `frame()`이 지금 화면(`Place`)을 받아 블로그 프로필, 카테고리 목록, 최근 글, 경로를 채운다.
+모든 공개 페이지는 `layout.html` 하나를 쓴다. 왼쪽에 사이드바(`sidebar.html`), 오른쪽 위에 위쪽 막대, 그 아래에 화면마다 다른 내용이 있다. 화면이 틀에 넘기는 값은 `reading/http/templates.rs`의 `Frame` 하나다. `reading/http.rs`의 `frame()`이 지금 화면(`Place`)을 받아 블로그 프로필, 카테고리 목록, 최근 글, 경로를 채운다.
 
 - 사이드바의 카테고리는 지금 보는 카테고리를 굵게(`aria-current="page"`), 지금 보는 글의 카테고리를 옅게(`aria-current="true"`) 표시하고, 그 상위 카테고리의 `<details>`를 펼쳐 둔다. 하위가 있는 카테고리만 `<details>`다.
 - 최근 글은 발행일 최신순 3편(`reading::RECENT_POSTS`)이다. 404 페이지도 같은 목록을 날짜와 함께 보인다.
 - 위쪽 막대의 경로는 상위 카테고리 › 하위 카테고리 › 글 제목이고, 카테고리는 링크다. 홈에는 경로가 없다.
-- 블로그 이름, 한 줄 소개, Threads·GitHub 주소는 서버 설정(`FERRY_BLOG_NAME`, `FERRY_BLOG_TAGLINE`, `FERRY_THREADS_URL`, `FERRY_GITHUB_URL`)이고, 서버가 뜰 때 블로그에 넣는다. 비운 것은 화면에서 빠진다. 링크 주소가 `http://`나 `https://`가 아니면 서버가 뜨지 않는다. `javascript:` 같은 주소가 링크로 나가지 않게 하려는 것이다. 검사는 `config::WebAddress`가 하고, `Config`와 블로그 프로필은 링크를 `Option<WebAddress>`로 들고 다닌다. 그래서 `ferry::app`을 바로 부르는 테스트도 검사를 거친다. 없는 링크를 빈 문자열로 두는 것은 `blogs` 표의 열뿐이다(`repositories::blogs`).
+- 블로그 이름, 한 줄 소개, Threads·GitHub 주소는 서버 설정(`FERRY_BLOG_NAME`, `FERRY_BLOG_TAGLINE`, `FERRY_THREADS_URL`, `FERRY_GITHUB_URL`)이고, 서버가 뜰 때 블로그에 넣는다. 비운 것은 화면에서 빠진다. 링크 주소가 `http://`나 `https://`가 아니면 서버가 뜨지 않는다. `javascript:` 같은 주소가 링크로 나가지 않게 하려는 것이다. 검사는 `config::WebAddress`가 하고, `Config`와 블로그 프로필은 링크를 `Option<WebAddress>`로 들고 다닌다. 그래서 `ferry::app`을 바로 부르는 테스트도 검사를 거친다. 없는 링크를 빈 문자열로 두는 것은 `blogs` 표의 열뿐이다(`blog/store.rs`).
 - 홈 맨 위의 블로그 이름과 한 줄 소개(`.home-hero`)는 휴대폰에서만 보인다. 넓은 화면에서는 사이드바에 같은 것이 있어 화면에서 숨기되, 홈의 `h1`이므로 읽기 프로그램에는 남긴다.
 - 아이콘은 `icons.html`의 `icon(name, size)` 매크로다. askama 매크로는 `{% call icons::icon("home", 18) %}{% endcall %}`처럼 `endcall`까지 적어야 한다.
 
@@ -32,14 +32,14 @@
 홈의 최근 글(6편), 전체 글(`/posts`), 카테고리 글 목록은 같은 카드와 목록 조각을 쓴다(`post_items.html`, `post_list.html`, `post_section_head.html`).
 
 - 글 하나는 `<li class="post-item">` 안에 카드(`.card`)와 목록의 한 줄(`.row`)을 둘 다 담는다. 어느 쪽이 보이는지는 `ul[data-post-list]`의 `data-view`(`card`/`list`)를 CSS가 본다. 그래서 보기만 바꿀 때는 속성 하나만 바꾸고 다시 받지 않는다. 글 제목을 세는 테스트는 `.card`만 센다.
-- 읽는 시간은 `content::ir::reading_minutes`(발행본 IR의 글자 수를 분당 500자로 나눠 올림, 최소 1분)이고, 첫 그림과 첫 문단은 `content::ir::first_image`, `first_paragraph_text`다. 카드는 `services::reading::PostCard`로 만든다.
+- 읽는 시간은 `content::ir::reading_minutes`(발행본 IR의 글자 수를 분당 500자로 나눠 올림, 최소 1분)이고, 첫 그림과 첫 문단은 `content::ir::first_image`, `first_paragraph_text`다. 카드는 `reading/domain.rs`의 `post_card`가 `PostCard`로 만든다.
 - 글자 표지의 색은 `ReaderCategory::cover_color`다. 공개 글이 없는 카테고리까지 포함한 상위 카테고리의 번호 순서로 정해, 다른 카테고리가 비거나 채워져도 색이 바뀌지 않는다. 하위는 상위의 색을 쓴다. 색 쌍은 `theme.css`의 `--cover-N-bg`, `--cover-N-fg`이고, `posts.css`의 `.cover-color-N`이 그 쌍을 고른다. 그림 표지는 그림이 잘리지 않게 담고 남는 자리를 `--cover-image-bg`로 칠한다. 어두운 테마에서 흰 띠로 남지 않게 이것도 테마마다 다르다.
 - 주소는 `?page=`(받을 묶음), `?sort=old`, `?view=list`다. 묶음은 20편이다. `?loaded=N`은 `?page=`의 묶음(없으면 첫 묶음)부터 N번째 묶음까지를 한 번에 그리라는 뜻이고(최대 20묶음), 자바스크립트가 받은 만큼을 `history.replaceState`로 주소에 남긴다. 시작 묶음도 남긴다(`?page=3&loaded=5`). 그래서 중간 묶음으로 들어와 이어 받은 뒤 글을 열었다가 뒤로 와도 서버가 같은 묶음들을 한 번에 그려, 브라우저가 스크롤 위치를 되살린다. 목록(`ul[data-post-list]`)의 `data-first`와 `data-loaded`가 그린 첫 묶음과 끝 묶음이다.
 - 무한 스크롤은 `[data-more-zone]`가 화면 아래 300px 안에 들면 `[data-more-link]`의 묶음을 받아 `[data-post-list]`의 항목과 새 `[data-more-zone]`를 가져다 붙인다. 목록용 API는 없다. 자바스크립트가 없으면 "더 보기"가 그냥 링크다. 받다가 실패하면 `data-failed`가 달려 링크가 다시 보인다.
 
 ## 홈의 블로그 정보와 글쓰기 기록
 
-홈은 블로그 소개 아래에 블로그 정보 여섯 칸(`dl.blog-info`)과 글쓰기 기록(`.writing-record`)을 보이고, 그 아래에 최근 글이 온다. 숫자는 `services::blog_info::with_writing_record`가 한 번에 만들고, 글로 바꾸는 일("N편", "1시간 7분", "—", 칸의 `title`, 달 이름)은 `templates.rs`가 한다.
+홈은 블로그 소개 아래에 블로그 정보 여섯 칸(`dl.blog-info`)과 글쓰기 기록(`.writing-record`)을 보이고, 그 아래에 최근 글이 온다. 숫자는 `reading/domain.rs`의 `blog_info_and_writing_record`가 한 번에 만들고, 글로 바꾸는 일("N편", "1시간 7분", "—", 칸의 `title`, 달 이름)은 `reading/http/templates.rs`가 한다.
 
 - 날짜와 주는 모두 `Clock::today()`(한국 시간)로 본다. "지난 1년"은 오늘까지의 365일(오늘 − 364일부터 오늘까지)이다. 글 쓴 날과 요약 줄의 발행한 편 수는 이 안만 센다.
 - 기록 칸은 "지난 1년"의 첫날이 든 주의 일요일부터 오늘까지 그린다. 그래서 늘 53열이고, 맨 앞 열의 며칠(지난 1년보다 이른 날)은 칸만 있고 숫자에는 들어가지 않는다. 달 이름은 달이 바뀐 첫 주의 열에 단다. 이름 하나가 열 두 칸쯤을 차지하므로, 앞 이름과 3열도 떨어지지 않으면 앞 것을 빼고(맨 앞의 짧은 달), 맨 끝까지 3열이 남지 않으면 달지 않는다. 맨 끝에 달면 이름이 칸 밖으로 나가 넓은 화면에서도 기록이 몇 px 옆으로 밀린다.
