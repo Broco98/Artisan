@@ -179,9 +179,9 @@ broco는 공개 글을 다른 서비스에도 알리고 싶다. 같은 글을 �
 
 | 부분 | 구성 |
 |---|---|
-| 저장소 | `backend/`(Rust 서버), `frontend/`(관리 화면), `docker-compose.yml`, `docs/`. 한 저장소에서 관리한다 |
+| 저장소 | `apps/server`(Rust 서버), `apps/studio`(관리 화면), 두 앱이 같이 쓰는 `packages/`, `docker-compose.yml`, `docs/`. 한 저장소에서 관리한다(ADR 0024) |
 | 서버 | axum 하나가 API(`/api`), 공개 페이지(`/`), 관리 화면 파일(`/admin`)을 낸다(ADR 0014) |
-| 서버 계층 | `routes`(HTTP, axum은 여기서만) → `services`(규칙) → `repositories`(SQL은 여기서만). 그 밖에 `models`(도메인 타입), `content`(ProseMirror JSON → IR → HTML), `storage`(그림 보관), `templates`(공개 페이지), `migrations`. 의존은 한 방향이고, 크레이트는 하나다 |
+| 서버 짜임 | 크레이트 하나를 기능 폴더(`posts`, `cards`, `reading` 등)로 나누고, 폴더 안을 `domain`(규칙), `usecases`(동작의 순서), `store`(SQL은 여기서만), `http`(axum은 여기서만)로 나누고, 원 사이 의존은 바깥에서 `domain` 쪽으로만 흐른다(ADR 0026). 기능 사이 의존은 정한 표로만 흐르고 순환하지 않는다(ADR 0027) |
 | DB | PostgreSQL, sqlx(ADR 0019). 안쪽 ID는 UUID v7(ADR 0018). 모든 데이터는 블로그 하나에 속한다(ADR 0017) |
 | 공개 페이지 | 서버가 askama 템플릿으로 HTML을 만든다. 디자인은 `prototype/blog-design` 브랜치의 합친 시안을 따른다(4번) |
 | 관리 화면 | Vite, React, shadcn/ui, Tailwind, TanStack Router, TanStack Query, pnpm. 문구는 i18n 파일(`ko`) |

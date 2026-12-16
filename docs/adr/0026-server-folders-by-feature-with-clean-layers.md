@@ -27,8 +27,9 @@ status: accepted
 ## Consequences
 
 - 층별 구조에 익숙한 Rust 기여자에게는 낯설다. 기능 폴더마다 파일 이름을 똑같이 맞춰 이 비용을 줄인다.
-- 컴파일러는 같은 크레이트 안에서 `domain.rs`가 sqlx나 axum을 쓰는 것을 막지 못한다. 이것을 막는 검사를 `scripts/check.sh`에 더한다. 기능 사이 의존은 ADR 0027이 정한다.
+- 컴파일러는 같은 크레이트 안에서 `domain.rs`가 sqlx나 axum을 쓰는 것을 막지 못한다. 그래서 `apps/server/tests/architecture.rs`가 막는다(`arch` 검사). `domain.rs`는 sqlx, axum, reqwest, tokio, ts-rs와 같은 기능의 다른 원을 부르지 않고, `ApiError`와 요청 추출기, `AppState`는 `http`만 쓰고, 쿼리는 `store`에서만 돌린다. 기능 사이 의존은 ADR 0027이 정한다.
 - 기능을 크레이트로 떼는 때는 셋이다. 두 번째 실행 파일이 그 기능을 같이 쓸 때(ADR 0024), `cargo build --timings`로 재어 보니 서버 크레이트의 컴파일이 실제로 병목일 때, proc-macro가 필요할 때다. ADR 0027의 허용 표를 순환 없이 지켜 두면, 떼는 일은 표의 줄을 그 크레이트의 `Cargo.toml`로 옮겨 적는 일이 된다.
 - 지금 코드에서 바뀌는 것: 서비스에 섞인 규칙(버전 비교, 카테고리 필수, 글 번호와 발행일 정하기 등)은 `domain.rs`로 간다. 서비스가 돌려주던 `ApiError`는 `http.rs`에서만 만든다. `PostRow` 같은 행 타입은 `store.rs` 밖으로 나가지 않는다. `repositories/posts.rs`의 공개 글 쿼리(`published_*`)는 `reading/store.rs`로 간다.
-- ADR 0019의 "SQL은 `repositories` 계층 밖에 두지 않는다"는 "SQL은 각 기능의 `store.rs` 밖에 두지 않는다"로 읽는다. ADR 0021의 "`BlogId`는 `repositories` 밖에서 만들 수 없다"도 `store.rs`로 옮겨야 한다. 여러 기능의 `store.rs`에서만 `BlogId`를 만들게 막는 방법은 옮길 때 정한다. `docs/design/api.md`의 계층 설명도 그때 고친다.
-- 유스케이스가 `store.rs`를 바로 부를지, trait를 거쳐 부를지는 이 ADR에서 정하지 않는다.
+- ADR 0019의 "SQL은 `repositories` 계층 밖에 두지 않는다"는 "SQL은 각 기능의 `store.rs` 밖에 두지 않는다"로 읽는다. ADR 0021의 "`BlogId`는 `repositories` 밖에서 만들 수 없다"는 이렇게 지킨다. `BlogId`는 필드가 비공개인 `#[sqlx(transparent)]` 타입이고 생성자도 `From`도 없어서, `store.rs`의 쿼리가 `AS "id: BlogId"`로 돌려줄 때만 생긴다. 다른 생성 길이 생기면 `arch` 검사가 실패한다.
+- 유스케이스가 `store.rs`를 바로 부를지, trait를 거쳐 부를지는 이 ADR에서 정하지 않는다. 옮긴 코드는 바로 부른다.
+- 옮기면서 정한 것: 원 하나가 커지면 같은 이름의 폴더 모듈로 나눈다(`reading/http/templates.rs`, `images/store/files.rs`). `mod.rs`에는 `mod`와 `pub use`만 두고, 파일은 자기 기능의 `mod.rs`를 거쳐 import하지 않는다. 거절은 `domain.rs`의 열거형(`PostRefusal` 등)이고, 유스케이스는 거절과 저장 오류를 묶은 기능의 오류를 돌려준다. `http.rs`가 그것을 예전과 같은 상태, 코드, 메시지의 `ApiError`로 바꾼다. `store.rs`는 행 타입을 비공개로 두고 도메인 타입을 돌려준다.

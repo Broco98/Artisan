@@ -2,7 +2,7 @@
 # Ferry의 검사를 한곳에서 돌린다. 커밋 전 훅과 CI도 이 파일을 부른다. 자세한 것은 docs/agents/checks.md.
 #
 #   scripts/check.sh                 모든 검사(all)
-#   scripts/check.sh quick           빠른 묶음: fmt, comments, typecheck (커밋 전 훅)
+#   scripts/check.sh quick           빠른 묶음: fmt, comments, typecheck, arch (커밋 전 훅)
 #   scripts/check.sh clippy test     고른 검사만, 적은 차례대로
 #
 # 검사 이름: fmt clippy test sqlx typecheck types public-css comments e2e arch
@@ -18,7 +18,7 @@ DATABASE_URL=${DATABASE_URL:-postgres://ferry:ferry@localhost:$FERRY_DB_PORT/fer
 export FERRY_DB_PORT DATABASE_URL
 
 all="fmt clippy test sqlx typecheck types public-css comments e2e arch"
-quick="fmt comments typecheck"
+quick="fmt comments typecheck arch"
 
 node_ready() {
     [ -d node_modules ] || pnpm install --frozen-lockfile
@@ -65,7 +65,7 @@ check_public_css() {
 check_comments() {
     node_ready &&
         cargo xtask no-comments &&
-        pnpm -r --silent run lint &&
+        pnpm -r run lint &&
         pnpm -C packages/lint --silent test
 }
 

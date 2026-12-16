@@ -33,8 +33,11 @@ status: accepted
 
 ## Consequences
 
-- 검사는 서버를 기능별 폴더로 옮길 때 `apps/server/tests/architecture.rs`에 더한다. 그때부터 표의 원본은 그 테스트이고, 이 ADR의 표는 처음 모양이다.
+- 검사는 `apps/server/tests/architecture.rs`에 있다. 표의 원본은 그 파일의 `FEATURES`이고, 이 ADR의 표는 처음 모양이다.
+- 두 순환은 위와 같이 끊었다. 블로그 정보는 `reading`에, 블로그 준비와 만들기(`prepare_blog`, `create_blog`)는 `owner`에 있다. `reading → posts`는 표에 있지만 지금은 쓰지 않는다. 독자 화면은 공개 글을 자기 `store.rs`의 쿼리로 읽는다.
+- 기능이 아닌 맨 위 모듈은 `clock`, `config`, `error`, `blog_id`, `image_file`(`content`와 `images`가 같이 쓰는 그림 파일 값), `web`(요청 추출기, 로그인한 주인 값, CSRF 헤더 검사)이다. 이것들은 한 층(`kernel`)으로 묶여 어떤 기능도 부르지 못한다. 조립하는 `lib.rs`, `main.rs`, `test_support.rs`만 모든 기능을 부른다. 로그인 확인 미들웨어는 `owner`에 있고 `lib.rs`가 라우터에 건다. 그래서 다른 기능은 `owner`를 부르지 않고도 로그인한 주인을 받는다.
+- 테스트는 Rust 코드의 의존만 본다. SQL 안의 표 의존(`images`의 쿼리가 `posts` 표를 조인한다, `categories`가 `blogs.next_category_number`를 올린다)은 보지 않는다.
 - ArchUnitRust는 어느 층에도 선언하지 않은 모듈이 낀 의존을 무시한다. 그래서 `src/` 아래 기능 폴더가 모두 층으로 선언됐는지도 함께 검사한다. 새 기능 폴더를 만들면 표에 자리를 정해야 검사를 통과한다.
-- 도입할 때 일부러 어긴 코드로 세 가지가 실패하는지 확인한다: 표에 없는 화살표, 두 기능 사이 순환, 층으로 선언하지 않은 기능 폴더.
-- 이 테스트는 DB에 붙지 않으므로 `scripts/check.sh`에 따로 검사를 두고 `SQLX_OFFLINE=true cargo test -p ferry --test architecture`로 돌린다. 커밋 전 `quick`에 넣을지는 걸리는 시간을 재어 보고 정한다.
-- ArchUnitRust는 아직 0.x(0.0.9)라 API가 바뀔 수 있다. 버전을 `Cargo.lock`으로 고정하고, 1.0이 나오면 올린다. 매크로가 펼친 코드는 보지 않고 `#[cfg]` 갈래는 모두 합쳐 본다고 문서에 적혀 있다.
+- 도입할 때 일부러 어긴 코드로 확인했다. 표에 없는 화살표(`cards → categories`), 두 기능 사이 순환(`posts → categories`), 층으로 선언하지 않은 맨 위 폴더, 공용 부품이 기능을 부르기, `domain.rs`의 sqlx와 `super::store`, `http` 밖의 `ApiError`와 axum, `store` 밖의 쿼리, `BlogId`의 `From<Uuid>`가 모두 실패했다.
+- 이 테스트는 DB에 붙지 않으므로 `scripts/check.sh`에 `arch` 검사로 두고 `SQLX_OFFLINE=true cargo test -p ferry --test architecture`로 돌린다. 재어 보니 빌드가 되어 있으면 0.4초, 소스를 고친 뒤 2.4초, 처음 빌드는 16초라 커밋 전 `quick`에도 넣는다.
+- ArchUnitRust는 아직 0.x(0.0.9)라 API가 바뀔 수 있다. 버전을 `Cargo.lock`으로 고정하고, 1.0이 나오면 올린다. 매크로가 펼친 코드는 보지 않고 `#[cfg]` 갈래는 모두 합쳐 본다고 문서에 적혀 있다. 써 보니 README와 다른 점이 있다. 대상 선택을 이어 붙이면 "그리고"로 묶이고, 다른 기능을 부르면 그 기능의 `mod.rs`에 기대는 것으로 센다. 규칙을 쓰는 법은 `docs/agents/checks.md`의 "구조 검사"에 있다.

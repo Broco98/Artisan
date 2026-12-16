@@ -16,7 +16,7 @@ scripts/check.sh quick
 scripts/check.sh clippy e2e
 ```
 
-인자가 없으면 모든 검사를 차례로 돌리고, 처음 실패한 검사에서 멈춘다. `quick`은 빠른 묶음(`fmt`, `comments`, `typecheck`)이다. 검사 이름을 적으면 그것만 적은 차례대로 돌린다.
+인자가 없으면 모든 검사를 차례로 돌리고, 처음 실패한 검사에서 멈춘다. `quick`은 빠른 묶음(`fmt`, `comments`, `typecheck`, `arch`)이다. 검사 이름을 적으면 그것만 적은 차례대로 돌린다.
 
 | 이름 | 하는 일 | DB |
 | --- | --- | --- |
@@ -27,8 +27,9 @@ scripts/check.sh clippy e2e
 | `typecheck` | `pnpm -C apps/studio typecheck` (`tsc -b`) | |
 | `types` | `scripts/ts-types.sh --check`: ts-rs로 다시 만든 타입이 커밋한 것과 같은지 | |
 | `public-css` | `scripts/public-css.sh --check`: 공개 페이지 CSS가 최신인지 | |
-| `comments` | 주석 금지 린트(아래)와 그 규칙의 테스트. 관리 화면 린트는 import 순환도 막는다(아래 "순환 금지") | |
+| `comments` | 주석 금지 린트(아래)와 그 규칙의 테스트. 관리 화면 린트는 import 순환과 FSD 규칙도 본다(아래 "구조 검사") | |
 | `e2e` | `pnpm -C apps/studio e2e` (Playwright). `docker compose -p ferry`의 `db`에 새 DB를 만든다 | 필요 |
+| `arch` | `cargo test -p ferry --test architecture`: 서버의 기능 사이 의존과 원 사이 규칙(아래 "구조 검사") | |
 
 Rust는 커밋한 `.sqlx` 캐시로 컴파일한다(`SQLX_OFFLINE=true`, ADR 0019). 그래서 마이그레이션하지 않은 DB로도 `clippy`와 `test`가 컴파일된다. 쿼리를 고쳤으면 `cargo sqlx prepare --workspace`로 캐시를 다시 만들어 커밋한다. 캐시가 DB와 맞는지는 `sqlx` 검사가 본다. `test`와 `sqlx`는 `DATABASE_URL`의 DB가 없으면 먼저 만든다.
 
@@ -86,7 +87,7 @@ Ferry 코드에는 주석을 두지 않는다. 쓸모없는 주석만 골라 막
 
 검사하지 않는 것:
 
-- 생성물: `apps/studio/src/api/types/`(ts-rs), `apps/server/static/`(공개 페이지 CSS 빌드 결과), `.sqlx/`
+- 생성물: `apps/studio/src/shared/api/types/`(ts-rs), `apps/server/static/`(공개 페이지 CSS 빌드 결과), `.sqlx/`
 - 받은 그대로 두는 글꼴 배포 파일: `apps/server/fonts/`. 배포처의 CSS에 주석이 있다.
 - 이미 합친 마이그레이션: 고치면 sqlx 체크섬이 바뀐다. 목록은 `xtask/src/comments.rs`의 `MERGED_MIGRATIONS`다. 새로 더하는 마이그레이션은 검사한다.
 - TS의 지시 주석: `// @ts-expect-error`, `eslint-disable…`, `eslint-enable…`, `/// <reference …>`
@@ -97,12 +98,29 @@ Ferry 코드에는 주석을 두지 않는다. 쓸모없는 주석만 골라 막
 
 TS 린트가 ESLint가 아니라 oxlint인 까닭: 관리 화면은 TypeScript 7.0을 쓰는데, typescript-eslint 8.x는 아직 `typescript <6.1`만 받는다. oxlint는 TypeScript 패키지 없이 TS와 TSX를 파싱하고 ESLint와 같은 규칙 API(`context.sourceCode.getAllComments()`)를 받는다. typescript-eslint가 TypeScript 7을 받게 되면 같은 규칙 파일을 ESLint로 옮길 수 있다.
 
-## 순환 금지
+## 구조 검사
 
-관리 화면 코드는 파일끼리 서로를 import하는 순환을 두지 않는다(ADR 0027). oxlint의 `import/no-cycle`이 막는다(`apps/studio/.oxlintrc.json`). `@/` 별칭과 상대 경로를 모두 따라가고, 타입만 가져오는 import도 순환으로 센다(`ignoreTypes: false`). 이 규칙은 `comments` 검사의 `pnpm -r run lint`에서 돈다.
+코드가 정한 짜임(ADR 0025, 0026, 0027)을 벗어나면 검사가 실패한다.
 
-서버 기능 사이의 의존을 막는 검사는 아직 없다. Rust는 크레이트 사이 순환만 막고, 한 크레이트 안 모듈 사이 순환은 허용한다. 서버를 기능별 폴더로 옮길 때 ArchUnitRust로 허용 목록 검사를 더한다(ADR 0026, 0027).
+관리 화면(`apps/studio`):
+
+- oxlint의 `import/no-cycle`이 파일끼리 서로를 import하는 순환을 막는다(`apps/studio/.oxlintrc.json`). `@/` 별칭과 상대 경로를 모두 따라가고, 타입만 가져오는 import도 순환으로 센다(`ignoreTypes: false`).
+- Steiger(`apps/studio/steiger.config.ts`, FSD 권장 규칙)가 FSD 규칙을 본다. 같은 레이어 슬라이스끼리의 import, 위 레이어 import, 슬라이스의 `index.ts`를 건너뛴 import, 종류로 지은 세그먼트(`components`, `utils` 등)를 막는다. `@/` 별칭은 `tsconfig.json`의 `paths`로 따라간다. 경고도 실패로 센다(`--fail-on-warnings`).
+- 둘 다 관리 화면의 `lint` 스크립트라 `comments` 검사에서 돈다.
+
+서버(`apps/server`)는 `tests/architecture.rs`가 `arch` 검사에서 본다. 기능 사이 허용 표의 원본은 이 파일의 `FEATURES`다.
+
+- 기능은 표에 적은 기능과 공용 부품(`KERNEL`)만 부른다. 공용 부품은 기능을 부르지 않는다. 기능 파일끼리 순환하지 않는다. ArchUnitRust(`archunit`)로 검사한다.
+- `src/` 맨 위의 모듈은 기능, 공용 부품, 조립(`lib`, `main`, `test_support`) 가운데 하나여야 한다. ArchUnitRust는 어느 층에도 넣지 않은 모듈이 낀 의존을 보지 않으므로, 새 폴더가 검사를 빠져나가지 못하게 따로 본다.
+- `domain.rs`는 sqlx, axum, reqwest, tokio, ts-rs를 쓰지 않고, 같은 기능의 `store`, `usecases`, `http`도 부르지 않는다. `ApiError`, 요청 추출기(`web`), `AppState`는 기능의 `http`만 쓴다. axum, askama, ts-rs도 기능의 `http` 밖에서 쓰지 않는다.
+- 쿼리는 기능의 `store.rs`(또는 `store/`)에서만 돌린다(ADR 0019). `BlogId`는 쿼리 결과(`AS "id: BlogId"`)로만 생긴다(ADR 0021).
+
+ArchUnitRust 0.0.9를 쓸 때의 함정:
+
+- `depend_on_files()` 뒤에 `in_path`를 이어 붙이면 README와 달리 "그리고"로 묶인다. 막을 대상마다 규칙을 따로 만든다.
+- 다른 기능의 함수를 부르면 그 기능의 `mod.rs`(`pub use`)에 기대는 것으로 센다. 그래서 순환 검사는 `mod`와 `pub use` 간선을 그대로 두고, 파일은 자기 기능의 `mod.rs`를 거쳐 import하지 않는다.
+- 매크로가 펼친 코드와 askama 템플릿은 보지 않는다. 주석을 쓰지 않으므로 ArchUnitRust의 `// archunit: ignore`도 쓰지 않는다.
 
 ## 검사 더하기
 
-`scripts/check.sh`에 `check_<이름>` 함수를 더하고, `all`에 이름을 넣는다(빠르면 `quick`에도). 커밋 전 훅과 CI는 `check.sh`를 부르므로 따로 고치지 않는다. Rust로 짜는 저장소 검사는 `xtask`의 하위 명령으로, 관리 화면 코드의 규칙은 `packages/lint/ferry.js`에 더한다.
+`scripts/check.sh`에 `check_<이름>` 함수를 더하고, `all`에 이름을 넣는다(빠르면 `quick`에도). 커밋 전 훅과 CI는 `check.sh`를 부르므로 따로 고치지 않는다. Rust로 짜는 저장소 검사는 `xtask`의 하위 명령으로, 서버 짜임의 규칙은 `apps/server/tests/architecture.rs`에, 주석 금지 같은 JS 규칙은 `packages/lint/ferry.js`에 더한다.

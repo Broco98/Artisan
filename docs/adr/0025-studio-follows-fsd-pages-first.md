@@ -22,5 +22,6 @@ status: accepted
 
 - 처음 모양: 글 편집과 카드 편집이 같이 쓰는 자동 저장(`use-autosave`, `edit-page`, `conflict-dialog`)은 `features/autosave`로, 그림 올리기(`image-upload`, `shrink-image`, 그림 오류 문구)는 `features/image-upload`로 간다. 요청 함수는 `entities/post`, `card`, `category`, `owner`로 간다. 한 페이지만 쓰는 코드(`PostEditor`, `MemoEditor`와 그 확장, `tag-input`, `category-select`)는 그 페이지 안으로 간다.
 - 지금 코드가 규칙을 어기는 두 곳은 옮길 때 고친다. `NEW_CARD`는 `entities/card`로 가고, 그림 오류 문구(`imageErrorMessage`)는 `features/image-upload`로 간다. 그림 오류 문구가 `shared`에 남으면 `shared`가 `features`를 import하게 된다.
-- Steiger를 `scripts/check.sh`에 넣기 전에, 위반이 있으면 0이 아닌 코드로 끝나는지와 `@/` 별칭을 따라가는지 돌려서 확인한다. README에 적혀 있지 않다.
-- 관리 화면 첫 화면(`routes/admin.tsx`)의 이름은 GLOSSARY에 맞는 낱말이 없어서 따로 정한다.
+- Steiger를 넣기 전에 일부러 어긴 코드로 확인했다. 같은 레이어 슬라이스 import(`@/` 별칭과 상대 경로 둘 다), 위 레이어 import, `index.ts`를 건너뛴 import, `utils` 세그먼트가 모두 0이 아닌 코드로 끝났다. `@/` 별칭은 `tsconfig.json`의 `paths`로 따라간다. Steiger는 관리 화면의 `lint` 스크립트에서 `--fail-on-warnings`로 돈다.
+- 관리 화면 첫 화면은 `pages/menu`다. 블로그 이름과 영감 카드, 글, 카테고리, 설정으로 가는 길을 보여 주는 화면이라 그렇게 부른다. GLOSSARY에 맞는 낱말이 생기면 바꾼다.
+- 처음 모양에 없던 자리: 두 에디터가 같이 쓰는 `fitsExtensions`는 `shared/lib`에, 그림 올리기 요청은 `features/image-upload/api`에, 링크 미리보기 요청은 그것만 쓰는 `pages/card-edit/api`에 둔다. `shared/api`는 ts-rs 타입을 `index.ts`로 다시 내보낸다. Steiger가 `shared/api/types/…`를 바로 가져오는 것을 막기 때문이다.
