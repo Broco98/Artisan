@@ -27,7 +27,7 @@ scripts/check.sh clippy e2e
 | `typecheck` | `pnpm -C frontend typecheck` (`tsc -b`) | |
 | `types` | `pnpm -C frontend types:check`: ts-rs로 다시 만든 타입이 커밋한 것과 같은지 | |
 | `public-css` | `pnpm -C frontend public-css:check`: 공개 페이지 CSS가 최신인지 | |
-| `comments` | 주석 금지 린트(아래)와 그 규칙의 테스트 | |
+| `comments` | 주석 금지 린트(아래)와 그 규칙의 테스트. 관리 화면 린트는 import 순환도 막는다(아래 "순환 금지") | |
 | `e2e` | `pnpm -C frontend e2e` (Playwright). `docker compose -p ferry`의 `db`에 새 DB를 만든다 | 필요 |
 
 Rust는 커밋한 `.sqlx` 캐시로 컴파일한다(`SQLX_OFFLINE=true`, ADR 0019). 그래서 마이그레이션하지 않은 DB로도 `clippy`와 `test`가 컴파일된다. 쿼리를 고쳤으면 `cargo sqlx prepare --workspace`로 캐시를 다시 만들어 커밋한다. 캐시가 DB와 맞는지는 `sqlx` 검사가 본다. `test`와 `sqlx`는 `DATABASE_URL`의 DB가 없으면 먼저 만든다.
@@ -96,6 +96,12 @@ Ferry 코드에는 주석을 두지 않는다. 쓸모없는 주석만 골라 막
 빈틈: 템플릿 안 `<script>`, `<style>` 속의 JS·CSS 주석과, Rust 문자열 속 SQL 주석은 보지 않는다. 지금은 둘 다 없다.
 
 TS 린트가 ESLint가 아니라 oxlint인 까닭: 관리 화면은 TypeScript 7.0을 쓰는데, typescript-eslint 8.x는 아직 `typescript <6.1`만 받는다. oxlint는 TypeScript 패키지 없이 TS와 TSX를 파싱하고 ESLint와 같은 규칙 API(`context.sourceCode.getAllComments()`)를 받는다. typescript-eslint가 TypeScript 7을 받게 되면 같은 규칙 파일을 ESLint로 옮길 수 있다.
+
+## 순환 금지
+
+관리 화면 코드는 파일끼리 서로를 import하는 순환을 두지 않는다(ADR 0027). oxlint의 `import/no-cycle`이 막는다(`frontend/.oxlintrc.json`). `@/` 별칭과 상대 경로를 모두 따라가고, 타입만 가져오는 import도 순환으로 센다(`ignoreTypes: false`). 이 규칙은 `comments` 검사의 `pnpm -C frontend lint`에서 돈다.
+
+서버 기능 사이의 의존을 막는 검사는 아직 없다. Rust는 크레이트 사이 순환만 막고, 한 크레이트 안 모듈 사이 순환은 허용한다. 서버를 기능별 폴더로 옮길 때 ArchUnitRust로 허용 목록 검사를 더한다(ADR 0026, 0027).
 
 ## 검사 더하기
 
