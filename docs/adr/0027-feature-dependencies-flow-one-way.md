@@ -25,7 +25,7 @@ status: accepted
 
 ## Considered Options
 
-- 순환만 막기(cargo-modules의 `dependencies --acyclic`): 순환이 아닌 새 화살표(예: `images`가 `posts`를 부르기)는 그대로 지나간다.
+- 순환만 막기(cargo-modules의 `dependencies --acyclic`): 순환이 아닌 새 화살표(예: 영감 카드에 카테고리를 붙이려고 `cards`가 `categories`를 부르기)는 그대로 지나간다. `images`가 `posts`를 부르는 것은 `posts → images`가 있어서 순환이므로 어느 방식에서도 막힌다.
 
 ## Consequences
 
