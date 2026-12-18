@@ -44,7 +44,7 @@ async function conflictOnComputer(phone: Page, browser: Browser, baseURL: string
   await logIn(phone)
   await logIn(computer)
   const created = await phone.request.post('/api/cards', {
-    headers: { 'X-Ferry': '1' },
+    headers: { 'X-Artisan': '1' },
     data: { title: name, tags: [], memo: { type: 'doc', content: [paragraph('처음 메모')] } },
   })
   expect(created.status()).toBe(201)
@@ -92,12 +92,12 @@ test('카드의 메모에 이 화면이 모르는 블록이 있으면 메모를 
 }) => {
   await logIn(page)
   const created = await page.request.post('/api/cards', {
-    headers: { 'X-Ferry': '1' },
+    headers: { 'X-Artisan': '1' },
     data: { title: '새 블록이 든 카드', tags: [], memo: { type: 'doc', content: [paragraph('처음 메모')] } },
   })
   expect(created.status()).toBe(201)
   const { id } = (await created.json()) as Card
-  const memoFromNewerFerry = {
+  const memoFromNewerArtisan = {
     type: 'doc',
     content: [paragraph('다른 기기 메모'), { type: 'futureBlock', attrs: { id: 'x' } }],
   }
@@ -105,7 +105,7 @@ test('카드의 메모에 이 화면이 모르는 블록이 있으면 메모를 
     if (route.request().method() !== 'GET') return route.fallback()
     const response = await route.fetch()
     const json = (await response.json()) as Card
-    return route.fulfill({ response, json: { ...json, memo: memoFromNewerFerry } })
+    return route.fulfill({ response, json: { ...json, memo: memoFromNewerArtisan } })
   })
 
   await page.goto(`/admin/cards/${id}`)
@@ -116,7 +116,7 @@ test('카드의 메모에 이 화면이 모르는 블록이 있으면 메모를 
 
   const put = page.waitForRequest((request) => request.method() === 'PUT')
   await title(page).fill('이 기기 제목')
-  expect((await put).postDataJSON()).toMatchObject({ title: '이 기기 제목', memo: memoFromNewerFerry })
+  expect((await put).postDataJSON()).toMatchObject({ title: '이 기기 제목', memo: memoFromNewerArtisan })
 })
 
 test('충돌 창에서 다른 기기 내용을 불러오면 화면이 그 내용으로 바뀌고, 이어 고친 것은 그 위에 저장된다', async ({

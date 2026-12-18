@@ -15,7 +15,7 @@
 - 주소에 IP를 그대로 쓰면 `Addresses::may_request_before_dns`가 처음 주소와 리다이렉트마다 본다. reqwest는 IP 주소를 DNS 리졸버에 넘기지 않기 때문이다.
 - 이름(도메인)은 `PublicOnly` 리졸버가 DNS로 푼 IP를 거르고, 연결은 거른 IP로만 한다. 그래서 검사한 뒤 DNS 답이 바뀌어도(DNS 리바인딩) 안쪽으로 가지 않는다.
 - 클라이언트는 `no_proxy()`다. 프록시를 거치면 연결할 IP를 이 서버가 고르지 못해 IP 검사가 쓸모없어진다.
-- `allowed_private_literal_addrs`(`FERRY_LINK_PREVIEW_ALLOW_PRIVATE`)는 E2E의 로컬 가짜 페이지를 위한 것이다. IP를 그대로 쓴 주소에만 통하고, 이름이 공개되지 않은 IP로 풀리면 여기에 있어도 막는다. 켜면 서버가 사설 IP로 요청을 보낼 수 있으므로 `e2e` 기능으로 빌드한 서버(`apps/studio/e2e/start-server.sh`)만 이 설정을 읽고, 다른 빌드는 이 값이 있으면 뜨지 않는다.
+- `allowed_private_literal_addrs`(`ARTISAN_LINK_PREVIEW_ALLOW_PRIVATE`)는 E2E의 로컬 가짜 페이지를 위한 것이다. IP를 그대로 쓴 주소에만 통하고, 이름이 공개되지 않은 IP로 풀리면 여기에 있어도 막는다. 켜면 서버가 사설 IP로 요청을 보낼 수 있으므로 `e2e` 기능으로 빌드한 서버(`apps/studio/e2e/start-server.sh`)만 이 설정을 읽고, 다른 빌드는 이 값이 있으면 뜨지 않는다.
 
 ## 페이지 읽기
 

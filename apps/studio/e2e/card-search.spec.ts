@@ -19,7 +19,7 @@ function memoOf(text: string) {
 
 async function createCard(page: Page, title: string, tags: string[], memo = ''): Promise<Card> {
   const reply = await page.request.post('/api/cards', {
-    headers: { 'X-Ferry': '1' },
+    headers: { 'X-Artisan': '1' },
     data: { title, tags, memo: memoOf(memo) },
   })
   expect(reply.status()).toBe(201)
@@ -77,7 +77,7 @@ test('카드 목록에서 태그를 골라 거르고, 스크롤하면 이어 받
   await expect(cards.nth(1)).toHaveAccessibleName(title(2))
 
   const firstCardEdited = await page.request.put(`/api/cards/${first!.id}`, {
-    headers: { 'X-Ferry': '1' },
+    headers: { 'X-Artisan': '1' },
     data: { title: first!.title, tags: first!.tags, memo: first!.memo, version: first!.version },
   })
   expect(firstCardEdited.status()).toBe(200)

@@ -8,7 +8,7 @@
 - 같은 블록의 HTML이 두 화면에서 다른 곳만 선택자를 둘 적는다.
   - 제목: 공개 페이지는 본문 제목 1~3단계를 `h2`~`h4`로, 에디터는 `h1`~`h3`로 그린다. 그래서 `.post-body:where(:not(.tiptap)) > h2`와 `.post-body:where(.tiptap) > h1`처럼 짝을 지어 적는다. 에디터의 제목 태그를 바꾸면 클립보드 HTML도 바뀌어, 에디터 안에서 복사해 붙인 제목의 단계가 달라진다. 그래서 태그는 그대로 두고 선택자로 맞춘다.
   - 표 바깥: 공개 페이지는 `[data-table]`, 에디터는 Tiptap의 `.tableWrapper`다.
-  - 그림 캡션: 공개 페이지는 `figcaption`, 에디터는 캡션 입력칸 `.ferry-figure-caption`이다.
+  - 그림 캡션: 공개 페이지는 `figcaption`, 에디터는 캡션 입력칸 `.artisan-figure-caption`이다.
   - 목록 안 문단: 에디터의 목록 항목에는 `p`가 있다. `.post-body li > p`가 문단 여백을 없앤다.
 - 코드 블록은 두 화면이 같은 짜임이다: `[data-code-block]` 안에 머리 `[data-code-head]`와 `pre > code`. 머리에 공개 페이지는 언어 이름과 복사 단추를, 에디터는 언어 고르기를 둔다. 머리의 첫 요소가 코드 글꼴로 그려진다.
 - 블록의 바깥 여백 규칙(`aside[data-callout]`, `[data-code-block]`, 표 바깥)은 `:where()`로 감싸 특이성을 낮춘다. 본문 첫 블록의 위 여백을 없애는 `.post-body > :first-child`가 이기게 하려는 것이다.

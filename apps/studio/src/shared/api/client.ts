@@ -21,7 +21,7 @@ export interface ApiOptions {
   keepalive?: boolean
 }
 
-const CSRF_GUARD_HEADER = 'X-Ferry'
+const CSRF_GUARD_HEADER = 'X-Artisan'
 
 const KEEPALIVE_MAX_BODY_BYTES = 60 * 1024
 

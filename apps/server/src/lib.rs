@@ -97,7 +97,7 @@ fn router(state: AppState, admin_dir: &Path) -> Router {
     let api = open_api
         .merge(owner_api)
         .fallback(web::unknown_api)
-        .layer(middleware::from_fn(web::require_ferry_header));
+        .layer(middleware::from_fn(web::require_artisan_header));
 
     let media = images::media_router()
         .layer(middleware::from_fn_with_state(

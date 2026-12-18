@@ -6,19 +6,19 @@ use sqlx::PgPool;
 use support::*;
 
 #[sqlx::test]
-async fn x_ferry_헤더가_없는_쓰기_요청은_거절한다(pool: PgPool) {
+async fn x_artisan_헤더가_없는_쓰기_요청은_거절한다(pool: PgPool) {
     let h = Harness::new(pool).await;
     let owner = h.log_in().await;
 
     let log_in = h
         .post("/api/session")
         .json(json!({ "password": PASSWORD }))
-        .without_ferry_header()
+        .without_artisan_header()
         .await;
     let log_out = h
         .delete("/api/session")
         .session(&owner)
-        .without_ferry_header()
+        .without_artisan_header()
         .await;
 
     for reply in [&log_in, &log_out] {
@@ -61,7 +61,7 @@ async fn 읽을_수_없는_본문은_validation으로_거절한다(pool: PgPool)
 }
 
 #[sqlx::test]
-async fn 읽기_요청에는_x_ferry_헤더가_없어도_된다(pool: PgPool) {
+async fn 읽기_요청에는_x_artisan_헤더가_없어도_된다(pool: PgPool) {
     let h = Harness::new(pool).await;
     let owner = h.log_in().await;
 

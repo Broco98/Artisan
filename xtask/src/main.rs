@@ -48,7 +48,7 @@ fn no_comments() -> ExitCode {
         ExitCode::SUCCESS
     } else {
         eprintln!(
-            "주석 {found}개. Ferry 코드에는 주석을 두지 않는다(docs/agents/checks.md를 본다)."
+            "주석 {found}개. Artisan 코드에는 주석을 두지 않는다(docs/agents/checks.md를 본다)."
         );
         ExitCode::FAILURE
     }

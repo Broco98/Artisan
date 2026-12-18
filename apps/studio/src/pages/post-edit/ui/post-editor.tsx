@@ -63,7 +63,7 @@ export function PostEditor({ initialContent, onChange }: PostEditorProps) {
 
   if (!initialContentFits) {
     return (
-      <div className="ferry-editor flex flex-col gap-3">
+      <div className="artisan-editor flex flex-col gap-3">
         <p role="alert" className="text-sm break-keep text-destructive">
           {t('postEdit.unknownContent')}
         </p>
@@ -73,7 +73,7 @@ export function PostEditor({ initialContent, onChange }: PostEditorProps) {
   }
 
   return (
-    <div className="ferry-editor flex flex-col gap-3">
+    <div className="artisan-editor flex flex-col gap-3">
       <Toolbar editor={editor} />
       <DragHandle editor={editor}>
         <div role="button" aria-label={t('postEdit.dragHandle')} title={t('postEdit.dragHandle')} className="drag-handle-grip">

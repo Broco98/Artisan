@@ -56,7 +56,7 @@ export const ImageUploads = Extension.create<ImageUploadsOptions>({
 
 function placeholder(label: string): HTMLElement {
   const box = document.createElement('div')
-  box.className = 'ferry-image-uploading'
+  box.className = 'artisan-image-uploading'
   box.contentEditable = 'false'
   box.setAttribute('role', 'status')
   box.textContent = label

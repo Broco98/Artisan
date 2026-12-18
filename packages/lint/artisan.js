@@ -11,7 +11,7 @@ const noComments = {
     type: 'problem',
     messages: {
       comment:
-        'Ferry 코드에는 주석을 두지 않는다. 남길 까닭은 이름, 테스트 이름, docs, 커밋 메시지로 옮긴다(docs/agents/checks.md).',
+        'Artisan 코드에는 주석을 두지 않는다. 남길 까닭은 이름, 테스트 이름, docs, 커밋 메시지로 옮긴다(docs/agents/checks.md).',
     },
     schema: [],
   },
@@ -29,6 +29,6 @@ const noComments = {
 }
 
 export default {
-  meta: { name: 'ferry' },
+  meta: { name: 'artisan' },
   rules: { 'no-comments': noComments },
 }

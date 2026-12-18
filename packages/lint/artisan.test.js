@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test'
 import { RuleTester } from 'oxlint/plugins-dev'
-import ferry from './ferry.js'
+import artisan from './artisan.js'
 
 RuleTester.describe = describe
 RuleTester.it = it
@@ -8,7 +8,7 @@ RuleTester.it = it
 const tester = new RuleTester({ languageOptions: { parserOptions: { lang: 'tsx' } } })
 const comment = { messageId: 'comment' }
 
-tester.run('no-comments', ferry.rules['no-comments'], {
+tester.run('no-comments', artisan.rules['no-comments'], {
   valid: [
     { name: '문자열 속 두 빗금', code: "const url = 'https://example.com/a//b'" },
     { name: '문자열 속 블록 표시', code: 'const block = "/* 아님 */"' },

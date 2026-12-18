@@ -87,7 +87,7 @@ pub fn 그림(name: &str) -> Vec<u8> {
     std::fs::read(&path).unwrap_or_else(|e| panic!("그림 fixture {}: {e}", path.display()))
 }
 
-pub const BOUNDARY: &str = "ferry-test-boundary";
+pub const BOUNDARY: &str = "artisan-test-boundary";
 
 pub fn 그림_본문(claimed_content_type: &str, bytes: &[u8]) -> Vec<u8> {
     let mut body = format!(

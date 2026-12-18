@@ -1,14 +1,14 @@
 # 외부 API 제약 조사: LinkedIn · Threads · rmcp
 
 - 조사 날짜: **2026-11-14** (아래 모든 출처의 접속일도 같다)
-- 범위: Ferry 코어 설계를 좌우하는 외부 제약. 근거는 1차 출처만 썼다(공식 개발자 문서, 공식 저장소 소스/README, crates.io, docs.rs, 공식 changelog).
+- 범위: Artisan 코어 설계를 좌우하는 외부 제약. 근거는 1차 출처만 썼다(공식 개발자 문서, 공식 저장소 소스/README, crates.io, docs.rs, 공식 changelog).
 - 표기: 각 답 끝의 `[출처]`가 근거다. Microsoft Learn 페이지는 문서 메타데이터의 `updated_at`을, GitHub는 커밋/태그를 함께 적었다.
 
 ## 설계에 바로 영향을 주는 사실 (요약)
 
 1. **LinkedIn 게시는 `POST https://api.linkedin.com/rest/posts`**를 쓰고 `Linkedin-Version: YYYYMM`과 `X-Restli-Protocol-Version: 2.0.0` 헤더가 필수다. 최신 버전은 `202610`이고, `202511`은 **2026-11-16에 sunset**된다. 버전마다 최소 1년간 지원된다. 따라서 버전 값은 설정으로 빼고 적어도 1년에 한 번은 올려야 한다.
 2. **LinkedIn 셀프서브 앱은 refresh token을 받지 못한다.** programmatic refresh token은 승인된 MDP 파트너 전용이다. access token은 60일짜리이므로 **60일마다 재인증해야 한다.**
-3. **LinkedIn Posts API는 링크를 스크래핑하지 않는다.** article 카드의 `title`(필수)과 `description`은 Ferry가 직접 채워야 한다. `thumbnail`을 넣으려면 Images API로 이미지를 올려 받은 `urn:li:image:…`를 넣어야 한다.
+3. **LinkedIn Posts API는 링크를 스크래핑하지 않는다.** article 카드의 `title`(필수)과 `description`은 Artisan이 직접 채워야 한다. `thumbnail`을 넣으려면 Images API로 이미지를 올려 받은 `urn:li:image:…`를 넣어야 한다.
 4. **LinkedIn `commentary`는 `little` 포맷이다.** 예약 문자 `| { } @ [ ] ( ) < > # \ * _ ~`는 쓰이지 않는 자리에 있어도 전부 백슬래시로 이스케이프해야 한다. Posts API 문서에는 길이 상한이 없다. 레거시 UGC 문서에 적힌 3,000자가 유일한 수치다.
 5. **Threads 본문은 500자까지다.** 이모지는 UTF-8 바이트 수로 센다. 링크가 5개를 넘으면 컨테이너를 만드는 단계에서 실패한다. 긴 글은 두 가지로 처리할 수 있다. 하나는 `reply_to_id`로 내 글에 답글을 이어 붙이는 체인이고(`threads_manage_replies` 필요), 다른 하나는 `text_attachment`(최대 10,000자)다.
 6. **Threads 토큰은 단기 1시간, 장기 60일이다.** 장기 토큰은 발급 후 24시간이 지나야 refresh할 수 있고, 60일 안에 refresh하지 않으면 만료된다. 권한 grant 자체는 **90일**이다. refresh로 grant가 연장되는 것은 **공개 프로필뿐**이고, 비공개 프로필은 90일마다 다시 동의해야 한다.
@@ -53,7 +53,7 @@
   - `Share on LinkedIn`: `w_member_social`
 
   [출처] https://learn.microsoft.com/en-us/linkedin/shared/authentication/getting-access#open-permissions-consumer (updated 2026-06-03), https://learn.microsoft.com/en-us/linkedin/consumer/integrations/self-serve/sign-in-with-linkedin-v2 (updated 2024-08-08)
-- **심사는 필요 없다.** Ferry가 요청할 scope는 `openid profile w_member_social`이다. scope를 여러 개 요청하면 사용자는 전부 동의하거나 전부 거절해야 하고, 일부만 고를 수는 없다.
+- **심사는 필요 없다.** Artisan이 요청할 scope는 `openid profile w_member_social`이다. scope를 여러 개 요청하면 사용자는 전부 동의하거나 전부 거절해야 하고, 일부만 고를 수는 없다.
   [출처] https://learn.microsoft.com/en-us/linkedin/shared/authentication/authorization-code-flow
 - **주의**
   - `r_member_social`(회원 글 조회)은 restricted라서 승인된 사용자만 받을 수 있다. 그래서 내 글 목록을 API로 다시 읽어 올 수 없다.
@@ -413,7 +413,7 @@
 
 ---
 
-## Ferry 설계에 주는 함의
+## Artisan 설계에 주는 함의
 
 - **토큰 갱신 전략은 채널마다 다르다.**
   - LinkedIn: refresh token이 없으므로 `expires_at`을 저장하고, 만료 N일 전에 MCP tool 응답에서 재인증을 안내한다. 만료 전에 재인증하면 동의 화면 없이 지나갈 수 있다. scope를 바꾸면 기존 토큰이 전부 무효화되므로 scope 집합은 처음부터 `openid profile w_member_social`로 고정한다.
@@ -422,12 +422,12 @@
   - Threads: 500자 제한, 이모지는 바이트로 셈, 링크 5개 이하. 요약에 원문 링크(`link_attachment`)를 붙이는 방식을 기본으로 하고, 긴 글은 둘 중 하나를 고르게 한다. `reply_to_id` 체인(`threads_manage_replies` 추가, root 소유 조건 충족)을 쓰거나 `text_attachment`(10,000자, 링크 1개)를 쓴다.
   - LinkedIn: 3,000자를 잠정 상한으로 잡고, `little` 예약 문자를 반드시 이스케이프한다.
   - 한글 길이 계산은 실측한 뒤 채널별 counter로 구현한다.
-- **LinkedIn 링크 카드는 Ferry가 직접 만들어야 한다.** 블로그 글의 메타데이터(title, description, og:image)를 Ferry가 갖고 있어야 한다. 썸네일까지 넣으려면 Images API 업로드(initializeUpload 후 PUT) 단계를 게시 파이프라인에 넣는다. 썸네일은 선택 사항이므로 첫 버전에서는 빼도 된다.
-- **OAuth 콜백 때문에 별도 HTTP 리스너가 필요하다.** MCP stdio 서버만으로는 redirect를 받을 수 없으므로 Ferry에 일회성 로컬 콜백 서버가 있어야 한다.
+- **LinkedIn 링크 카드는 Artisan이 직접 만들어야 한다.** 블로그 글의 메타데이터(title, description, og:image)를 Artisan이 갖고 있어야 한다. 썸네일까지 넣으려면 Images API 업로드(initializeUpload 후 PUT) 단계를 게시 파이프라인에 넣는다. 썸네일은 선택 사항이므로 첫 버전에서는 빼도 된다.
+- **OAuth 콜백 때문에 별도 HTTP 리스너가 필요하다.** MCP stdio 서버만으로는 redirect를 받을 수 없으므로 Artisan에 일회성 로컬 콜백 서버가 있어야 한다.
   - Threads는 HTTPS를 요구하고 localhost를 쓸 수 없다(샘플 기준). 로컬 개발에는 hosts 파일 도메인과 mkcert 인증서가 필요하다. 그래서 콜백 서버에 TLS 설정과 커스텀 호스트를 둘 수 있어야 한다.
   - LinkedIn은 `http://localhost`가 될 가능성이 높지만 확인되지 않았다.
   - 결과적으로 **로컬 개발이 막히지는 않지만 Threads 쪽 준비 비용이 크다.**
-- **각자 자기 앱(BYO app)을 쓰는 구조가 된다.** 두 플랫폼 모두 토큰 교환에 client/app secret이 필요하다. Meta는 secret을 배포되는 바이너리에 넣지 말라고 명시한다. 따라서 사용자가 자기 LinkedIn/Meta 개발자 앱을 만들고, Ferry는 그 secret을 로컬 설정이나 키체인에서 읽는다.
+- **각자 자기 앱(BYO app)을 쓰는 구조가 된다.** 두 플랫폼 모두 토큰 교환에 client/app secret이 필요하다. Meta는 secret을 배포되는 바이너리에 넣지 말라고 명시한다. 따라서 사용자가 자기 LinkedIn/Meta 개발자 앱을 만들고, Artisan은 그 secret을 로컬 설정이나 키체인에서 읽는다.
 - **심사 없이 본인 계정만 쓰는 운영이 가능하다.** LinkedIn은 Open Permissions(셀프서브)로, Threads는 Threads Tester 등록으로 해결된다. 다른 사람에게 배포하려면 Threads App Review를 거쳐야 한다.
 - **게시 상태는 로컬 DB가 원본이다.**
   - LinkedIn은 `r_member_social`이 restricted라서 내 글을 다시 조회할 수 없다. 응답의 `x-restli-id`(post URN)를 반드시 저장한다.

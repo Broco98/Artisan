@@ -20,7 +20,7 @@ async fn 서버는_빌드한_관리_화면을_admin에서_낸다(pool: PgPool) {
 
     let script = h.get("/admin/assets/app.js").await;
     assert_eq!(script.status, StatusCode::OK);
-    assert_eq!(script.text(), "console.log('ferry')");
+    assert_eq!(script.text(), "console.log('artisan')");
 }
 
 #[sqlx::test]

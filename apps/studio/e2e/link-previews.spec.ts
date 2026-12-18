@@ -4,7 +4,7 @@ import type { Card } from '../src/shared/api/types/Card.ts'
 import { ko } from '../src/shared/i18n/ko.ts'
 import { E2E } from './env.ts'
 
-const fakePagesPort = Number(process.env.FERRY_E2E_PAGES_PORT)
+const fakePagesPort = Number(process.env.ARTISAN_E2E_PAGES_PORT)
 const fakePages = `http://127.0.0.1:${fakePagesPort}`
 const articleUrl = `${fakePages}/article`
 const missingUrl = `${fakePages}/missing`

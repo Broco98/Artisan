@@ -2,7 +2,7 @@ import { expect, test, type Browser, type Page } from '@playwright/test'
 import { ko } from '../src/shared/i18n/ko.ts'
 import { E2E } from './env.ts'
 
-const headers = { 'X-Ferry': '1' }
+const headers = { 'X-Artisan': '1' }
 const LONGER_THAN_AUTOSAVE_DELAY = 1500
 
 interface Post {
@@ -203,7 +203,7 @@ test('불러온 글에 이 화면이 모르는 블록이 있으면 본문을 고
     data: { title: '다른 기기 제목', body: doc('다른 기기 본문'), category_id: null, version: created.version },
   })
   expect(savedOnOtherDevice.status(), await savedOnOtherDevice.text()).toBe(200)
-  const bodyFromNewerFerry = {
+  const bodyFromNewerArtisan = {
     type: 'doc',
     content: [
       { type: 'paragraph', content: [{ type: 'text', text: '다른 기기 본문' }] },
@@ -214,7 +214,7 @@ test('불러온 글에 이 화면이 모르는 블록이 있으면 본문을 고
     const response = await route.fetch()
     if (response.status() !== 409) return route.fulfill({ response })
     const json = (await response.json()) as { error: { current: { body: unknown } } }
-    json.error.current.body = bodyFromNewerFerry
+    json.error.current.body = bodyFromNewerArtisan
     return route.fulfill({ response, json })
   })
   await typeAtBodyEnd(page, ' 이 기기에서')
@@ -227,5 +227,5 @@ test('불러온 글에 이 화면이 모르는 블록이 있으면 본문을 고
 
   const put = page.waitForRequest((request) => request.method() === 'PUT')
   await titleBox(page).fill('이 기기 제목')
-  expect((await put).postDataJSON()).toMatchObject({ title: '이 기기 제목', body: bodyFromNewerFerry })
+  expect((await put).postDataJSON()).toMatchObject({ title: '이 기기 제목', body: bodyFromNewerArtisan })
 })

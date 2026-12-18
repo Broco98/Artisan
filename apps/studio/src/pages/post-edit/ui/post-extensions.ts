@@ -18,16 +18,16 @@ export function isAllowedLink(href: string): boolean {
   }
 }
 
-const FerryListItem = ListItem.extend({ content: 'paragraph (bulletList | orderedList)*' })
+const ArtisanListItem = ListItem.extend({ content: 'paragraph (bulletList | orderedList)*' })
 
-const FerryOrderedList = OrderedList.extend({
+const ArtisanOrderedList = OrderedList.extend({
   addAttributes() {
     const { type: _type, ...attributes } = (this.parent?.() ?? {}) as Attributes
     return attributes
   },
 })
 
-const FerryBlockquote = Blockquote.extend({ content: 'paragraph+' })
+const ArtisanBlockquote = Blockquote.extend({ content: 'paragraph+' })
 
 function cellAttributesWithoutAlignOrMerging(parent: Attributes): Attributes {
   const { align: _align, ...attributes } = parent
@@ -37,13 +37,13 @@ function cellAttributesWithoutAlignOrMerging(parent: Attributes): Attributes {
     rowspan: { ...attributes.rowspan, parseHTML: () => 1 },
   }
 }
-const FerryTableHeader = TableHeader.extend({
+const ArtisanTableHeader = TableHeader.extend({
   content: 'paragraph+',
   addAttributes() {
     return cellAttributesWithoutAlignOrMerging((this.parent?.() ?? {}) as Attributes)
   },
 })
-const FerryTableCell = TableCell.extend({
+const ArtisanTableCell = TableCell.extend({
   content: 'paragraph+',
   addAttributes() {
     return cellAttributesWithoutAlignOrMerging((this.parent?.() ?? {}) as Attributes)
@@ -71,15 +71,15 @@ export function postExtensions({ placeholder, images }: PostExtensionsOptions): 
       blockquote: false,
       codeBlock: false,
     }),
-    FerryListItem,
-    FerryOrderedList,
-    FerryBlockquote,
+    ArtisanListItem,
+    ArtisanOrderedList,
+    ArtisanBlockquote,
     Callout,
     CodeBlockWithLanguage,
     Table.configure({ resizable: false }),
     TableRow,
-    FerryTableHeader,
-    FerryTableCell,
+    ArtisanTableHeader,
+    ArtisanTableCell,
     Figure,
     PostImages.configure(images),
     Placeholder.configure({ placeholder }),

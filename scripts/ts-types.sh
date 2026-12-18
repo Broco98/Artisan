@@ -14,7 +14,7 @@ cd "$root"
 # 지운 타입의 낡은 파일이 남지 않게 먼저 지운다.
 rm -rf "$dir"
 # 내보내기는 lib 단위 테스트(export_bindings_*)다. 통합 테스트는 돌리지 않는다.
-cargo test -p ferry --lib export_bindings --quiet >/dev/null
+cargo test -p artisan --lib export_bindings --quiet >/dev/null
 
 if [ "${1:-}" = "--check" ]; then
     # git diff는 새로 생긴(추적 안 된) 파일을 보지 못하므로 따로 본다.

@@ -1,7 +1,7 @@
-# 나중에 Ferry를 서비스로 만든다면
+# 나중에 Artisan을 서비스로 만든다면
 
 - 작성일: 2026-11-28
-- 지금 Ferry는 broco 혼자 쓰는 도구다. 이 문서는 지금 결정을 내리면서 "여러 사람이 쓰는 서비스라면 여기가 달라진다"고 적어 둔 학습 포인트다. 지금 만들 것은 아니다.
+- 지금 Artisan은 broco 혼자 쓰는 도구다. 이 문서는 지금 결정을 내리면서 "여러 사람이 쓰는 서비스라면 여기가 달라진다"고 적어 둔 학습 포인트다. 지금 만들 것은 아니다.
 - 관련 문서: [외부 API 제약 조사](../research/external-api-constraints.md), [티스토리 자동 게시 조사](../research/tistory-automation.md)
 
 ## 비밀값을 어디에 두나
@@ -17,7 +17,7 @@
 
 ## Notion 연결
 
-- **지금**: 내부 연동으로 연결하고, broco가 직접 만든 빈 Ferry 페이지만 연동에 공유한다.
+- **지금**: 내부 연동으로 연결하고, broco가 직접 만든 빈 Artisan 페이지만 연동에 공유한다.
 - **서비스라면**: 공개 연동(OAuth)이 필요하다. 공개 연동은 워크스페이스 최상위에 페이지를 만들 수 있다. refresh token은 갱신할 때마다 새로 바뀌므로(rotate) 매번 저장해야 한다. redirect 주소 규칙(HTTPS 필수 여부, `localhost` 허용 여부)은 확인하지 못했다.
   [출처] https://developers.notion.com/reference/post-page, https://developers.notion.com/guides/get-started/authorization, https://developers.notion.com/page/changelog
 
@@ -41,5 +41,5 @@
 ## 글쓰기 화면
 
 - **지금**: Notion에서 쓴다(ADR 0006).
-- **나중에**: broco는 Ferry 사이트에서 직접 쓰는 방향을 원한다. Notion 블록을 IR로 바꾸고 도착지마다 렌더러를 두는 구조이므로, Notion을 읽는 부분만 Ferry 사이트로 바꾸면 된다. 그때 ADR 0006을 다시 정한다.
-- **다시 정함(2026-12-02)**: ADR 0013에서 Ferry가 글쓰기와 블로그를 직접 맡기로 했다.
+- **나중에**: broco는 Artisan 사이트에서 직접 쓰는 방향을 원한다. Notion 블록을 IR로 바꾸고 도착지마다 렌더러를 두는 구조이므로, Notion을 읽는 부분만 Artisan 사이트로 바꾸면 된다. 그때 ADR 0006을 다시 정한다.
+- **다시 정함(2026-12-02)**: ADR 0013에서 Artisan이 글쓰기와 블로그를 직접 맡기로 했다.

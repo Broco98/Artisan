@@ -1,7 +1,7 @@
 use std::{env, net::SocketAddr, path::PathBuf, sync::Arc};
 
 use anyhow::Context;
-use ferry::{Config, clock::SystemClock, config::WebAddress};
+use artisan::{Config, clock::SystemClock, config::WebAddress};
 use sqlx::postgres::PgPoolOptions;
 use tracing_subscriber::EnvFilter;
 
@@ -11,47 +11,47 @@ async fn main() -> anyhow::Result<()> {
     tracing_subscriber::fmt()
         .with_env_filter(
             EnvFilter::try_from_default_env()
-                .unwrap_or_else(|_| EnvFilter::new("ferry=info,tower_http=info")),
+                .unwrap_or_else(|_| EnvFilter::new("artisan=info,tower_http=info")),
         )
         .init();
 
     let link_preview = link_preview_config()?;
-    let threads_url = optional_web_address("FERRY_THREADS_URL")?;
-    let github_url = optional_web_address("FERRY_GITHUB_URL")?;
+    let threads_url = optional_web_address("ARTISAN_THREADS_URL")?;
+    let github_url = optional_web_address("ARTISAN_GITHUB_URL")?;
     let pool = PgPoolOptions::new()
         .max_connections(10)
         .connect(&required("DATABASE_URL")?)
         .await
         .context("DATABASE_URL의 DB에 붙지 못했다")?;
-    let media_dir = PathBuf::from(optional("FERRY_MEDIA_DIR", "media"));
+    let media_dir = PathBuf::from(optional("ARTISAN_MEDIA_DIR", "media"));
     tokio::fs::create_dir_all(&media_dir)
         .await
         .with_context(|| format!("그림 폴더 {}를 만들지 못했다", media_dir.display()))?;
     let config = Config {
         pool,
         clock: Arc::new(SystemClock),
-        owner_password: required("FERRY_PASSWORD")?,
-        blog_name: required("FERRY_BLOG_NAME")?,
-        blog_description: optional("FERRY_BLOG_DESCRIPTION", ""),
-        blog_tagline: optional("FERRY_BLOG_TAGLINE", ""),
+        owner_password: required("ARTISAN_PASSWORD")?,
+        blog_name: required("ARTISAN_BLOG_NAME")?,
+        blog_description: optional("ARTISAN_BLOG_DESCRIPTION", ""),
+        blog_tagline: optional("ARTISAN_BLOG_TAGLINE", ""),
         threads_url,
         github_url,
-        public_url: optional("FERRY_PUBLIC_URL", "http://localhost:3000")
+        public_url: optional("ARTISAN_PUBLIC_URL", "http://localhost:3000")
             .parse()
-            .context("FERRY_PUBLIC_URL은 http(s) 주소여야 한다")?,
+            .context("ARTISAN_PUBLIC_URL은 http(s) 주소여야 한다")?,
         media_dir,
-        admin_dir: PathBuf::from(optional("FERRY_ADMIN_DIR", "apps/studio/dist")),
+        admin_dir: PathBuf::from(optional("ARTISAN_ADMIN_DIR", "apps/studio/dist")),
         link_preview,
     };
-    let listen: SocketAddr = optional("FERRY_LISTEN", "127.0.0.1:3000")
+    let listen: SocketAddr = optional("ARTISAN_LISTEN", "127.0.0.1:3000")
         .parse()
-        .context("FERRY_LISTEN은 127.0.0.1:3000 같은 주소여야 한다")?;
+        .context("ARTISAN_LISTEN은 127.0.0.1:3000 같은 주소여야 한다")?;
 
-    let app = ferry::app(config).await?;
+    let app = artisan::app(config).await?;
     let listener = tokio::net::TcpListener::bind(listen)
         .await
         .with_context(|| format!("{listen}에 붙지 못했다"))?;
-    tracing::info!("Ferry가 http://{listen} 에서 돈다");
+    tracing::info!("Artisan이 http://{listen} 에서 돈다");
     axum::serve(
         listener,
         app.into_make_service_with_connect_info::<SocketAddr>(),
@@ -106,8 +106,8 @@ fn is_setting_line(line: &str) -> bool {
     !line.is_empty() && !line.starts_with('#')
 }
 
-fn link_preview_config() -> anyhow::Result<ferry::config::LinkPreviewConfig> {
-    const ALLOW_PRIVATE: &str = "FERRY_LINK_PREVIEW_ALLOW_PRIVATE";
+fn link_preview_config() -> anyhow::Result<artisan::config::LinkPreviewConfig> {
+    const ALLOW_PRIVATE: &str = "ARTISAN_LINK_PREVIEW_ALLOW_PRIVATE";
     let Ok(allowed) = env::var(ALLOW_PRIVATE) else {
         return Ok(Default::default());
     };
@@ -116,7 +116,7 @@ fn link_preview_config() -> anyhow::Result<ferry::config::LinkPreviewConfig> {
             "{ALLOW_PRIVATE}는 E2E 전용이다. 서버가 사설 IP로 요청을 보낼 수 있어 E2E 빌드에서만 읽는다. 지우고 다시 띄운다"
         );
     }
-    Ok(ferry::config::LinkPreviewConfig {
+    Ok(artisan::config::LinkPreviewConfig {
         allowed_private_literal_addrs: allowed
             .split(',')
             .map(str::trim)

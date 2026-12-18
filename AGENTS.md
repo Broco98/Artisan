@@ -1,4 +1,4 @@
-# Ferry
+# Artisan
 
 Run every check (fmt, clippy, tests, sqlx, typecheck, the no-comments and FSD lint, E2E, the server architecture test) with `scripts/check.sh`; never retype the commands. Code has no comments. See `docs/agents/checks.md`.
 
@@ -6,7 +6,7 @@ Run every check (fmt, clippy, tests, sqlx, typecheck, the no-comments and FSD li
 
 ### Issue tracker
 
-Issues and specs live in GitHub Issues on `Broco98/Ferry` (public), via the `gh` CLI. See `docs/agents/issue-tracker.md`.
+Issues and specs live in GitHub Issues on `Broco98/Artisan` (public), via the `gh` CLI. See `docs/agents/issue-tracker.md`.
 
 ### Triage labels
 

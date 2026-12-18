@@ -2,7 +2,7 @@
 
 Issues and specs for this repo live as GitHub issues. Use the `gh` CLI for all operations.
 
-**This repo (`Broco98/Ferry`) is public.** Never put tokens, secrets, cookies, or personal data in an issue, a comment, or a PR body.
+**This repo (`Broco98/Artisan`) is public.** Never put tokens, secrets, cookies, or personal data in an issue, a comment, or a PR body.
 
 ## Conventions
 

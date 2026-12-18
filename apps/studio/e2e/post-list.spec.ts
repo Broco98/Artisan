@@ -1,7 +1,7 @@
 import { devices, expect, test, type Page } from '@playwright/test'
 import { E2E } from './env.ts'
 
-const headers = { 'X-Ferry': '1' }
+const headers = { 'X-Artisan': '1' }
 const POSTS = 45
 
 async function logIn(page: Page) {

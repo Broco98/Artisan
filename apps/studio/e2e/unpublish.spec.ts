@@ -10,7 +10,7 @@ async function logIn(page: Page) {
 }
 
 async function publishedPost(page: Page, title: string): Promise<{ id: string; number: number }> {
-  const headers = { 'X-Ferry': '1' }
+  const headers = { 'X-Artisan': '1' }
   const category = await page.request.post('/api/categories', { headers, data: { name: `${title} 카테고리` } })
   expect(category.status(), await category.text()).toBe(201)
   const created = await page.request.post('/api/posts', { headers })

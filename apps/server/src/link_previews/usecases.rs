@@ -34,7 +34,7 @@ impl LinkPreviewer {
         let client = reqwest::Client::builder()
             .timeout(TOTAL_FETCH_TIMEOUT)
             .redirect(redirect)
-            .user_agent(concat!("ferry/", env!("CARGO_PKG_VERSION")))
+            .user_agent(concat!("artisan/", env!("CARGO_PKG_VERSION")))
             .no_proxy()
             .dns_resolver(Arc::new(PublicOnly))
             .build()?;

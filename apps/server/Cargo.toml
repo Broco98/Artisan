@@ -1,5 +1,5 @@
 [package]
-name = "ferry"
+name = "artisan"
 version = "0.1.0"
 edition = "2024"
 rust-version = "1.94" # sqlx 0.9 MSRV
@@ -7,7 +7,7 @@ license = "MIT"       # ADR 0016
 publish = false
 
 [features]
-# E2E 서버 빌드 전용(`apps/studio/e2e/start-server.sh`가 켠다). 테스트 전용 설정 FERRY_LINK_PREVIEW_ALLOW_PRIVATE를 읽는다.
+# E2E 서버 빌드 전용(`apps/studio/e2e/start-server.sh`가 켠다). 테스트 전용 설정 ARTISAN_LINK_PREVIEW_ALLOW_PRIVATE를 읽는다.
 # 배포하는 빌드에는 켜지 않는다(켜면 링크 미리보기가 사설 IP로 요청을 보낼 수 있다).
 e2e = []
 

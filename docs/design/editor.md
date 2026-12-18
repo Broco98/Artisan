@@ -5,12 +5,12 @@
 ## 서버와 짝
 
 - 글 에디터의 확장 목록(`post-extensions.ts`)은 서버 `content/from_prosemirror.rs`와, 메모 에디터의 확장 목록(`memo.ts`)은 `content/memo.rs`의 허락 목록과 짝이다. 서버가 모르는 노드나 마크가 든 글과 메모는 자동 저장이 `validation`으로 실패한다.
-- 콜아웃(`callout`)과 캡션 있는 그림(`figure`)은 Tiptap에 없어 Ferry가 만든 노드로, 서버 IR의 `Block::Callout`, `Block::Image`와 짝이다.
+- 콜아웃(`callout`)과 캡션 있는 그림(`figure`)은 Tiptap에 없어 Artisan이 만든 노드로, 서버 IR의 `Block::Callout`, `Block::Image`와 짝이다.
 - 링크 검사도 서버와 같다. 글의 `isAllowedLink`(http, https, mailto)는 `content::is_allowed_link`와, 메모의 `isWebLink`(http, https)는 `content/memo.rs`와 같다.
 
 ## 모르는 문서는 고치지 못하게 연다
 
-Tiptap은 스키마에 맞지 않는 문서(더 새 Ferry를 쓰는 다른 기기가 저장한 글이나 메모)를 빈 문서로 연다. 그대로 고치면 자동 저장이 문서 전체를 덮어쓴다. 그래서 두 에디터는 처음 문서를 `fitsExtensions`로 보고, 맞지 않으면 고치지 못하게 열고 `onChange`도 부르지 않는다.
+Tiptap은 스키마에 맞지 않는 문서(더 새 Artisan을 쓰는 다른 기기가 저장한 글이나 메모)를 빈 문서로 연다. 그대로 고치면 자동 저장이 문서 전체를 덮어쓴다. 그래서 두 에디터는 처음 문서를 `fitsExtensions`로 보고, 맞지 않으면 고치지 못하게 열고 `onChange`도 부르지 않는다.
 
 ## 그림
 

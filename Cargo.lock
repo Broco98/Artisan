@@ -65,6 +65,46 @@ dependencies = [
 ]
 
 [[package]]
+name = "artisan"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "archunit",
+ "argon2",
+ "askama",
+ "axum",
+ "axum-extra",
+ "chrono",
+ "cookie",
+ "dotenvy",
+ "encoding_rs",
+ "hex",
+ "http-body-util",
+ "imagesize",
+ "rand",
+ "reqwest",
+ "scraper",
+ "serde",
+ "serde_json",
+ "sha2",
+ "sqlx",
+ "syntect",
+ "tempfile",
+ "thiserror 2.0.21",
+ "time",
+ "tokio",
+ "tower",
+ "tower-http 0.7.1",
+ "tracing",
+ "tracing-subscriber",
+ "ts-rs",
+ "two-face",
+ "url",
+ "uuid",
+ "wiremock",
+]
+
+[[package]]
 name = "askama"
 version = "0.16.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -766,46 +806,6 @@ name = "fastrand"
 version = "2.5.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "da7c62ceae207dd37ea5b845da6a0696c799f85e97da1ab5b7910be3c1c80223"
-
-[[package]]
-name = "ferry"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "archunit",
- "argon2",
- "askama",
- "axum",
- "axum-extra",
- "chrono",
- "cookie",
- "dotenvy",
- "encoding_rs",
- "hex",
- "http-body-util",
- "imagesize",
- "rand",
- "reqwest",
- "scraper",
- "serde",
- "serde_json",
- "sha2",
- "sqlx",
- "syntect",
- "tempfile",
- "thiserror 2.0.21",
- "time",
- "tokio",
- "tower",
- "tower-http 0.7.1",
- "tracing",
- "tracing-subscriber",
- "ts-rs",
- "two-face",
- "url",
- "uuid",
- "wiremock",
-]
 
 [[package]]
 name = "find-msvc-tools"

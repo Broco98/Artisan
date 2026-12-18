@@ -1,4 +1,4 @@
-.ferry-editor {
+.artisan-editor {
   color-scheme: light;
   --body-text: var(--foreground);
   --body-muted: var(--muted-foreground);
@@ -9,38 +9,38 @@
   --body-link: var(--primary);
 }
 
-.ferry-editor .tiptap {
+.artisan-editor .tiptap {
   outline: none;
   min-height: 50dvh;
   margin-left: -1.25rem;
   padding-left: 1.25rem;
 }
 
-.ferry-editor .tiptap .code-block-language select {
+.artisan-editor .tiptap .code-block-language select {
   margin-left: -4px;
   padding: 2px 4px;
   border-radius: 4px;
 }
 
-.ferry-editor .tiptap .code-block-language select:hover {
+.artisan-editor .tiptap .code-block-language select:hover {
   background: var(--accent);
 }
 
-.ferry-editor .tiptap .code-block pre code {
+.artisan-editor .tiptap .code-block pre code {
   white-space: pre !important;
 }
 
-.ferry-editor .tiptap hr.ProseMirror-selectednode {
+.artisan-editor .tiptap hr.ProseMirror-selectednode {
   border-top-color: var(--ring);
 }
 
-.ferry-editor .tiptap th,
-.ferry-editor .tiptap td {
+.artisan-editor .tiptap th,
+.artisan-editor .tiptap td {
   position: relative;
   min-width: 5em;
 }
 
-.ferry-editor .tiptap .selectedCell::after {
+.artisan-editor .tiptap .selectedCell::after {
   position: absolute;
   inset: 0;
   background: color-mix(in oklch, var(--ring) 20%, transparent);
@@ -48,7 +48,7 @@
   pointer-events: none;
 }
 
-.ferry-editor .tiptap .ferry-figure-caption {
+.artisan-editor .tiptap .artisan-figure-caption {
   display: block;
   width: 100%;
   border: none;
@@ -58,11 +58,11 @@
   outline: none;
 }
 
-.ferry-editor .tiptap .ferry-figure-caption:focus {
+.artisan-editor .tiptap .artisan-figure-caption:focus {
   background: var(--muted);
 }
 
-.ferry-editor .ferry-image-uploading {
+.artisan-editor .artisan-image-uploading {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -72,10 +72,10 @@
   background: var(--muted);
   color: var(--muted-foreground);
   font-size: 0.875rem;
-  animation: ferry-image-uploading 1.2s ease-in-out infinite alternate;
+  animation: artisan-image-uploading 1.2s ease-in-out infinite alternate;
 }
 
-@keyframes ferry-image-uploading {
+@keyframes artisan-image-uploading {
   from {
     opacity: 1;
   }
@@ -84,7 +84,7 @@
   }
 }
 
-.ferry-editor .drag-handle-grip {
+.artisan-editor .drag-handle-grip {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -95,26 +95,26 @@
   cursor: grab;
 }
 
-.ferry-editor .drag-handle-grip:hover {
+.artisan-editor .drag-handle-grip:hover {
   background: var(--muted);
 }
 
-.ferry-editor .drag-handle-grip svg {
+.artisan-editor .drag-handle-grip svg {
   width: 1rem;
   height: 1rem;
 }
 
-.ferry-editor .tiptap .ProseMirror-selectednode {
+.artisan-editor .tiptap .ProseMirror-selectednode {
   border-radius: 0.25rem;
   outline: 2px solid color-mix(in oklch, var(--ring) 50%, transparent);
 }
 
-.ferry-editor .tiptap .suggestion {
+.artisan-editor .tiptap .suggestion {
   border-radius: 0.25rem;
   background: var(--muted);
 }
 
-.ferry-editor .tiptap p.is-editor-empty:first-child::before {
+.artisan-editor .tiptap p.is-editor-empty:first-child::before {
   content: attr(data-placeholder);
   float: left;
   height: 0;

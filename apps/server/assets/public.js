@@ -25,7 +25,7 @@
     },
   }
 
-  const THEME_MEMORY = 'ferry-theme'
+  const THEME_MEMORY = 'artisan-theme'
   const darkDevice = window.matchMedia('(prefers-color-scheme: dark)')
 
   const theme = {
@@ -106,7 +106,7 @@
     },
   }
 
-  const SIDEBAR_MEMORY = 'ferry-sidebar'
+  const SIDEBAR_MEMORY = 'artisan-sidebar'
 
   const sidebar = {
     applyRemembered() {

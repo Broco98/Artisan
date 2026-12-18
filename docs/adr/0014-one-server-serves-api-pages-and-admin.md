@@ -4,7 +4,7 @@ status: accepted
 
 # 서버 하나가 API, 공개 페이지, 관리 화면을 모두 낸다
 
-Ferry 서버는 Rust(axum) 바이너리 하나이고, 데이터는 PostgreSQL에 둔다. 이 서버가 관리 화면이 부르는 API, 독자가 보는 공개 페이지, 관리 화면의 정적 파일을 모두 낸다. 관리 화면(영감 카드, 글쓰기)은 Vite, React, shadcn/ui, Tailwind로 만든 SPA다. 공개 페이지는 서버가 발행본을 HTML로 렌더해서 낸다. 나르기 때문에 서버는 어차피 글 본문을 IR로 바꿔 도착지마다 렌더해야 하므로, 공개 페이지도 같은 IR에서 렌더한다. 배포물이 서버 하나와 PostgreSQL뿐이라 셀프호스트도 쉽다.
+Artisan 서버는 Rust(axum) 바이너리 하나이고, 데이터는 PostgreSQL에 둔다. 이 서버가 관리 화면이 부르는 API, 독자가 보는 공개 페이지, 관리 화면의 정적 파일을 모두 낸다. 관리 화면(영감 카드, 글쓰기)은 Vite, React, shadcn/ui, Tailwind로 만든 SPA다. 공개 페이지는 서버가 발행본을 HTML로 렌더해서 낸다. 나르기 때문에 서버는 어차피 글 본문을 IR로 바꿔 도착지마다 렌더해야 하므로, 공개 페이지도 같은 IR에서 렌더한다. 배포물이 서버 하나와 PostgreSQL뿐이라 셀프호스트도 쉽다.
 
 ## Considered Options
 

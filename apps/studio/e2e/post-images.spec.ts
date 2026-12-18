@@ -21,7 +21,7 @@ async function logIn(page: Page) {
   await expect(page).toHaveURL(/\/admin\/$/)
 }
 
-const headers = { 'X-Ferry': '1' }
+const headers = { 'X-Artisan': '1' }
 
 async function postWithBody(page: Page, body: Doc, categoryId: string | null = null): Promise<string> {
   const created = await page.request.post('/api/posts', { headers })

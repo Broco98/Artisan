@@ -1,7 +1,7 @@
 import { devices, expect, test, type Page } from '@playwright/test'
 import { E2E } from './env.ts'
 
-const headers = { 'X-Ferry': '1' }
+const headers = { 'X-Artisan': '1' }
 const LIGHT_BACKGROUND = 'rgb(255, 255, 255)'
 const DARK_BACKGROUND = 'rgb(22, 22, 24)'
 const DARK_SIDEBAR = 'rgb(28, 28, 31)'

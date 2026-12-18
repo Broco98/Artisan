@@ -1,6 +1,6 @@
 # 설계 메모
 
-Ferry 코드에는 주석을 두지 않는다(`docs/agents/checks.md`). 코드만 읽어서는 알 수 없는 까닭과 함정을 영역마다 여기 적는다. 고치기 전에 그 영역의 파일을 읽고, 까닭이 바뀌면 같이 고친다. 되돌리기 어려운 결정은 `docs/adr/`에 둔다.
+Artisan 코드에는 주석을 두지 않는다(`docs/agents/checks.md`). 코드만 읽어서는 알 수 없는 까닭과 함정을 영역마다 여기 적는다. 고치기 전에 그 영역의 파일을 읽고, 까닭이 바뀌면 같이 고친다. 되돌리기 어려운 결정은 `docs/adr/`에 둔다.
 
 - [api.md](api.md): 서버의 계층, 오류 응답, 추출기, 설정 읽기, 관리 화면이 API를 부르는 법
 - [content.md](content.md): 본문(ProseMirror JSON, IR, 본문 HTML), 블록 더하기

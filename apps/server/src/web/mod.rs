@@ -12,7 +12,7 @@ use axum::{
 };
 use uuid::Uuid;
 
-pub use csrf::require_ferry_header;
+pub use csrf::require_artisan_header;
 pub use error::error_response;
 pub use json::Json;
 pub use path::Path;

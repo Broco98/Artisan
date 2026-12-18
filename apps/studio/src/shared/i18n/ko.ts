@@ -17,7 +17,7 @@ const error: Record<ErrorCode, string> = {
 
 export const ko = {
   app: {
-    name: 'Ferry',
+    name: 'Artisan',
   },
   login: {
     title: '로그인',

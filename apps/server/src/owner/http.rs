@@ -20,7 +20,7 @@ use crate::{
     web::{Json, Owner, RequestBlog},
 };
 
-const SESSION_COOKIE: &str = "ferry_session";
+const SESSION_COOKIE: &str = "artisan_session";
 
 fn session_cookie(token: String, secure: bool) -> Cookie<'static> {
     let lifetime = time::Duration::seconds(SESSION_LIFETIME.num_seconds());

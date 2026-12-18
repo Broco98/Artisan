@@ -341,7 +341,7 @@ const ALL_BLOCKS_HTML: &str = concat!(
     "<button type=\"button\" class=\"needs-js\" data-copy-code>복사</button></div>",
     "<pre><code><span class=\"hl-keyword\">fn</span> <span class=\"hl-function\">main</span>() {\n",
     "    <span class=\"hl-function\">println!</span>",
-    "(<span class=\"hl-string\">&quot;&lt;안녕&gt; &amp; &#39;ferry&#39;&quot;</span>);\n",
+    "(<span class=\"hl-string\">&quot;&lt;안녕&gt; &amp; &#39;artisan&#39;&quot;</span>);\n",
     "}</code></pre></div>\n",
     "<div data-code-block><div data-code-head><span>code</span>",
     "<button type=\"button\" class=\"needs-js\" data-copy-code>복사</button></div>",

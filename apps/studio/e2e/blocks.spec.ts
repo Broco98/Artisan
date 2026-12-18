@@ -22,7 +22,7 @@ async function logIn(page: Page) {
 }
 
 async function postWithBody(page: Page, body: Doc): Promise<string> {
-  const headers = { 'X-Ferry': '1' }
+  const headers = { 'X-Artisan': '1' }
   const created = await page.request.post('/api/posts', { headers })
   expect(created.status()).toBe(201)
   const post = (await created.json()) as { id: string; version: number }
@@ -65,7 +65,7 @@ test('주인은 / 메뉴로 지원 블록을 모두 넣고 카테고리를 골�
 }) => {
   await logIn(page)
   const publishCategory = await page.request.post('/api/categories', {
-    headers: { 'X-Ferry': '1' },
+    headers: { 'X-Artisan': '1' },
     data: { name: '블록 발행' },
   })
   expect(publishCategory.status(), await publishCategory.text()).toBe(201)

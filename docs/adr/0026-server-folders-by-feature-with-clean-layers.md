@@ -4,7 +4,7 @@ status: accepted
 
 # 서버는 기능별 폴더로 나누고, 폴더 안을 클린 아키텍처의 원으로 나눈다
 
-서버(`apps/server`)는 크레이트 하나(패키지 `ferry`)이고, 기능은 크레이트가 아니라 모듈로 나눈다. `src`의 맨 위 폴더는 GLOSSARY의 기능이다: `posts`, `categories`, `cards`, `images`, `link_previews`, `writing_records`, `owner`, `blog`, `reading`(독자 화면). 본문 IR(`content`)과 `config`, `clock`, `error`도 맨 위에 둔다. 기능 폴더 안은 클린 아키텍처의 원을 파일로 나누고, 그 기능에 필요한 파일만 둔다.
+서버(`apps/server`)는 크레이트 하나(패키지 `artisan`)이고, 기능은 크레이트가 아니라 모듈로 나눈다. `src`의 맨 위 폴더는 GLOSSARY의 기능이다: `posts`, `categories`, `cards`, `images`, `link_previews`, `writing_records`, `owner`, `blog`, `reading`(독자 화면). 본문 IR(`content`)과 `config`, `clock`, `error`도 맨 위에 둔다. 기능 폴더 안은 클린 아키텍처의 원을 파일로 나누고, 그 기능에 필요한 파일만 둔다.
 
 | 파일 | 원 | 담는 것 |
 | --- | --- | --- |
@@ -14,7 +14,7 @@ status: accepted
 | `http.rs` | 어댑터 | axum 핸들러와 ts-rs 응답 타입. 거절을 `ApiError`로 바꾼다 |
 | `mod.rs` | | 다른 기능에 여는 것만 `pub use`한다 |
 
-`main.rs`는 설정을 읽고 진짜 부품(DB 연결, 시계)을 골라 `ferry::app`을 부른다. `lib.rs`의 `app()`이 부품을 `AppState`에 꽂고 기능들의 라우터를 합친다. 테스트도 같은 `app()`을 부른다.
+`main.rs`는 설정을 읽고 진짜 부품(DB 연결, 시계)을 골라 `artisan::app`을 부른다. `lib.rs`의 `app()`이 부품을 `AppState`에 꽂고 기능들의 라우터를 합친다. 테스트도 같은 `app()`을 부른다.
 
 기능을 맨 위에 두는 까닭은 이렇다. 한 동작을 고칠 때 한 폴더만 연다. 서버 테스트가 이미 기능 이름으로 나뉘어 있다(`publish.rs`, `card_conflict.rs`). Rust 모듈은 기본이 비공개라서, `mod store;`로 두면 다른 기능이 안쪽을 부를 때 컴파일 오류가 난다. 관리 화면의 FSD 슬라이스(ADR 0025)와도 모양이 같다.
 

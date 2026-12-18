@@ -1,10 +1,10 @@
 # 무료 한글 글꼴: 깔끔하고 많이 쓰는 것
 
-조사일: 2026-12-05. 질문: "무료 한글 글꼴, 깔끔하고 많이 사용하는 거 리서치해봐." Ferry 블로그의 고딕(본문·제목·UI), 명조(긴 본문), 고정폭(코드)에 무엇을 쓸까?
+조사일: 2026-12-05. 질문: "무료 한글 글꼴, 깔끔하고 많이 사용하는 거 리서치해봐." Artisan 블로그의 고딕(본문·제목·UI), 명조(긴 본문), 고정폭(코드)에 무엇을 쓸까?
 
 > **결정 (2026-12-05, broco): 본문도 고딕(Pretendard).** 명조는 쓰지 않는다. 시안(prototypes/blog-design/merged.html)에서 같은 글을 고딕, 본명조(Noto Serif KR), 마루 부리로 견줘 본 뒤 골랐다. 코드는 §6.2 추천대로 JetBrains Mono에 한글은 대체 글꼴로 둔다. 그래서 저장소에 넣을 글꼴은 Pretendard와 JetBrains Mono 둘이다(약 3.2MB).
 
-## Ferry의 지금 상황 (2026-12-05)
+## Artisan의 지금 상황 (2026-12-05)
 
 - 공개 페이지는 Rust(axum) 서버가 HTML로 그린다. JavaScript 없이 보여야 한다. 관리 화면은 Vite/React/Tailwind다.
 - 저장소는 GitHub 공개(MIT)다. 글꼴 파일을 저장소에 넣어 블로그 서버가 직접 줄 수도 있고, CDN에서 받을 수도 있다.
@@ -208,7 +208,7 @@ techblog.woowahan.com과 tech.kakao.com은 받은 HTML/CSS에서 본문 글꼴�
 - 2차 출처(산돌구름 무료 글꼴 페이지 검색 요약)는 "SIL Open Font License 1.1"이라고 한다. **미확인**으로 둔다. — https://www.sandollcloud.com/free-font/857/RIDIBatang
 
 #### KoPub 바탕 (제외)
-- 한국출판인회의 공식 페이지: "서체를 서버에 탑재한 후 웹서비스 및 프로그램 내 서비스 등 임베이딩하여 사용할 경우 별도의 승인이 필요합니다", "사전승인 없이 폰트를 수정, 변형하는 것은 불가". 무료지만 웹 임베딩과 서브셋에 승인이 필요하므로 Ferry 후보에서 뺐다. — https://www.kopus.org/biz-electronic-font2/
+- 한국출판인회의 공식 페이지: "서체를 서버에 탑재한 후 웹서비스 및 프로그램 내 서비스 등 임베이딩하여 사용할 경우 별도의 승인이 필요합니다", "사전승인 없이 폰트를 수정, 변형하는 것은 불가". 무료지만 웹 임베딩과 서브셋에 승인이 필요하므로 Artisan 후보에서 뺐다. — https://www.kopus.org/biz-electronic-font2/
 
 ## 4. 고정폭 (코드)
 
@@ -285,12 +285,12 @@ techblog.woowahan.com과 tech.kakao.com은 받은 HTML/CSS에서 본문 글꼴�
 
 여기부터는 판단이다. 근거로 쓴 사실은 §1~§5에 출처와 함께 있다.
 
-### 6.1 Ferry 조건에서 따져 본 것
+### 6.1 Artisan 조건에서 따져 본 것
 
 - **JavaScript 없는 페이지**: 글꼴 선택에는 제약이 없다. `@font-face`와 `unicode-range`는 CSS만으로 동작한다. JavaScript로 글꼴을 붙이는 서비스(예: 키트 스크립트)만 피하면 된다.
 - **자체 호스팅**: 독자 브라우저가 jsDelivr나 Google Fonts에 요청하지 않게 된다. 다이나믹 서브셋 CSS가 상대 경로(`./woff2-dynamic-subset/…`, `./files/…`)를 쓰므로 폴더를 통째로 복사하면 된다.
 - **공개 저장소(MIT)**: OFL 글꼴은 MIT 저장소에 넣어도 된다. OFL FAQ 1.3 "Only the portions based on the Font Software are required to be released under the OFL." 다만 글꼴 파일은 MIT가 아니라 OFL로 남는다. 그래서 글꼴 폴더마다 원본 OFL.txt(저작권 줄 포함)를 두고, README나 LICENSE에 "글꼴 파일은 각자의 OFL"이라고 적는 것이 맞다. — https://openfontlicense.org/ofl-faq/
-- **서브셋과 RFN**: OFL FAQ 2.6 "Removing any parts of the font when delivering a webfont … is considered modification. This is permitted by the OFL but would not normally allow the use of RFNs." 그러니 **Ferry가 직접 서브셋을 만들면** RFN이 있는 글꼴(Pretendard, MaruBuri, D2Coding, Nanum, Plex 등)은 이름을 바꿔야 한다. **원작자가 배포한 서브셋 파일을 그대로 쓰거나, 원본을 데이터 변경 없이 WOFF2로만 압축하면**(FAQ 2.2.1) 이름을 그대로 쓸 수 있다. 결론: 공식 배포 파일을 그대로 복사해 쓰는 쪽이 가장 간단하다.
+- **서브셋과 RFN**: OFL FAQ 2.6 "Removing any parts of the font when delivering a webfont … is considered modification. This is permitted by the OFL but would not normally allow the use of RFNs." 그러니 **Artisan이 직접 서브셋을 만들면** RFN이 있는 글꼴(Pretendard, MaruBuri, D2Coding, Nanum, Plex 등)은 이름을 바꿔야 한다. **원작자가 배포한 서브셋 파일을 그대로 쓰거나, 원본을 데이터 변경 없이 WOFF2로만 압축하면**(FAQ 2.2.1) 이름을 그대로 쓸 수 있다. 결론: 공식 배포 파일을 그대로 복사해 쓰는 쪽이 가장 간단하다.
 - **한국어 + 영어 + 코드**: 본문 글꼴의 라틴 품질이 중요하다. Pretendard의 라틴은 Inter 바탕이다(Inter 자체가 Google Fonts 인기 5위). 코드는 대부분 라틴이라 라틴 고정폭의 품질이 먼저고, 한글은 주석·문자열에서만 나온다.
 
 ### 6.2 추천 조합
@@ -311,7 +311,7 @@ techblog.woowahan.com과 tech.kakao.com은 받은 HTML/CSS에서 본문 글꼴�
 - 걱정거리: 마지막 릴리스가 2023-11로 3년 동안 새 버전이 없다. 지금 문제는 없지만, 멈춘다면 Noto Sans KR(Fontsource)로 옮기기 쉽다. 둘 다 본고딕 바탕이라 한글 모양이 가깝다.
 
 **명조: 마루 부리.**
-- 화면 본문용으로 만든 명조다(네이버 소개). 조사한 무료 명조 중 목적이 Ferry의 "긴 글 본문"과 가장 맞는다.
+- 화면 본문용으로 만든 명조다(네이버 소개). 조사한 무료 명조 중 목적이 Artisan의 "긴 글 본문"과 가장 맞는다.
 - 11,172자 전체가 굵기당 0.42~0.47MB라, Regular·Bold 두 파일(약 0.89MB)을 한 번 받으면 모든 글에서 캐시된다. Noto Serif KR은 글마다 새 조각을 받고, 긴 글 한 편에 600~800KB가 든다.
 - 네이버 기준 내려받기 225만 회로 많이 쓰인다.
 - 걱정거리: 공식 다이나믹 서브셋이 없고, 네이버 웹폰트(1.000)와 배포 OTF(2.000)의 버전이 다르다. 배포 OTF를 데이터 변경 없이 WOFF2로만 압축해 쓰는 것이 최신판을 쓰는 길이다(직접 변환: Regular 424,664, Bold 461,028바이트). OFL FAQ 2.2.1에 따라 이렇게 만든 WOFF2는 이름을 그대로 써도 된다. 변환은 저장소에 넣기 전에 한 번만 하면 된다.

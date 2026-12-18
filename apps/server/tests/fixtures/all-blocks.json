@@ -152,7 +152,7 @@
     {
       "type": "codeBlock",
       "attrs": { "language": "rust" },
-      "content": [{ "type": "text", "text": "fn main() {\n    println!(\"<안녕> & 'ferry'\");\n}" }]
+      "content": [{ "type": "text", "text": "fn main() {\n    println!(\"<안녕> & 'artisan'\");\n}" }]
     },
     {
       "type": "codeBlock",

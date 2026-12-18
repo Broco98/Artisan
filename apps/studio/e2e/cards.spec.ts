@@ -103,7 +103,7 @@ test('아무것도 넣지 않으면 입력을 멈추고 기다려도, 탭을 숨
 test('주인은 카드를 열어 제목, 태그, 메모를 고치고, 확인을 거쳐 지운다', async ({ page }) => {
   await logIn(page)
   const created = await page.request.post('/api/cards', {
-    headers: { 'X-Ferry': '1' },
+    headers: { 'X-Artisan': '1' },
     data: { title: '고칠 카드', tags: ['처음 태그'], memo: { type: 'doc', content: [paragraph('처음 메모')] } },
   })
   expect(created.status()).toBe(201)
