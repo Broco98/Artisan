@@ -25,17 +25,12 @@ tester.run('no-comments', artisan.rules['no-comments'], {
       filename: 'a.ts',
       code: 'const n = <number>JSON.parse("1") / 2 / 1',
     },
-    {
-      name: 'ts 지시 주석',
-      code: '// @ts-expect-error 일부러 틀린다\nconst n: number = "a"',
-    },
-    {
-      name: 'eslint 지시 주석',
-      code: '/* eslint-disable no-console */\n// eslint-disable-next-line no-alert\nconsole.log(1)\n/* eslint-enable no-console */',
-    },
-    { name: '세 빗금 참조', code: '/// <reference types="vite/client" />' },
   ],
   invalid: [
+    { name: 'ts 지시 주석', code: '// @ts-expect-error\nconst n: number = "a"', errors: [comment] },
+    { name: '규칙 끄기', code: '/* eslint-disable no-console */', errors: [comment] },
+    { name: '규칙 켜기', code: '// eslint-enable no-console', errors: [comment] },
+    { name: '세 빗금 참조', code: '/// <reference types="vite/client" />', errors: [comment] },
     { name: '줄 주석', code: '// 이유\nconst a = 1', errors: [comment] },
     { name: '줄 끝 주석', code: 'const a = 1 // 이유', errors: [comment] },
     { name: '블록 주석', code: 'const a = /* 이유 */ 1', errors: [comment] },

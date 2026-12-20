@@ -1,6 +1,7 @@
 {
   "$schema": "./node_modules/oxlint/configuration_schema.json",
   "plugins": ["import"],
+  "options": { "respectEslintDisableDirectives": false },
   "categories": { "correctness": "off" },
   "jsPlugins": ["@artisan/lint"],
   "rules": {

@@ -1,6 +1,8 @@
 # Artisan
 
-Run every check (fmt, clippy, tests, sqlx, typecheck, the no-comments and FSD lint, E2E, the server architecture test) with `scripts/check.sh`; never retype the commands. Code has no comments. See `docs/agents/checks.md`.
+Run every check (fmt, clippy, tests, sqlx, typecheck, the no-comments and FSD lint, E2E, the server architecture test) with `scripts/check.sh`; never retype the commands. See `docs/agents/checks.md`.
+
+Keep code, scripts and configuration free of comments. Express behavior through names and tests. Record implementation rationale in `docs/design/` and lasting decisions in `docs/adr/`. Start with `docs/design/README.md` and update the relevant notes when the reasoning changes.
 
 ## Agent skills
 

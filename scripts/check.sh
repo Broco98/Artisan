@@ -1,13 +1,4 @@
 #!/bin/sh
-# Artisan의 검사를 한곳에서 돌린다. 커밋 전 훅과 CI도 이 파일을 부른다. 자세한 것은 docs/agents/checks.md.
-#
-#   scripts/check.sh                 모든 검사(all)
-#   scripts/check.sh quick           빠른 묶음: fmt, comments, typecheck, arch (커밋 전 훅)
-#   scripts/check.sh clippy test     고른 검사만, 적은 차례대로
-#
-# 검사 이름: fmt clippy test sqlx typecheck types public-css comments e2e arch
-# DB가 필요한 검사(test sqlx e2e)는 DATABASE_URL을 쓴다. 없으면 ARTISAN_DB_PORT(기본 5432)의 artisan DB다.
-# Rust는 커밋한 .sqlx 캐시로 컴파일한다(SQLX_OFFLINE=true, ADR 0019). 캐시가 DB와 맞는지는 sqlx 검사가 본다.
 set -eu
 
 root=$(cd "$(dirname "$0")/.." && pwd)

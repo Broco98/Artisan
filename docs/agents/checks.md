@@ -71,34 +71,28 @@ macOS의 git(xcrun)은 훅에 `SDKROOT`, `CPATH`, `LIBRARY_PATH`를 넣는다. C
 
 ## 주석 금지
 
-Artisan 코드에는 주석을 두지 않는다. 쓸모없는 주석만 골라 막는 일은 린트로 할 수 없으므로, 린트는 모든 주석을 막는다. 코드에 없는 정보(왜 이렇게 했는지, 함정)는 다음 가운데 맞는 곳에 둔다.
+직접 작성한 코드와 설정에는 설명 주석을 두지 않는다. 동작은 이름과 테스트로 표현하고, 선택한 이유와 주의할 점은 [설계 메모](../design/README.md)에 적는다. 여러 기능에 걸치거나 되돌리기 어려운 결정은 [ADR](../adr/)로 남긴다. 동작이나 결정이 바뀌면 해당 문서도 같은 변경에서 고친다.
 
-- 이름: 변수, 함수, 상수, 타입
-- 테스트 이름: 동작과 함정은 테스트가 말하게 한다
-- `docs/design/`의 설계 메모, `docs/adr/`의 ADR
-- 커밋 메시지
-- Rust 린트를 끌 때는 `#[expect(lint, reason = "…")]`의 `reason`
+`scripts/check.sh comments`는 [xtask 검사](../../xtask/src/comments.rs), 각 패키지의 린트, [oxlint 규칙](../../packages/lint/artisan.js) 테스트를 실행한다. 커밋 전 `quick`과 CI 양쪽에 포함된다. `xtask`의 단위 테스트는 `scripts/check.sh test`에 포함된다.
 
-| 언어 | 막는 것 | 검사 |
+| 대상 | 막는 주석 | 검사 도구 |
 | --- | --- | --- |
-| Rust | `//`, `///`, `//!`, `/* */` | `cargo xtask no-comments` (`ra-ap-rustc_lexer`) |
-| TS, TSX, JS (`apps/studio/`, `apps/server/assets/`, `packages/lint/`) | `//`, `/* */`, JSDoc, JSX의 `{/* */}` | `pnpm -r run lint` (oxlint와 `packages/lint/artisan.js`) |
-| CSS | `/* */` | `cargo xtask no-comments` |
-| HTML, askama 템플릿 | `{# #}`, `<!-- -->` | `cargo xtask no-comments` |
-| SQL | `--`, `/* */` | `cargo xtask no-comments` |
+| Rust | 줄 주석, 블록 주석, 문서 주석 | xtask |
+| JS, JSX, TS, TSX | 줄 주석, 블록 주석, JSDoc, JSX 주석, `@ts-expect-error`, 세 빗금 참조 | oxlint |
+| CSS | `/* */` | xtask |
+| HTML, Askama | `{# #}`, `<!-- -->` | xtask |
+| 새 SQL 파일 | `--`, `/* */` | xtask |
 
-검사하지 않는 것:
+oxlint는 `apps/studio`, `apps/server`, `packages/lint`에서 실행한다. `eslint-disable`은 주석으로 보고한다. oxlint 자체를 끄는 `oxlint-disable`은 규칙을 우회할 수 있어 리뷰에서 확인한다. 셸 스크립트, Git 훅과 설정 파일도 설명은 문서에 남기되 별도 린트를 두지 않는다.
 
-- 생성물: `apps/studio/src/shared/api/types/`(ts-rs), `apps/server/static/`(공개 페이지 CSS 빌드 결과), `.sqlx/`
-- 받은 그대로 두는 글꼴 배포 파일: `apps/server/fonts/`. 배포처의 CSS에 주석이 있다.
-- 이미 합친 마이그레이션: 고치면 sqlx 체크섬이 바뀐다. 목록은 `xtask/src/comments.rs`의 `MERGED_MIGRATIONS`다. 새로 더하는 마이그레이션은 검사한다.
-- TS의 지시 주석: `// @ts-expect-error`, `eslint-disable…`, `eslint-enable…`, `/// <reference …>`
-- Rust 파일 첫 줄의 `#!`
-- 설정 파일과 셸 스크립트: toml, yml, json, sh
+도입 당시 관리 화면의 TypeScript 7.0을 typescript-eslint 8.x가 지원하지 않아 oxlint를 택했다. oxlint는 TypeScript 패키지 없이 TS와 TSX를 파싱하고 ESLint와 같은 규칙 API(`context.sourceCode.getAllComments()`)를 제공한다.
 
-빈틈: 템플릿 안 `<script>`, `<style>` 속의 JS·CSS 주석과, Rust 문자열 속 SQL 주석은 보지 않는다. 지금은 둘 다 없다.
+### 보존하는 파일과 검사 범위
 
-TS 린트가 ESLint가 아니라 oxlint인 까닭: 관리 화면은 TypeScript 7.0을 쓰는데, typescript-eslint 8.x는 아직 `typescript <6.1`만 받는다. oxlint는 TypeScript 패키지 없이 TS와 TSX를 파싱하고 ESLint와 같은 규칙 API(`context.sourceCode.getAllComments()`)를 받는다. typescript-eslint가 TypeScript 7을 받게 되면 같은 규칙 파일을 ESLint로 옮길 수 있다.
+- 생성물인 `apps/studio/src/shared/api/types/`, `apps/server/static/`, `.sqlx/`, `Cargo.lock`, `pnpm-lock.yaml`과 외부 글꼴 배포 파일인 `apps/server/fonts/`는 원본을 유지한다.
+- 이미 합친 SQL 마이그레이션 중 주석이 있던 파일은 SQLx 체크섬을 보존한다. 고정 목록은 `xtask/src/comments.rs`의 `MERGED_MIGRATIONS`다. 새 파일은 검사한다.
+- Rust와 셸의 첫 줄 실행기 지정, Rust의 `#[expect(..., reason = "…")]`처럼 도구가 읽는 문법은 유지한다.
+- 다른 언어의 문자열이나 데이터로 들어간 코드까지 다시 파싱하지 않는다. 예를 들어 Rust 문자열 안의 SQL, 템플릿의 인라인 JS·CSS, YAML의 여러 줄 셸 명령은 해당 언어의 주석 검사 대상에서 빠진다.
 
 ## 구조 검사
 

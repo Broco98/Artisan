@@ -1,11 +1,3 @@
-const directives = [
-  (comment) => /^\s*@ts-expect-error\b/.test(comment.value),
-  (comment) => /^\s*eslint-(disable|enable)\b/.test(comment.value),
-  (comment) => comment.type === 'Line' && /^\/\s*<reference\s/.test(comment.value),
-]
-
-const isDirective = (comment) => directives.some((matches) => matches(comment))
-
 const noComments = {
   meta: {
     type: 'problem',
@@ -19,9 +11,7 @@ const noComments = {
     return {
       Program() {
         for (const comment of context.sourceCode.getAllComments()) {
-          if (!isDirective(comment)) {
-            context.report({ loc: comment.loc, messageId: 'comment' })
-          }
+          context.report({ loc: comment.loc, messageId: 'comment' })
         }
       },
     }
