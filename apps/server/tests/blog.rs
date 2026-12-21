@@ -18,11 +18,11 @@ async fn 블로그를_하나_더_만들어도_각_주인은_자기_블로그만_
 
     assert_eq!(
         broco_me.json(),
-        json!({ "blog_name": BLOG_NAME, "blog_description": BLOG_DESCRIPTION })
+        json!({ "public_url": "http://localhost:3000", "blog_name": BLOG_NAME, "blog_description": BLOG_DESCRIPTION })
     );
     assert_eq!(
         other_me.json(),
-        json!({ "blog_name": other.name, "blog_description": other.description })
+        json!({ "public_url": "http://localhost:3000", "blog_name": other.name, "blog_description": other.description })
     );
 }
 
@@ -64,6 +64,6 @@ async fn 서버를_다시_띄우면_블로그를_새로_만들지_않고_이름�
     );
     assert_eq!(
         reply.json(),
-        json!({ "blog_name": "새 이름", "blog_description": "새 소개" })
+        json!({ "public_url": "http://localhost:3000", "blog_name": "새 이름", "blog_description": "새 소개" })
     );
 }

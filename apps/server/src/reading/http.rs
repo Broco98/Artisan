@@ -635,13 +635,16 @@ fn server_error_page() -> Response {
         .into_response()
 }
 
-async fn cover(Path(name): Path<String>) -> Response {
-    let svg = match name.as_str() {
-        "sea.svg" => include_str!("../../static/covers/sea.svg"),
-        "forest.svg" => include_str!("../../static/covers/forest.svg"),
-        "lake.svg" => include_str!("../../static/covers/lake.svg"),
-        "sunset.svg" => include_str!("../../static/covers/sunset.svg"),
-        _ => return StatusCode::NOT_FOUND.into_response(),
-    };
-    ([(header::CONTENT_TYPE, "image/svg+xml")], svg).into_response()
+async fn cover(
+    State(state): State<AppState>,
+    RequestBlog(blog): RequestBlog,
+    path: Result<Path<String>, PathRejection>,
+) -> Response {
+    match path
+        .ok()
+        .and_then(|Path(name)| crate::posts::preset_svg(&format!("/covers/{name}")))
+    {
+        Some(svg) => ([(header::CONTENT_TYPE, "image/svg+xml")], svg).into_response(),
+        None => not_found_page(&state, blog).await,
+    }
 }

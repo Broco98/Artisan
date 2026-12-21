@@ -32,5 +32,6 @@
 
 - 관리 화면은 서버 API를 `apps/studio/src/shared/api/client.ts`의 `api()`로만 부른다. 요청·응답 타입은 ts-rs가 만든 `apps/studio/src/shared/api/types/`에서 가져오고 손으로 쓰지 않는다.
 - FormData 본문(그림 올리기)에는 Content-Type을 넣지 않는다. 브라우저가 multipart boundary와 함께 넣는다.
+- 로그인과 `GET /api/me` 응답은 `ARTISAN_PUBLIC_URL`에서 끝의 빗금을 뺀 `public_url`을 포함한다. 관리 화면의 내 블로그, 현재 발행본 보기, 공유용 링크는 이 주소를 기준으로 만든다. Vite에서 관리 화면을 열어도 공개 글의 주소는 같다.
 - 관리 화면은 `/admin/` 아래에서 나온다. 그래서 앱은 API를 `/api/…` 절대 경로로 부른다. 상대 경로로 부르면 `/admin/api/…`가 된다.
 - 개발할 때는 Vite 개발 서버의 `http://localhost:5173/admin/`을 연다. Vite가 `/api`와 `/media`를 Rust 서버(`ARTISAN_SERVER`, 기본 `http://127.0.0.1:3000`)로 넘기므로 세션 쿠키가 같은 출처로 오간다. `.env`의 `ARTISAN_LISTEN`을 바꾸면 `ARTISAN_SERVER`도 맞춘다.

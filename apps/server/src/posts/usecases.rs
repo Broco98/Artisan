@@ -102,11 +102,9 @@ pub async fn update(
     let document = content::parse(&edit.body).map_err(PostError::InvalidBody)?;
     let mut tx = pool.begin().await?;
     lock_seen(&mut tx, blog, id, seen_version).await?;
-    if let Some(file) = edit
-        .cover
-        .as_deref()
-        .and_then(crate::image_file::ImageFile::from_url)
-        && !images::has_file(&mut tx, blog, &file).await?
+    let cover = domain::uploaded_cover(edit.cover.as_deref())?;
+    if let Some(file) = &cover
+        && !images::has_file(&mut tx, blog, file).await?
     {
         return Err(PostRefusal::InvalidCover.into());
     }
@@ -131,7 +129,7 @@ pub async fn update(
         &mut tx,
         blog,
         ImageUser::PostBody(id),
-        &post_images(&document, edit.cover.as_deref())?,
+        &domain::post_images(&document, cover),
     )
     .await?;
     tx.commit().await?;
@@ -147,18 +145,14 @@ pub async fn publish(
 ) -> Result<Post, PostError> {
     let mut tx = pool.begin().await?;
     let post = lock_seen(&mut tx, blog, id, seen_version).await?;
-    let publication = domain::publication(&post, clock.today())?;
+    let document = content::parse(&post.body)
+        .map_err(|e| PostError::Broken(format!("글 {id}의 본문: {e}")))?;
+    let publication = domain::publication(&post, &document, clock.today())?;
+    let cover = domain::uploaded_cover(post.cover.as_deref())?;
     let number = match publication.number {
         PostNumber::Kept(number) => number,
         PostNumber::Next => blog::take_post_number(&mut *tx, blog).await?,
     };
-    let document = content::parse(&post.body)
-        .map_err(|e| PostError::Broken(format!("글 {id}의 본문: {e}")))?;
-    if post.title.trim().is_empty()
-        || (document.search_text().trim().is_empty() && document.images().is_empty())
-    {
-        return Err(PostRefusal::MissingContent.into());
-    }
     let published_before = store::published_text(&mut *tx, blog, id).await?;
     let published_blocks_before = published_before
         .as_ref()
@@ -178,7 +172,7 @@ pub async fn publish(
         &mut tx,
         blog,
         ImageUser::PostPublished(id),
-        &post_images(&document, post.cover.as_deref())?,
+        &domain::post_images(&document, cover),
     )
     .await?;
     writing_records::record_publish(
@@ -252,25 +246,6 @@ pub async fn release_category(
     store::clear_category(&mut *conn, blog, category_id).await?;
     store::clear_private_published_category(&mut *conn, blog, category_id).await?;
     Ok(CategoryRelease::Released)
-}
-
-fn post_images(
-    document: &content::Document,
-    cover: Option<&str>,
-) -> Result<Vec<crate::image_file::ImageFile>, PostError> {
-    let mut files = document.images();
-    if let Some(url) = cover
-        && !matches!(
-            url,
-            "/covers/sea.svg" | "/covers/lake.svg" | "/covers/sunset.svg" | "/covers/forest.svg"
-        )
-    {
-        let file = crate::image_file::ImageFile::from_url(url).ok_or(PostRefusal::InvalidCover)?;
-        if !files.contains(&file) {
-            files.push(file);
-        }
-    }
-    Ok(files)
 }
 
 pub fn preview(body: &serde_json::Value) -> Result<(String, u32), PostError> {

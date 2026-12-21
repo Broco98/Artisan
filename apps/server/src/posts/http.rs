@@ -24,6 +24,7 @@ pub fn router() -> Router<AppState> {
     Router::new()
         .route("/posts", get(list).post(create))
         .route("/posts/preview", post(preview))
+        .route("/posts/covers", get(covers))
         .route("/posts/{id}", get(read).put(update).delete(remove))
         .route("/posts/{id}/publish", post(publish))
         .route("/posts/{id}/unpublish", post(unpublish))
@@ -186,6 +187,15 @@ fn api_error(e: PostError) -> ApiError {
         PostError::InvalidBody(_) => ApiError::validation(e.to_string()),
         PostError::Broken(_) | PostError::Storage(_) => ApiError::internal(e),
     }
+}
+
+async fn covers(_owner: Owner) -> Json<Vec<&'static str>> {
+    Json(
+        domain::PRESET_COVERS
+            .iter()
+            .map(|cover| cover.url)
+            .collect(),
+    )
 }
 
 async fn list(

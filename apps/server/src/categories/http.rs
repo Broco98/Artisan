@@ -10,7 +10,7 @@ use ts_rs::TS;
 use uuid::Uuid;
 
 use super::{
-    domain::{self, CategoryNode, CategoryRefusal, MAX_DEPTH},
+    domain::{self, CategoryRefusal, MAX_DEPTH},
     usecases::{self, CategoryError},
 };
 use crate::{
@@ -52,7 +52,7 @@ fn api_error(e: CategoryError) -> ApiError {
     let in_use =
         |reason: &str| ApiError::new(ErrorCode::CategoryInUse, format!("지울 수 없다: {reason}"));
     match e {
-        CategoryError::NotFound => ApiError::not_found(),
+        CategoryError::Refused(CategoryRefusal::NotFound) => ApiError::not_found(),
         CategoryError::Refused(CategoryRefusal::EmptyName) => {
             ApiError::validation("카테고리 이름이 비었다")
         }
@@ -92,26 +92,18 @@ pub struct CategoryTreeNode {
     pub children: Vec<CategoryTreeNode>,
 }
 
-impl CategoryTreeNode {
-    fn build(
-        node: CategoryNode,
-        counts: &std::collections::HashMap<Option<Uuid>, (i64, i64)>,
-    ) -> Self {
-        let CategoryNode { category, children } = node;
-        let children: Vec<_> = children
-            .into_iter()
-            .map(|n| Self::build(n, counts))
-            .collect();
-        let (count, published) = counts.get(&Some(category.id)).copied().unwrap_or_default();
+impl From<domain::OwnerCategory> for CategoryTreeNode {
+    fn from(node: domain::OwnerCategory) -> Self {
+        let category = node.category;
         Self {
             id: category.id,
             number: category.number,
             name: category.name,
             parent_id: category.parent_id,
             created_at: category.created_at,
-            count: count + children.iter().map(|c| c.count).sum::<i64>(),
-            published: published + children.iter().map(|c| c.published).sum::<i64>(),
-            children,
+            count: node.counts.total,
+            published: node.counts.published,
+            children: node.children.into_iter().map(Self::from).collect(),
         }
     }
 }
@@ -132,18 +124,16 @@ pub struct RenameCategoryRequest {
 }
 
 async fn tree(State(state): State<AppState>, owner: Owner) -> Result<Json<CategoryTree>, ApiError> {
-    let nodes = usecases::tree(&state.pool, owner.blog)
-        .await
-        .map_err(ApiError::internal)?;
-    let counts = usecases::counts(&state.pool, owner.blog)
+    let tree = usecases::owner_tree(&state.pool, owner.blog)
         .await
         .map_err(ApiError::internal)?;
     Ok(Json(CategoryTree {
-        total: counts.values().map(|pair| pair.0).sum(),
-        uncategorized: counts.get(&None).map_or(0, |pair| pair.0),
-        categories: nodes
+        total: tree.total,
+        uncategorized: tree.uncategorized,
+        categories: tree
+            .categories
             .into_iter()
-            .map(|n| CategoryTreeNode::build(n, &counts))
+            .map(CategoryTreeNode::from)
             .collect(),
     }))
 }

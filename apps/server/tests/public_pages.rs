@@ -305,6 +305,7 @@ async fn 초안과_없는_번호는_로그인한_주인이_열어도_같은_404_
         "/posts/abc",
         "/posts/",
         "/없는/주소",
+        "/covers/unknown.svg",
     ] {
         for session in [None, Some(&owner)] {
             let call = h.get(path);

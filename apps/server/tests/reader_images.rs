@@ -301,3 +301,35 @@ async fn 등록되지_않은_표지로는_저장할_수_없다(pool: PgPool) {
         assert_ne!(reply.status, StatusCode::CONFLICT);
     }
 }
+
+#[sqlx::test]
+async fn 선택기에_제공한_기본_표지는_모두_저장하고_공개할_수_있다(
+    pool: PgPool,
+) {
+    let h = Harness::new(pool).await;
+    let owner = h.log_in().await;
+    let category = 카테고리(&h, &owner, "사진").await;
+    assert_eq!(
+        h.get("/api/posts/covers").await.status,
+        StatusCode::UNAUTHORIZED
+    );
+    let reply = h.get("/api/posts/covers").session(&owner).await;
+    assert_eq!(reply.status, StatusCode::OK);
+    let covers = reply.json();
+    let urls = covers.as_array().unwrap();
+    assert!(!urls.is_empty());
+    let mut post = 새_초안(&h, &owner).await;
+    for url in urls {
+        let path = url.as_str().unwrap();
+        assert!(path.starts_with("/covers/"));
+        let edit = json!({ "title":"기본 표지", "category_id":category, "body":글자_본문(5), "cover":path });
+        let saved = 글을_저장한다(&h, &owner, &post, edit).await;
+        assert_eq!(saved.status, StatusCode::OK, "{}", saved.text());
+        post = 발행한다(&h, &owner, &saved.json()).await;
+        assert_eq!(post["cover"], path);
+        let image = h.get(path).await;
+        assert_eq!(image.status, StatusCode::OK);
+        assert_eq!(image.headers[header::CONTENT_TYPE], "image/svg+xml");
+        assert!(image.text().contains("<svg"));
+    }
+}

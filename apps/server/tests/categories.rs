@@ -560,3 +560,63 @@ async fn 순서와_부모를_함께_바꾸고_깊이_위반과_순환은_거절�
         assert_eq!(트리(&h, &owner).await, tree);
     }
 }
+
+#[sqlx::test]
+async fn 카테고리별_글_수는_편집본과_발행본의_경로를_따로_합산한다(
+    pool: PgPool,
+) {
+    let h = Harness::new(pool).await;
+    let owner = h.log_in().await;
+    let study = 카테고리(&h, &owner, "공부").await;
+    let child = 하위_카테고리(&h, &owner, "개발", &study).await;
+    let work = 카테고리(&h, &owner, "작업").await;
+    let published = 본문을_쓴_공개_글(&h, &owner, &child, 20).await;
+    let moved = 저장한다(&h, &owner, &published, json!(work)).await;
+    assert_eq!(moved.status, StatusCode::OK);
+    let private = 새_초안(&h, &owner).await;
+    let saved = 저장한다(&h, &owner, &private, json!(child)).await;
+    assert_eq!(saved.status, StatusCode::OK);
+    새_초안(&h, &owner).await;
+
+    let tree = h.get("/api/categories").session(&owner).await.json();
+    assert_eq!(tree["total"], 3);
+    assert_eq!(tree["uncategorized"], 1);
+    let roots = &tree["categories"];
+    assert_eq!(roots[0]["count"], 1);
+    assert_eq!(roots[0]["published"], 1);
+    assert_eq!(roots[0]["children"][0]["count"], 1);
+    assert_eq!(roots[0]["children"][0]["published"], 1);
+    assert_eq!(roots[1]["count"], 1);
+    assert_eq!(roots[1]["published"], 0);
+
+    let published_again = 발행한다(&h, &owner, &moved.json()).await;
+    assert_eq!(published_again.status, StatusCode::OK);
+    let after = 트리(&h, &owner).await;
+    assert_eq!(after[0]["published"], 0);
+    assert_eq!(after[0]["children"][0]["published"], 0);
+    assert_eq!(after[1]["published"], 1);
+}
+
+#[sqlx::test]
+async fn 이동할_곳에_같은_이름이_있으면_두_가지의_순서를_모두_유지한다(
+    pool: PgPool,
+) {
+    let h = Harness::new(pool).await;
+    let owner = h.log_in().await;
+    let study = 만든다(&h, &owner, "공부", None).await;
+    let work = 만든다(&h, &owner, "작업", None).await;
+    let moving = 만든다(&h, &owner, "개발", Some(&study)).await;
+    만든다(&h, &owner, "디자인", Some(&study)).await;
+    만든다(&h, &owner, "개발", Some(&work)).await;
+    let before = 트리(&h, &owner).await;
+    let reply = h
+        .patch(&format!(
+            "/api/categories/{}/move",
+            moving["id"].as_str().unwrap()
+        ))
+        .session(&owner)
+        .json(json!({"parent_id":work["id"],"position":0}))
+        .await;
+    assert_eq!(reply.error_code(), "validation");
+    assert_eq!(트리(&h, &owner).await, before);
+}

@@ -2,7 +2,7 @@ use chrono::{DateTime, Utc};
 use sqlx::PgExecutor;
 use uuid::Uuid;
 
-use super::domain::Category;
+use super::domain::{Category, CountsByCategory, PostCounts};
 use crate::blog_id::BlogId;
 
 pub async fn list(db: impl PgExecutor<'_>, blog: BlogId) -> sqlx::Result<Vec<Category>> {
@@ -137,15 +137,31 @@ pub async fn order(
     Ok(())
 }
 
-pub struct Counts {
-    pub category_id: Option<Uuid>,
-    pub total: i64,
-    pub published: i64,
+struct CountRow {
+    category_id: Option<Uuid>,
+    total: i64,
+    published: i64,
 }
 
-pub async fn counts(db: impl PgExecutor<'_>, blog: BlogId) -> sqlx::Result<Vec<Counts>> {
-    sqlx::query_as!(Counts,r#"SELECT category_id AS "category_id?",count(*) FILTER (WHERE NOT published) AS "total!",count(*) FILTER (WHERE published) AS "published!" FROM (
+pub async fn counts(db: impl PgExecutor<'_>, blog: BlogId) -> sqlx::Result<CountsByCategory> {
+    let rows = sqlx::query_as!(
+        CountRow,
+        r#"SELECT category_id AS "category_id?",count(*) FILTER (WHERE NOT published) AS "total!",count(*) FILTER (WHERE published) AS "published!" FROM (
     SELECT category_id,false AS published FROM posts WHERE blog_id=$1
     UNION ALL SELECT published_category_id,true FROM posts WHERE blog_id=$1 AND state='public'
-    ) uses GROUP BY category_id"#,blog.as_uuid()).fetch_all(db).await
+    ) uses GROUP BY category_id"#,
+        blog.as_uuid()
+    ).fetch_all(db).await?;
+    Ok(rows
+        .into_iter()
+        .map(|row| {
+            (
+                row.category_id,
+                PostCounts {
+                    total: row.total,
+                    published: row.published,
+                },
+            )
+        })
+        .collect())
 }

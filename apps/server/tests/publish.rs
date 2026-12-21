@@ -445,3 +445,24 @@ async fn 초안에는_고친_내용이_없다(pool: PgPool) {
     assert_eq!(post["number"], Value::Null);
     assert_eq!(post["published_on"], Value::Null);
 }
+
+#[sqlx::test]
+async fn 제목이나_본문이_비어_있으면_표지가_있어도_이전_발행본이_남는다(
+    pool: PgPool,
+) {
+    let h = Harness::new(pool).await;
+    let owner = h.log_in().await;
+    let category = 카테고리(&h, &owner, "개발").await;
+    let mut post = 본문을_쓴_공개_글(&h, &owner, &category, 7).await;
+    let original = h.get("/posts/1").await.text();
+    let presets = h.get("/api/posts/covers").session(&owner).await.json();
+    for (title, body) in [("  ", 본문("보이면 안 됨")), ("바꾼 제목", 본문("   "))] {
+        let edit = json!({ "title":title, "body":body, "cover":presets[0] });
+        let saved = 글을_저장한다(&h, &owner, &post, edit).await;
+        assert_eq!(saved.status, StatusCode::OK, "{}", saved.text());
+        post = saved.json();
+        let refused = 발행한다(&h, &owner, &post).await;
+        assert_eq!(refused.error_code(), "validation");
+        assert_eq!(h.get("/posts/1").await.text(), original);
+    }
+}

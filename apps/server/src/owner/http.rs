@@ -44,6 +44,21 @@ pub struct LoginRequest {
 pub struct Me {
     pub blog_name: String,
     pub blog_description: String,
+    pub public_url: String,
+}
+
+async fn owner_profile(
+    state: &AppState,
+    blog: crate::blog_id::BlogId,
+) -> Result<Json<Me>, ApiError> {
+    let profile = blog::profile(&state.pool, blog)
+        .await
+        .map_err(ApiError::internal)?;
+    Ok(Json(Me {
+        blog_name: profile.name,
+        blog_description: profile.description,
+        public_url: state.public_url.as_str().trim_end_matches('/').to_owned(),
+    }))
 }
 
 fn api_error(e: OwnerError) -> ApiError {
@@ -61,13 +76,7 @@ fn api_error(e: OwnerError) -> ApiError {
 }
 
 pub async fn me(State(state): State<AppState>, owner: Owner) -> Result<Json<Me>, ApiError> {
-    let profile = blog::profile(&state.pool, owner.blog)
-        .await
-        .map_err(ApiError::internal)?;
-    Ok(Json(Me {
-        blog_name: profile.name,
-        blog_description: profile.description,
-    }))
+    owner_profile(&state, owner.blog).await
 }
 
 pub async fn log_out(
@@ -115,15 +124,9 @@ pub async fn log_in(
     )
     .await
     .map_err(api_error)?;
-    let profile = blog::profile(&state.pool, blog)
-        .await
-        .map_err(ApiError::internal)?;
     Ok((
         jar.add(session_cookie(token, state.secure_cookies)),
-        Json(Me {
-            blog_name: profile.name,
-            blog_description: profile.description,
-        }),
+        owner_profile(&state, blog).await?,
     ))
 }
 

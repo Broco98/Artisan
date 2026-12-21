@@ -13,8 +13,6 @@ use crate::{
 
 #[derive(Debug, thiserror::Error)]
 pub enum CategoryError {
-    #[error("카테고리가 없다")]
-    NotFound,
     #[error("받지 않는다: {0:?}")]
     Refused(CategoryRefusal),
     #[error(transparent)]
@@ -44,7 +42,7 @@ pub async fn create(
     store::lock_tree(&mut *tx, blog).await?;
     if let Some(parent) = parent_id {
         let all = store::list(&mut *tx, blog).await?;
-        let parent_depth = domain::depth(&all, parent).ok_or(CategoryError::NotFound)?;
+        let parent_depth = domain::depth(&all, parent).ok_or(CategoryRefusal::NotFound)?;
         domain::may_add_under(parent_depth)?;
     }
     let created = store::insert(&mut *tx, blog, name, parent_id, clock.now())
@@ -72,7 +70,7 @@ pub async fn rename(
     store::rename(pool, blog, id, name)
         .await
         .map_err(name_taken)?
-        .ok_or(CategoryError::NotFound)
+        .ok_or(CategoryRefusal::NotFound.into())
 }
 
 pub async fn delete(pool: &PgPool, blog: BlogId, id: Uuid) -> Result<(), CategoryError> {
@@ -80,7 +78,7 @@ pub async fn delete(pool: &PgPool, blog: BlogId, id: Uuid) -> Result<(), Categor
     store::lock_tree(&mut *tx, blog).await?;
     let _locked_against_new_children_and_posts = store::lock_for_delete(&mut *tx, blog, id)
         .await?
-        .ok_or(CategoryError::NotFound)?;
+        .ok_or(CategoryRefusal::NotFound)?;
     if store::has_children(&mut *tx, blog, id).await? {
         return Err(CategoryRefusal::HasChildren.into());
     }
@@ -102,48 +100,17 @@ pub async fn move_category(
     let mut tx = pool.begin().await?;
     store::lock_tree(&mut *tx, blog).await?;
     let all = store::list(&mut *tx, blog).await?;
-    let current = all
-        .iter()
-        .find(|c| c.id == id)
-        .ok_or(CategoryError::NotFound)?;
-    if let Some(target) = parent {
-        let depth = domain::depth(&all, target).ok_or(CategoryError::NotFound)?;
-        if target == id || all.iter().any(|c| c.parent_id == Some(id)) {
-            return Err(CategoryRefusal::TooDeep.into());
-        }
-        domain::may_add_under(depth)?;
-    }
-    let siblings = |parent| {
-        all.iter()
-            .filter(|c| c.id != id && c.parent_id == parent)
-            .map(|c| c.id)
-            .collect::<Vec<_>>()
-    };
-    let mut ordered = siblings(parent);
-    ordered.insert(position.min(ordered.len()), id);
-    store::order(&mut *tx, blog, parent, &ordered)
-        .await
-        .map_err(name_taken)?;
-    if current.parent_id != parent {
-        store::order(
-            &mut *tx,
-            blog,
-            current.parent_id,
-            &siblings(current.parent_id),
-        )
-        .await?;
+    for change in domain::move_category(&all, id, parent, position)? {
+        store::order(&mut *tx, blog, change.parent_id, &change.ids)
+            .await
+            .map_err(name_taken)?;
     }
     tx.commit().await?;
     Ok(())
 }
 
-pub async fn counts(
-    pool: &PgPool,
-    blog: BlogId,
-) -> sqlx::Result<std::collections::HashMap<Option<Uuid>, (i64, i64)>> {
-    Ok(store::counts(pool, blog)
-        .await?
-        .into_iter()
-        .map(|row| (row.category_id, (row.total, row.published)))
-        .collect())
+pub async fn owner_tree(pool: &PgPool, blog: BlogId) -> sqlx::Result<domain::OwnerTree> {
+    let nodes = tree(pool, blog).await?;
+    let counts = store::counts(pool, blog).await?;
+    Ok(domain::owner_tree(nodes, counts))
 }

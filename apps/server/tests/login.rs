@@ -112,6 +112,30 @@ async fn 로그인한_주인은_자기_블로그의_이름과_소개를_본다(p
     assert_eq!(reply.status, StatusCode::OK, "{}", reply.text());
     assert_eq!(
         reply.json(),
-        json!({ "blog_name": BLOG_NAME, "blog_description": BLOG_DESCRIPTION })
+        json!({ "public_url": "http://localhost:3000", "blog_name": BLOG_NAME, "blog_description": BLOG_DESCRIPTION })
     );
+}
+
+#[sqlx::test]
+async fn 로그인과_주인_조회에서_동일한_블로그_공개_주소를_받는다(
+    pool: PgPool,
+) {
+    let h = Harness::with(
+        pool,
+        Setup {
+            public_url: "https://blog.example.com/notes/".into(),
+            ..Setup::default()
+        },
+    )
+    .await;
+    let session = h
+        .post("/api/session")
+        .json(json!({ "password": PASSWORD }))
+        .await;
+    let owner = h.log_in().await;
+    let me = h.get("/api/me").session(&owner).await;
+    for reply in [session, me] {
+        assert_eq!(reply.status, StatusCode::OK);
+        assert_eq!(reply.json()["public_url"], "https://blog.example.com/notes");
+    }
 }
