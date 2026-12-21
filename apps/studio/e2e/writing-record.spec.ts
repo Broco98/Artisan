@@ -26,9 +26,11 @@ async function legendColors(page: Page) {
 
 test('휴대폰에서는 글쓰기 기록만 옆으로 밀리고 페이지는 넘치지 않으며 처음에는 오늘 쪽이 보인다', async ({ page }) => {
   await page.goto('/')
+  await page.locator('details.record-fold summary').click()
   const scroller = page.locator('[data-record-scroll]')
   await expect(page.locator('main .blog-info dd')).toHaveCount(6)
 
+  await scroller.scrollIntoViewIfNeeded()
   const state = await scrollState(scroller)
   expect(state.hidden).toBeGreaterThan(0)
   expect(state.left).toBeGreaterThanOrEqual(state.hidden - 1)
@@ -42,6 +44,7 @@ test('자바스크립트를 끈 브라우저에서도 숫자와 칸이 다 있�
   const reader = await noScript.newPage()
 
   await reader.goto('/')
+  await reader.locator('details.record-fold summary').click()
 
   await expect(reader.locator('main .blog-info dd')).toHaveCount(6)
   expect(await reader.locator('.record-cells i').count()).toBeGreaterThanOrEqual(365)
@@ -53,10 +56,12 @@ test('자바스크립트를 끈 브라우저에서도 숫자와 칸이 다 있�
 test('어두운 테마에서는 칸과 발행한 날의 점이 어두운 바탕에 맞는 색이 된다', async ({ page }) => {
   await page.emulateMedia({ colorScheme: 'light' })
   await page.goto('/')
+  await page.locator('details.record-fold summary').click()
   const light = await legendColors(page)
   expect(light).toEqual({ cell: LIGHT_ACCENT, dot: LIGHT_DOT })
 
   await page.emulateMedia({ colorScheme: 'dark' })
   await page.goto('/')
+  await page.locator('details.record-fold summary').click()
   expect(await legendColors(page)).toEqual({ cell: DARK_ACCENT, dot: DARK_DOT })
 })

@@ -1,0 +1,164 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT p.id,p.state AS \"state: PostState\",p.title,p.updated_at,p.created_at,p.number,p.has_changes,p.category_id,p.cover,p.body\n        FROM posts p\n        LEFT JOIN categories c ON c.blog_id=p.blog_id AND c.id=p.category_id\n        LEFT JOIN categories parent ON parent.blog_id=p.blog_id AND parent.id=c.parent_id\n        WHERE p.blog_id=$1 AND ($2::post_state IS NULL OR p.state=$2)\n        AND ($3::uuid IS NULL OR p.category_id=$3 OR c.parent_id=$3)\n        AND (NOT $4 OR p.category_id IS NULL)\n        AND ($5='' OR strpos(lower(concat_ws(' ',p.title,p.search_text,parent.name,c.name)),lower($5))>0)\n        ORDER BY CASE WHEN $6 THEN p.created_at END ASC, CASE WHEN $6 THEN p.id END ASC, p.created_at DESC, p.id DESC\n        LIMIT 21 OFFSET $7",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "posts",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "state: PostState",
+        "type_info": {
+          "Custom": {
+            "name": "post_state",
+            "kind": {
+              "Enum": [
+                "draft",
+                "public",
+                "private"
+              ]
+            }
+          }
+        },
+        "origin": {
+          "Table": {
+            "table": "posts",
+            "name": "state"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "title",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "posts",
+            "name": "title"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "updated_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "posts",
+            "name": "updated_at"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "created_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "posts",
+            "name": "created_at"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "number",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "posts",
+            "name": "number"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "has_changes",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "posts",
+            "name": "has_changes"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "category_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "posts",
+            "name": "category_id"
+          }
+        }
+      },
+      {
+        "ordinal": 8,
+        "name": "cover",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "posts",
+            "name": "cover"
+          }
+        }
+      },
+      {
+        "ordinal": 9,
+        "name": "body",
+        "type_info": "Jsonb",
+        "origin": {
+          "Table": {
+            "table": "posts",
+            "name": "body"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        {
+          "Custom": {
+            "name": "post_state",
+            "kind": {
+              "Enum": [
+                "draft",
+                "public",
+                "private"
+              ]
+            }
+          }
+        },
+        "Uuid",
+        "Bool",
+        "Text",
+        "Bool",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+      false,
+      true,
+      true,
+      false
+    ]
+  },
+  "hash": "a261cf201b3ff610fdd5cc5afa3aa751084954a3e9cc92c5719cc382d30c1762"
+}

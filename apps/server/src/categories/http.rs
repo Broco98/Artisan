@@ -22,6 +22,7 @@ use crate::{
 pub fn router() -> Router<AppState> {
     Router::new()
         .route("/categories", get(tree).post(create))
+        .route("/categories/{id}/move", patch(move_category))
         .route("/categories/{id}", patch(rename).delete(remove))
 }
 
@@ -73,12 +74,16 @@ fn api_error(e: CategoryError) -> ApiError {
 #[derive(Debug, Serialize, TS)]
 #[ts(export)]
 pub struct CategoryTree {
+    pub total: i64,
+    pub uncategorized: i64,
     pub categories: Vec<CategoryTreeNode>,
 }
 
 #[derive(Debug, Serialize, TS)]
 #[ts(export)]
 pub struct CategoryTreeNode {
+    pub count: i64,
+    pub published: i64,
     pub id: Uuid,
     pub number: i64,
     pub name: String,
@@ -87,16 +92,26 @@ pub struct CategoryTreeNode {
     pub children: Vec<CategoryTreeNode>,
 }
 
-impl From<CategoryNode> for CategoryTreeNode {
-    fn from(node: CategoryNode) -> Self {
+impl CategoryTreeNode {
+    fn build(
+        node: CategoryNode,
+        counts: &std::collections::HashMap<Option<Uuid>, (i64, i64)>,
+    ) -> Self {
         let CategoryNode { category, children } = node;
+        let children: Vec<_> = children
+            .into_iter()
+            .map(|n| Self::build(n, counts))
+            .collect();
+        let (count, published) = counts.get(&Some(category.id)).copied().unwrap_or_default();
         Self {
             id: category.id,
             number: category.number,
             name: category.name,
             parent_id: category.parent_id,
             created_at: category.created_at,
-            children: children.into_iter().map(Self::from).collect(),
+            count: count + children.iter().map(|c| c.count).sum::<i64>(),
+            published: published + children.iter().map(|c| c.published).sum::<i64>(),
+            children,
         }
     }
 }
@@ -120,8 +135,16 @@ async fn tree(State(state): State<AppState>, owner: Owner) -> Result<Json<Catego
     let nodes = usecases::tree(&state.pool, owner.blog)
         .await
         .map_err(ApiError::internal)?;
+    let counts = usecases::counts(&state.pool, owner.blog)
+        .await
+        .map_err(ApiError::internal)?;
     Ok(Json(CategoryTree {
-        categories: nodes.into_iter().map(CategoryTreeNode::from).collect(),
+        total: counts.values().map(|pair| pair.0).sum(),
+        uncategorized: counts.get(&None).map_or(0, |pair| pair.0),
+        categories: nodes
+            .into_iter()
+            .map(|n| CategoryTreeNode::build(n, &counts))
+            .collect(),
     }))
 }
 
@@ -160,6 +183,25 @@ async fn remove(
     Path(id): Path<Uuid>,
 ) -> Result<StatusCode, ApiError> {
     usecases::delete(&state.pool, owner.blog, id)
+        .await
+        .map_err(api_error)?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+#[derive(Deserialize, TS)]
+#[ts(export)]
+pub struct MoveCategoryRequest {
+    pub parent_id: Option<Uuid>,
+    pub position: usize,
+}
+
+async fn move_category(
+    State(state): State<AppState>,
+    owner: Owner,
+    Path(id): Path<Uuid>,
+    Json(req): Json<MoveCategoryRequest>,
+) -> Result<StatusCode, ApiError> {
+    usecases::move_category(&state.pool, owner.blog, id, req.parent_id, req.position)
         .await
         .map_err(api_error)?;
     Ok(StatusCode::NO_CONTENT)

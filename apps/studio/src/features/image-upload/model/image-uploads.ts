@@ -3,8 +3,12 @@ import type { EditorState } from '@tiptap/pm/state'
 import { Plugin, PluginKey } from '@tiptap/pm/state'
 import { Decoration, DecorationSet } from '@tiptap/pm/view'
 import type { UploadedImage } from '@/shared/api'
-import { uploadImage } from '../api/upload-image'
+import { uploadImage as sendImage } from '../api/upload-image'
 import { shrinkImage } from '../lib/shrink-image'
+
+export async function uploadImage(file: File) {
+  return sendImage(await shrinkImage(file))
+}
 
 type Action = { add: { id: number; pos: number }[] } | { remove: number }
 
@@ -93,7 +97,7 @@ export async function uploadImages(editor: Editor, files: File[], { at, node, on
     const id = ids[i]
     let image: UploadedImage | null = null
     try {
-      image = await uploadImage(await shrinkImage(file))
+      image = await uploadImage(file)
     } catch (e) {
       onError(e)
     }

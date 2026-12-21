@@ -388,3 +388,25 @@
     display: none;
   }
 }
+
+.article-cover {
+  display: block;
+  width: 100%;
+  aspect-ratio: 4.25;
+  object-fit: cover;
+  border-radius: 14px;
+  margin-bottom: 28px;
+}
+
+.record-fold {
+  margin-top: 3rem;
+  font-size: 0.9rem;
+}
+
+.record-fold summary {
+  cursor: pointer;
+}
+
+@media (max-width: 760px) {
+  .article-cover { aspect-ratio: 3.25; }
+}

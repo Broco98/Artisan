@@ -6,7 +6,7 @@ async function logIn(page: Page) {
   await page.goto('/admin/login')
   await page.getByLabel(ko.login.password).fill(E2E.password)
   await page.getByRole('button', { name: ko.login.submit }).click()
-  await expect(page).toHaveURL(/\/admin\/$/)
+  await expect(page).toHaveURL(/\/admin\/posts$/)
 }
 
 async function hideTab(page: Page) {
@@ -21,8 +21,7 @@ test('주인은 새 글을 쓰고, 자동 저장을 기다리지 않고 탭을 �
   context,
 }) => {
   await logIn(page)
-  await page.getByRole('link', { name: ko.admin.posts }).click()
-  await page.getByRole('button', { name: ko.posts.new }).click()
+  await page.getByRole('button', { name: ko.posts.new, exact: true }).click()
   await expect(page).toHaveURL(/\/admin\/posts\/[0-9a-f-]{36}$/)
   const address = page.url()
 
@@ -56,14 +55,14 @@ test('주인은 새 글을 쓰고, 자동 저장을 기다리지 않고 탭을 �
   await expect(reopenedBody.locator('p').first()).toHaveText('보통 글 굵은 글 끝')
 
   await reopened.getByRole('link', { name: ko.postEdit.back }).click()
-  const item = reopened.getByRole('link', { name: /E2E 첫 글/ })
+  const item = reopened.getByRole('button', { name: /E2E 첫 글/ })
   await expect(item).toContainText(ko.posts.state.draft)
 })
 
 test('주인은 초안을 확인을 거쳐 지운다', async ({ page }) => {
   await logIn(page)
   await page.goto('/admin/posts')
-  await page.getByRole('button', { name: ko.posts.new }).click()
+  await page.getByRole('button', { name: ko.posts.new, exact: true }).click()
   await page.getByRole('textbox', { name: ko.postEdit.titleLabel, exact: true }).fill('지울 초안')
   await expect(page.getByRole('status')).toHaveText(ko.postEdit.save.saved)
 
@@ -78,5 +77,5 @@ test('주인은 초안을 확인을 거쳐 지운다', async ({ page }) => {
   await page.getByRole('alertdialog').getByRole('button', { name: ko.postEdit.delete.confirm }).click()
   await expect(page).toHaveURL(/\/admin\/posts$/)
   await expect(page.getByRole('heading', { name: ko.posts.title })).toBeVisible()
-  await expect(page.getByRole('link', { name: /지울 초안/ })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: /지울 초안/ })).toHaveCount(0)
 })

@@ -32,9 +32,15 @@ async fn 고쳐서_다시_발행한다(
     공개한다(h, owner, &post).await
 }
 
-async fn 빈_공개_글(h: &Harness, owner: &Session, category: &str) -> Value {
+async fn 한_글자_본문의_공개_글(h: &Harness, owner: &Session, category: &str) -> Value {
     let post = 새_초안(h, owner).await;
-    let reply = 글을_저장한다(h, owner, &post, json!({ "category_id": category })).await;
+    let reply = 글을_저장한다(
+        h,
+        owner,
+        &post,
+        json!({ "category_id": category,"title":"글","body":본문("가") }),
+    )
+    .await;
     assert_eq!(reply.status, StatusCode::OK, "{}", reply.text());
     공개한다(h, owner, &reply.json()).await
 }
@@ -119,14 +125,14 @@ async fn 다시_발행하면_사이의_저장과_상관없이_이전_발행본�
     let owner = h.log_in().await;
     let category = 카테고리(&h, &owner, "개발").await;
     h.clock.set("2026-12-01T10:00:00+09:00");
-    let post = 빈_공개_글(&h, &owner, &category).await;
+    let post = 한_글자_본문의_공개_글(&h, &owner, &category).await;
     h.clock.set(CLOCK_START);
 
-    let post = 고친다(&h, &owner, &post, "", 글자_본문(6_000)).await;
-    let post = 고쳐서_다시_발행한다(&h, &owner, &post, "", 글자_본문(150)).await;
+    let post = 고친다(&h, &owner, &post, "글", 글자_본문(6_000)).await;
+    let post = 고쳐서_다시_발행한다(&h, &owner, &post, "글", 글자_본문(151)).await;
     assert_eq!(그날(&h, "12월 4일").await, 칸("level-1", "글을 썼어요"));
     h.clock.advance(chrono::TimeDelta::hours(3));
-    고쳐서_다시_발행한다(&h, &owner, &post, "", 글자_본문(300)).await;
+    고쳐서_다시_발행한다(&h, &owner, &post, "글", 글자_본문(301)).await;
 
     assert_eq!(그날(&h, "12월 4일").await, 칸("level-2", "글을 썼어요"));
 }
@@ -139,12 +145,12 @@ async fn 날짜는_한국_시간으로_나눠_utc_14시_59분과_15시의_발행
     let owner = h.log_in().await;
     let category = 카테고리(&h, &owner, "개발").await;
     h.clock.set("2026-12-01T10:00:00+09:00");
-    let post = 빈_공개_글(&h, &owner, &category).await;
+    let post = 한_글자_본문의_공개_글(&h, &owner, &category).await;
 
     h.clock.set("2026-12-04T14:59:00Z");
-    let post = 고쳐서_다시_발행한다(&h, &owner, &post, "", 본문("하나")).await;
+    let post = 고쳐서_다시_발행한다(&h, &owner, &post, "글", 본문("하나")).await;
     h.clock.set("2026-12-04T15:00:00Z");
-    고쳐서_다시_발행한다(&h, &owner, &post, "", 본문("하나 둘셋")).await;
+    고쳐서_다시_발행한다(&h, &owner, &post, "글", 본문("하나 둘셋")).await;
 
     assert_eq!(그날(&h, "12월 4일").await, 칸("level-1", "글을 썼어요"));
     assert_eq!(그날(&h, "12월 5일").await, 칸("level-1", "글을 썼어요"));
@@ -227,15 +233,15 @@ async fn 코드_블록과_표_칸과_그림_캡션까지_발행본의_모든_글
     let 캡션 = 2;
     let 모든_블록의_글자 = 머리 + 목록 + 인용과_콜아웃 + 코드 + 표 + 캡션;
     h.clock.set("2026-12-01T10:00:00+09:00");
-    let first = 빈_공개_글(&h, &owner, &category).await;
-    let second = 빈_공개_글(&h, &owner, &category).await;
+    let first = 한_글자_본문의_공개_글(&h, &owner, &category).await;
+    let second = 한_글자_본문의_공개_글(&h, &owner, &category).await;
 
     h.clock.set("2026-12-03T10:00:00+09:00");
-    let body = 모든_블록과_채우는_문단(&image, 299 - 모든_블록의_글자);
-    고쳐서_다시_발행한다(&h, &owner, &first, "", body).await;
+    let body = 모든_블록과_채우는_문단(&image, 299 + 1 - 모든_블록의_글자);
+    고쳐서_다시_발행한다(&h, &owner, &first, "글", body).await;
     h.clock.set(CLOCK_START);
-    let body = 모든_블록과_채우는_문단(&image, 300 - 모든_블록의_글자);
-    고쳐서_다시_발행한다(&h, &owner, &second, "", body).await;
+    let body = 모든_블록과_채우는_문단(&image, 300 + 1 - 모든_블록의_글자);
+    고쳐서_다시_발행한다(&h, &owner, &second, "글", body).await;
 
     assert_eq!(그날(&h, "12월 3일").await, 칸("level-1", "글을 썼어요"));
     assert_eq!(그날(&h, "12월 4일").await, 칸("level-2", "글을 썼어요"));
@@ -319,9 +325,9 @@ async fn 홈에는_요청한_블로그의_글쓰기_기록만_보인다(pool: Pg
     let mine = 카테고리(&h, &owner, "개발").await;
     let theirs = 카테고리(&h, &other.owner, "남의 카테고리").await;
     h.clock.set("2026-12-02T10:00:00+09:00");
-    let their_post = 빈_공개_글(&h, &other.owner, &theirs).await;
+    let their_post = 한_글자_본문의_공개_글(&h, &other.owner, &theirs).await;
     h.clock.set("2026-12-03T10:00:00+09:00");
-    고쳐서_다시_발행한다(&h, &other.owner, &their_post, "", 글자_본문(10)).await;
+    고쳐서_다시_발행한다(&h, &other.owner, &their_post, "글", 글자_본문(10)).await;
     h.clock.set(CLOCK_START);
 
     본문을_쓴_공개_글(&h, &owner, &mine, 10).await;
@@ -352,12 +358,12 @@ async fn 칸은_그날_쓴_양이_300자_1500자_5000자를_넘을_때마다_한
     h.clock.set("2026-11-27T10:00:00+09:00");
     let mut posts = Vec::new();
     for _ in days {
-        posts.push(빈_공개_글(&h, &owner, &category).await);
+        posts.push(한_글자_본문의_공개_글(&h, &owner, &category).await);
     }
 
     for ((date, _, amount, _), post) in days.iter().zip(&posts) {
         h.clock.set(&format!("{date}T10:00:00+09:00"));
-        고쳐서_다시_발행한다(&h, &owner, post, "", 글자_본문(*amount)).await;
+        고쳐서_다시_발행한다(&h, &owner, post, "글", 글자_본문(*amount + 1)).await;
     }
     h.clock.set(CLOCK_START);
 
@@ -380,7 +386,7 @@ async fn 공개_글을_발행한_날은_점을_찍고_적어도_3단계로_칠�
     본문을_쓴_공개_글(&h, &owner, &category, 5_000).await;
     h.clock.set(CLOCK_START);
     let draft = 새_초안(&h, &owner).await;
-    고친다(&h, &owner, &draft, "", 글자_본문(10)).await;
+    고친다(&h, &owner, &draft, "글", 글자_본문(10)).await;
 
     assert_eq!(
         그날(&h, "12월 1일").await,

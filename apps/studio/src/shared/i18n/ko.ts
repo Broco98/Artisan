@@ -90,8 +90,8 @@ export const ko = {
     },
   },
   posts: {
-    title: '글',
-    new: '새 글',
+    title: '전체 글',
+    new: '글쓰기',
     creating: '만드는 중…',
     empty: '아직 글이 없습니다.',
     untitled: '제목 없음',
@@ -99,9 +99,9 @@ export const ko = {
     number: '{{number}}번 글',
     changed: '고친 내용 있음',
     state: {
-      draft: '초안',
-      public: '공개',
-      private: '비공개',
+      draft: '나만 보기',
+      public: '블로그 공개',
+      private: '나만 보기',
     },
   },
   postEdit: {
@@ -114,7 +114,7 @@ export const ko = {
     notFound: '글을 찾을 수 없습니다.',
     category: {
       label: '카테고리',
-      none: '카테고리 없음',
+      none: '미분류',
     },
     save: {
       pending: '저장하는 중…',
@@ -208,7 +208,7 @@ export const ko = {
     },
     delete: {
       button: '지우기',
-      title: '이 초안을 지울까요?',
+      title: '이 글을 지울까요?',
       privateTitle: '이 비공개 글을 지울까요?',
       description: '지운 글은 되돌릴 수 없습니다.',
       cancel: '취소',

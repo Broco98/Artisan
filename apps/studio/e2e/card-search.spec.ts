@@ -10,11 +10,14 @@ async function logIn(page: Page) {
   await page.goto('/admin/login')
   await page.getByLabel(ko.login.password).fill(E2E.password)
   await page.getByRole('button', { name: ko.login.submit }).click()
-  await expect(page).toHaveURL(/\/admin\/$/)
+  await expect(page).toHaveURL(/\/admin\/posts$/)
 }
 
 function memoOf(text: string) {
-  return { type: 'doc', content: [text ? { type: 'paragraph', content: [{ type: 'text', text }] } : { type: 'paragraph' }] }
+  return {
+    type: 'doc',
+    content: [text ? { type: 'paragraph', content: [{ type: 'text', text }] } : { type: 'paragraph' }],
+  }
 }
 
 async function createCard(page: Page, title: string, tags: string[], memo = ''): Promise<Card> {
@@ -42,7 +45,12 @@ test('카드 목록에서 태그를 골라 거르고, 스크롤하면 이어 받
   const cardCount = CARDS_PER_PAGE + 2
   let first: Card | undefined
   for (let n = 1; n <= cardCount; n++) {
-    const card = await createCard(page, `${thisRun} 카드 ${n}`, n <= 2 ? [many, pair] : [many], n === 1 ? `${memoWord}를 보았다` : '')
+    const card = await createCard(
+      page,
+      `${thisRun} 카드 ${n}`,
+      n <= 2 ? [many, pair] : [many],
+      n === 1 ? `${memoWord}를 보았다` : '',
+    )
     first ??= card
   }
 
@@ -56,7 +64,7 @@ test('카드 목록에서 태그를 골라 거르고, 스크롤하면 이어 받
   await expect(cards).toHaveCount(CARDS_PER_PAGE)
   await expect(cards.first()).toHaveAccessibleName(title(cardCount))
 
-  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight))
+  await cards.last().scrollIntoViewIfNeeded()
   await expect(cards).toHaveCount(cardCount)
   await expect(cards.last()).toHaveAccessibleName(title(1))
 

@@ -12,6 +12,15 @@
 {% if !blog_description.is_empty() %}
 <section class="intro"><p>{{ blog_description }}</p></section>
 {% endif %}
+<section class="home-recent" aria-label="전체 글">
+{% include "post_section_head.html" %}
+{% if list.items.is_empty() %}
+<div class="empty-box">{% call icons::icon("posts", 22) %}{% endcall %}<p>아직 공개한 글이 없어요.</p></div>
+{% else %}
+{% include "post_list.html" %}
+{% endif %}
+</section>
+<details class="record-fold"><summary>블로그 정보와 글쓰기 기록</summary>
 <dl class="blog-info" aria-label="블로그 정보">
 {% for item in blog_info %}<div><dt>{{ item.name }}</dt><dd>{{ item.value }}</dd></div>
 {% endfor %}</dl>
@@ -29,18 +38,6 @@
 <p class="record-legend"><span class="legend-name">글 쓴 날</span> 적음 <i class="level-0"></i><i class="level-1"></i><i class="level-2"></i><i class="level-3"></i><i class="level-4"></i> 많음<span class="legend-gap"></span><i class="level-3 published"></i> 발행한 날</p>
 </div>
 </section>
-<section class="home-recent" aria-labelledby="home-recent-title">
-<div class="home-bar">
-<h2 id="home-recent-title" class="home-title">최근 글</h2>
-{% if frame.total_posts > 0 %}<a class="more-link" href="/posts">전체 글 {{ frame.total_posts }}편 보기{% call icons::icon("chevron-right", 15) %}{% endcall %}</a>{% endif %}
-</div>
-{% if list.items.is_empty() %}
-<div class="empty-box">{% call icons::icon("posts", 22) %}{% endcall %}<p>아직 공개한 글이 없어요.</p></div>
-{% else %}
-<ul class="post-list" data-view="card">
-{% include "post_items.html" %}
-</ul>
-{% endif %}
-</section>
+</details>
 </div>
 {% endblock %}

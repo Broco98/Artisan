@@ -5,6 +5,7 @@ export {
   postQuery,
   postsKey,
   postsQuery,
+  previewPost,
   publishPost,
   unpublishPost,
   updatePost,

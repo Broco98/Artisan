@@ -10,7 +10,7 @@ pub async fn list(db: impl PgExecutor<'_>, blog: BlogId) -> sqlx::Result<Vec<Cat
         Category,
         "SELECT id, number, name, parent_id, created_at
          FROM categories WHERE blog_id = $1
-         ORDER BY number",
+         ORDER BY position, number",
         blog.as_uuid(),
     )
     .fetch_all(db)
@@ -31,8 +31,8 @@ pub async fn insert(
              WHERE id = $1
              RETURNING next_category_number - 1 AS number
          )
-         INSERT INTO categories (id, blog_id, number, name, parent_id, created_at)
-         SELECT $2, $1, next.number, $3, $4, $5 FROM next
+         INSERT INTO categories (id, blog_id, number, name, parent_id, created_at, position)
+         SELECT $2, $1, next.number, $3, $4, $5, next.number FROM next
          RETURNING id, number, name, parent_id, created_at",
         blog.as_uuid(),
         Uuid::now_v7(),
@@ -106,4 +106,46 @@ pub fn is_name_taken(error: &sqlx::Error) -> bool {
         .as_database_error()
         .and_then(|e| e.constraint())
         .is_some_and(|c| c == "categories_sibling_name")
+}
+
+pub async fn lock_tree(db: impl PgExecutor<'_>, blog: BlogId) -> sqlx::Result<()> {
+    sqlx::query!(
+        "SELECT id FROM blogs WHERE id=$1 FOR UPDATE",
+        blog.as_uuid()
+    )
+    .fetch_one(db)
+    .await?;
+    Ok(())
+}
+
+pub async fn order(
+    db: impl PgExecutor<'_>,
+    blog: BlogId,
+    parent: Option<Uuid>,
+    ids: &[Uuid],
+) -> sqlx::Result<()> {
+    sqlx::query!(
+        "UPDATE categories c SET position=sorted.pos,parent_id=$2
+        FROM unnest($3::uuid[]) WITH ORDINALITY AS sorted(id,pos)
+        WHERE c.blog_id=$1 AND c.id=sorted.id",
+        blog.as_uuid(),
+        parent,
+        ids
+    )
+    .execute(db)
+    .await?;
+    Ok(())
+}
+
+pub struct Counts {
+    pub category_id: Option<Uuid>,
+    pub total: i64,
+    pub published: i64,
+}
+
+pub async fn counts(db: impl PgExecutor<'_>, blog: BlogId) -> sqlx::Result<Vec<Counts>> {
+    sqlx::query_as!(Counts,r#"SELECT category_id AS "category_id?",count(*) FILTER (WHERE NOT published) AS "total!",count(*) FILTER (WHERE published) AS "published!" FROM (
+    SELECT category_id,false AS published FROM posts WHERE blog_id=$1
+    UNION ALL SELECT published_category_id,true FROM posts WHERE blog_id=$1 AND state='public'
+    ) uses GROUP BY category_id"#,blog.as_uuid()).fetch_all(db).await
 }

@@ -42,6 +42,7 @@ pub fn router() -> Router<AppState> {
         .route("/assets/public.css", get(stylesheet))
         .route("/assets/public.js", get(script))
         .route("/fonts/{*path}", get(font))
+        .route("/covers/{name}", get(cover))
 }
 
 const CACHE_FOR_A_YEAR: &str = "public, max-age=31536000, immutable";
@@ -350,27 +351,33 @@ fn crumbs(categories: &[ReaderCategory], place: &Place<'_>) -> Vec<Crumb> {
     }
 }
 
-async fn home(State(state): State<AppState>, RequestBlog(blog): RequestBlog) -> Response {
+async fn home(
+    State(state): State<AppState>,
+    RequestBlog(blog): RequestBlog,
+    query: Result<Query<ListQuery>, QueryRejection>,
+) -> Response {
     let page = async {
         let mut profile = blog::profile(&state.pool, blog).await?;
         let blog_description = std::mem::take(&mut profile.description);
         let categories = usecases::categories(&state.pool, blog).await?;
         let today = state.clock.today();
-        let cards = usecases::home_cards(&state.pool, blog, &categories).await?;
+        let params = list_params(query).ok_or(PageError::NotFound)?;
+        let range = PageRange::new(params.page, params.loaded);
+        let found =
+            usecases::all_posts(&state.pool, blog, &categories, params.order, &range).await?;
+        if found.cards.is_empty() && params.page > 1 {
+            return Err(PageError::NotFound);
+        }
+        let list = list_view(
+            "/",
+            &params,
+            &range,
+            found,
+            domain::total_posts(&categories),
+            today,
+        );
         let (info, record) =
             usecases::blog_info_and_writing_record(&state.pool, blog, today).await?;
-        let list = PostListView {
-            items: cards.into_iter().map(|c| card_view(c, today)).collect(),
-            as_list: false,
-            oldest_first: false,
-            total: domain::total_posts(&categories),
-            first_page: 1,
-            last_page: 1,
-            more_href: None,
-            show_end: false,
-            sort_href: String::new(),
-            view_href: String::new(),
-        };
         Ok(HomePage {
             frame: frame_with_profile(&state, blog, profile, &categories, Place::Home).await?,
             blog_description: &blog_description,
@@ -420,11 +427,14 @@ async fn post(
             .ok()
             .and_then(|Path(raw)| positive_number(&raw))
             .ok_or(PageError::NotFound)?;
-        let post = usecases::post(&state.pool, blog, number, &templates::FRAME_IDS)
+        let usecases::PostDetail {
+            post,
+            categories,
+            end,
+        } = usecases::post_detail(&state.pool, blog, number)
             .await?
             .ok_or(PageError::NotFound)?;
         let title = templates::post_title(&post.title);
-        let categories = usecases::categories(&state.pool, blog).await?;
         let category =
             domain::find_category(&categories, post.category_number).ok_or_else(|| {
                 ApiError::internal(format!(
@@ -437,13 +447,14 @@ async fn post(
                 .into_iter()
                 .map(category_link)
                 .collect();
-        let end = usecases::post_end(&state.pool, blog, &post, category).await?;
+
         let today = state.clock.today();
         let place = Place::Post {
             category_number: post.category_number,
             title,
         };
         Ok(PostPage {
+            cover: post.cover.as_deref(),
             frame: frame(&state, blog, &categories, place).await?,
             title,
             published_on: post.published_on,
@@ -622,4 +633,15 @@ fn server_error_page() -> Response {
         )),
     )
         .into_response()
+}
+
+async fn cover(Path(name): Path<String>) -> Response {
+    let svg = match name.as_str() {
+        "sea.svg" => include_str!("../../static/covers/sea.svg"),
+        "forest.svg" => include_str!("../../static/covers/forest.svg"),
+        "lake.svg" => include_str!("../../static/covers/lake.svg"),
+        "sunset.svg" => include_str!("../../static/covers/sunset.svg"),
+        _ => return StatusCode::NOT_FOUND.into_response(),
+    };
+    ([(header::CONTENT_TYPE, "image/svg+xml")], svg).into_response()
 }

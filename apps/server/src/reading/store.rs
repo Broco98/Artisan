@@ -12,7 +12,7 @@ pub async fn published_by_number(
 ) -> sqlx::Result<Option<PublishedVersion>> {
     sqlx::query_as!(
         PublishedVersion,
-        r#"SELECT p.published_title AS "title!", p.published_body AS "body!",
+        r#"SELECT p.published_title AS "title!", p.published_body AS "body!", p.published_cover AS cover,
                   p.published_on AS "published_on!", p.published_at AS "published_at!",
                   c.number AS category_number
            FROM posts p
@@ -143,7 +143,7 @@ pub async fn published_cards(
 ) -> sqlx::Result<Vec<PublishedCard>> {
     sqlx::query_as!(
         PublishedCard,
-        r#"SELECT p.number AS "number!", p.published_title AS "title!", p.published_body AS "body!",
+        r#"SELECT p.number AS "number!", p.published_title AS "title!", p.published_body AS "body!", p.published_cover AS cover,
                   p.published_on AS "published_on!", c.name AS category_name, c.number AS category_number
            FROM posts p
            JOIN categories c ON c.blog_id = p.blog_id AND c.id = p.published_category_id
@@ -170,7 +170,7 @@ pub async fn published_cards_in_category(
 ) -> sqlx::Result<Vec<PublishedCard>> {
     sqlx::query_as!(
         PublishedCard,
-        r#"SELECT p.number AS "number!", p.published_title AS "title!", p.published_body AS "body!",
+        r#"SELECT p.number AS "number!", p.published_title AS "title!", p.published_body AS "body!", p.published_cover AS cover,
                   p.published_on AS "published_on!", c.name AS category_name, c.number AS category_number
            FROM posts p
            JOIN categories c ON c.blog_id = p.blog_id AND c.id = p.published_category_id

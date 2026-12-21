@@ -15,6 +15,7 @@ pub struct Post {
     pub state: PostState,
     pub title: String,
     pub body: Value,
+    pub cover: Option<String>,
     pub category_id: Option<Uuid>,
     pub version: i64,
     pub created_at: DateTime<Utc>,
@@ -24,7 +25,21 @@ pub struct Post {
     pub has_changes: bool,
 }
 
+pub struct ListFilter {
+    pub state: Option<PostState>,
+    pub category: Option<Uuid>,
+    pub uncategorized: bool,
+    pub search: String,
+    pub oldest: bool,
+    pub page: u32,
+}
+
 pub struct PostSummary {
+    pub category_id: Option<Uuid>,
+    pub cover: Option<String>,
+    pub excerpt: String,
+    pub reading_minutes: u32,
+    pub created_at: DateTime<Utc>,
     pub id: Uuid,
     pub state: PostState,
     pub title: String,
@@ -36,6 +51,7 @@ pub struct PostSummary {
 pub struct PostEdit {
     pub title: String,
     pub body: Value,
+    pub cover: Option<String>,
     pub category_id: Option<Uuid>,
 }
 
@@ -47,6 +63,8 @@ pub struct PublishedText {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PostRefusal {
     CategoryRequired,
+    MissingContent,
+    InvalidCover,
     NotPublic,
     StillPublic,
 }

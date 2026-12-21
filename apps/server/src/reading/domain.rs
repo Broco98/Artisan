@@ -17,10 +17,9 @@ use crate::{
 pub const PAGE_SIZE: u32 = 20;
 pub const MAX_LOADED_PAGES: u32 = 20;
 pub const RECENT_POSTS: i64 = 3;
-pub const HOME_CARDS: i64 = 6;
+
 pub const COVER_COLORS: usize = 6;
 pub const OTHER_POSTS_IN_CATEGORY: i64 = 4;
-const EXCERPT_CHARACTERS: usize = 200;
 
 pub struct PublishedSummary {
     pub number: i64,
@@ -29,6 +28,7 @@ pub struct PublishedSummary {
 }
 
 pub struct PublishedCard {
+    pub cover: Option<String>,
     pub number: i64,
     pub title: String,
     pub body: Value,
@@ -38,6 +38,7 @@ pub struct PublishedCard {
 }
 
 pub struct PublishedVersion {
+    pub cover: Option<String>,
     pub title: String,
     pub body: Value,
     pub published_on: NaiveDate,
@@ -100,8 +101,10 @@ pub fn reader_categories(
     public_counts: &HashMap<Uuid, i64>,
 ) -> Vec<ReaderCategory> {
     tree.into_iter()
-        .enumerate()
-        .filter_map(|(rank, node)| reader_category(node, public_counts, rank % COVER_COLORS))
+        .filter_map(|node| {
+            let color = (node.category.number - 1) as usize % COVER_COLORS;
+            reader_category(node, public_counts, color)
+        })
         .collect()
 }
 
@@ -186,24 +189,21 @@ pub fn post_card(
     card: PublishedCard,
     categories: &[ReaderCategory],
 ) -> Result<PostCard, UnreadablePublishedBody> {
-    let blocks =
-        content::from_prosemirror(&card.body).map_err(|error| UnreadablePublishedBody {
-            number: card.number,
-            error,
-        })?;
+    let document = content::parse(&card.body).map_err(|error| UnreadablePublishedBody {
+        number: card.number,
+        error,
+    })?;
     let color = find_category(categories, card.category_number).map_or(0, |c| c.cover_color);
-    let excerpt = ir::first_paragraph_text(&blocks)
-        .map(|text| text.chars().take(EXCERPT_CHARACTERS).collect())
-        .unwrap_or_default();
+    let (excerpt, reading_minutes) = document.summary();
     Ok(PostCard {
         number: card.number,
         title: card.title,
         excerpt,
         category_name: card.category_name,
         published_on: card.published_on,
-        reading_minutes: ir::reading_minutes(&blocks),
+        reading_minutes,
         cover: Cover {
-            image_url: ir::first_image(&blocks).map(|image| image.file.url()),
+            image_url: card.cover,
             color,
         },
     })
@@ -225,6 +225,7 @@ pub fn card_page(
 }
 
 pub struct PublishedPost {
+    pub cover: Option<String>,
     pub number: i64,
     pub title: String,
     pub published_on: NaiveDate,
@@ -239,9 +240,11 @@ pub fn published_post(
     version: PublishedVersion,
     taken_ids: &[&str],
 ) -> Result<PublishedPost, UnreadablePublishedBody> {
-    let blocks = content::from_prosemirror(&version.body)
-        .map_err(|error| UnreadablePublishedBody { number, error })?;
+    let document =
+        content::parse(&version.body).map_err(|error| UnreadablePublishedBody { number, error })?;
+    let (body, reading_minutes) = document.render(taken_ids);
     Ok(PublishedPost {
+        cover: version.cover,
         number,
         title: version.title,
         published_on: version.published_on,
@@ -249,9 +252,9 @@ pub fn published_post(
             .published_at
             .with_timezone(&BLOG_TIME_ZONE)
             .date_naive(),
-        reading_minutes: ir::reading_minutes(&blocks),
+        reading_minutes,
         category_number: version.category_number,
-        body: content::html::render(&blocks, taken_ids),
+        body,
     })
 }
 

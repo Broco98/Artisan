@@ -249,7 +249,9 @@
   const writingRecord = {
     ready() {
       for (const scroller of document.querySelectorAll('[data-record-scroll]')) {
-        scroller.scrollLeft = scroller.scrollWidth
+        const showToday = () => { scroller.scrollLeft = scroller.scrollWidth }
+        scroller.closest('details')?.addEventListener('toggle', showToday)
+        showToday()
       }
     },
   }

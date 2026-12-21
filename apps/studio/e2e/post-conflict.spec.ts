@@ -19,7 +19,7 @@ async function logIn(page: Page) {
   await page.goto('/admin/login')
   await page.getByLabel(ko.login.password).fill(E2E.password)
   await page.getByRole('button', { name: ko.login.submit }).click()
-  await expect(page).toHaveURL(/\/admin\/$/)
+  await expect(page).toHaveURL(/\/admin\/posts$/)
 }
 
 async function hideTab(page: Page) {
@@ -155,14 +155,16 @@ test('다른 기기가 고친 뒤에 이 기기에서 고친 것 없이 발행�
   await typeAtBodyEnd(phone, ' 휴대폰에서')
   await expect(phone.getByRole('status')).toHaveText(ko.postEdit.save.saved)
 
-  await computer.getByRole('button', { name: ko.postEdit.publish.button }).click()
+  await computer.getByRole('button', { name: '발행하기' }).click()
+  await computer.getByRole('dialog').getByRole('button', { name: ko.postEdit.publish.button, exact: true }).click()
 
   await expect(conflictDialog(computer)).toBeVisible()
   expect((await savedPost(phone, id)).state).toBe('draft')
 
   await conflictDialog(computer).getByRole('button', { name: ko.conflict.load }).click()
   await expect(body(computer)).toHaveText('처음 본문 휴대폰에서')
-  await computer.getByRole('button', { name: ko.postEdit.publish.button }).click()
+  await computer.getByRole('button', { name: '발행하기' }).click()
+  await computer.getByRole('dialog').getByRole('button', { name: ko.postEdit.publish.button, exact: true }).click()
   await expect(computer.getByText(ko.posts.state.public, { exact: true })).toBeVisible()
   const post = await savedPost(phone, id)
   expect(post.state).toBe('public')
@@ -170,7 +172,9 @@ test('다른 기기가 고친 뒤에 이 기기에서 고친 것 없이 발행�
   expect(await reader.text()).toContain('처음 본문 휴대폰에서')
 })
 
-test('다른 기기에서 글의 카테고리를 지운 뒤 이 기기 내용으로 덮어쓰면, 카테고리를 비우고 저장한다', async ({ page }) => {
+test('다른 기기에서 글의 카테고리를 지운 뒤 이 기기 내용으로 덮어쓰면, 카테고리를 비우고 저장한다', async ({
+  page,
+}) => {
   await logIn(page)
   const categoryId = await createCategory(page, '다른 기기가 지울 카테고리')
   const { id } = await createDraft(page, '카테고리가 지워질 글', categoryId)

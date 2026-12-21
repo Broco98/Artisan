@@ -53,6 +53,8 @@ async fn 만든_카테고리는_트리에_보인다(pool: PgPool) {
             "name": "개발",
             "parent_id": null,
             "created_at": "2026-12-04T01:00:00Z",
+            "count": 0,
+            "published": 0,
             "children": []
         }])
     );
@@ -520,4 +522,41 @@ async fn 없는_카테고리는_not_found다(pool: PgPool) {
         .await;
     assert_eq!(child.status, StatusCode::NOT_FOUND, "{}", child.text());
     assert_eq!(child.error_code(), "not_found");
+}
+
+#[sqlx::test]
+async fn 순서와_부모를_함께_바꾸고_깊이_위반과_순환은_거절한다(
+    pool: PgPool,
+) {
+    let h = Harness::new(pool).await;
+    let owner = h.log_in().await;
+    let a = 만든다(&h, &owner, "공부", None).await;
+    let b = 만든다(&h, &owner, "작업", None).await;
+    let child = 만든다(&h, &owner, "개발", Some(&a)).await;
+    let url = |c: &Value| format!("/api/categories/{}/move", c["id"].as_str().unwrap());
+    let moved = h
+        .patch(&url(&child))
+        .session(&owner)
+        .json(json!({"parent_id":b["id"],"position":0}))
+        .await;
+    assert_eq!(moved.status, StatusCode::NO_CONTENT);
+    let reorder = h
+        .patch(&url(&b))
+        .session(&owner)
+        .json(json!({"parent_id":null,"position":0}))
+        .await;
+    assert_eq!(reorder.status, StatusCode::NO_CONTENT);
+    let tree = 트리(&h, &owner).await;
+    assert_eq!(tree[0]["id"], b["id"]);
+    assert_eq!(tree[0]["children"][0]["number"], child["number"]);
+    assert_eq!(tree[1]["children"], json!([]));
+    for (node, parent) in [(&b, &a), (&a, &child), (&b, &child), (&a, &a)] {
+        let reply = h
+            .patch(&url(node))
+            .session(&owner)
+            .json(json!({"parent_id":parent["id"],"position":0}))
+            .await;
+        assert!(reply.status.is_client_error());
+        assert_eq!(트리(&h, &owner).await, tree);
+    }
 }

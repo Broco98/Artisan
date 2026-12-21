@@ -18,7 +18,7 @@ async function logIn(page: Page) {
   await page.goto('/admin/login')
   await page.getByLabel(ko.login.password).fill(E2E.password)
   await page.getByRole('button', { name: ko.login.submit }).click()
-  await expect(page).toHaveURL(/\/admin\/$/)
+  await expect(page).toHaveURL(/\/admin\/posts$/)
 }
 
 async function postWithBody(page: Page, body: Doc): Promise<string> {
@@ -70,7 +70,7 @@ test('주인은 / 메뉴로 지원 블록을 모두 넣고 카테고리를 골�
   })
   expect(publishCategory.status(), await publishCategory.text()).toBe(201)
   await page.goto('/admin/posts')
-  await page.getByRole('button', { name: ko.posts.new }).click()
+  await page.getByRole('button', { name: ko.posts.new, exact: true }).click()
   await expect(page).toHaveURL(/\/admin\/posts\/[0-9a-f-]{36}$/)
   const body = page.getByRole('textbox', { name: ko.postEdit.body })
   await body.click()
@@ -150,13 +150,17 @@ test('주인은 / 메뉴로 지원 블록을 모두 넣고 카테고리를 골�
   await expect(reopened.locator('hr')).toHaveCount(1)
   await expect(reopened.locator('th').first()).toHaveText('머리글')
 
-  const publish = page.getByRole('button', { name: ko.postEdit.publish.button, exact: true })
+  const publish = page.getByRole('button', { name: '발행하기', exact: true })
   await publish.click()
   await expect(page.getByText(ko.postEdit.publish.needCategory)).toBeVisible()
+  await page.keyboard.press('Escape')
 
   await page.getByRole('textbox', { name: ko.postEdit.titleLabel, exact: true }).fill('모든 블록이 든 글')
-  await page.getByRole('combobox', { name: ko.postEdit.category.label, exact: true }).selectOption({ label: '블록 발행' })
+  await page
+    .getByRole('combobox', { name: ko.postEdit.category.label, exact: true })
+    .selectOption({ label: '블록 발행' })
   await publish.click()
+  await page.getByRole('dialog').getByRole('button', { name: '발행', exact: true }).click()
 
   const address = page.getByRole('link', { name: /\/posts\/\d+$/ })
   await expect(address).toBeVisible()
@@ -188,6 +192,7 @@ test('주인은 / 메뉴로 지원 블록을 모두 넣고 카테고리를 골�
   await expect(changed).toBeVisible()
   await readerPage.reload()
   await expect(readerPage.locator('h1')).toHaveText('모든 블록이 든 글')
+  await page.getByRole('button', { name: '발행 관리' }).click()
   await page.getByRole('button', { name: ko.postEdit.publish.republish, exact: true }).click()
   await expect(changed).toBeHidden()
   await readerPage.reload()
@@ -195,7 +200,9 @@ test('주인은 / 메뉴로 지원 블록을 모두 넣고 카테고리를 골�
   await reader.close()
 })
 
-test('에디터는 서버가 아는 모든 블록과 글자 서식을 알아서, 그런 글을 열어 고쳐도 문서 모양이 그대로다', async ({ page }) => {
+test('에디터는 서버가 아는 모든 블록과 글자 서식을 알아서, 그런 글을 열어 고쳐도 문서 모양이 그대로다', async ({
+  page,
+}) => {
   await logIn(page)
   const id = await postWithBody(page, allBlocks)
 

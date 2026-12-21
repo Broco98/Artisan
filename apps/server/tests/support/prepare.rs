@@ -13,6 +13,7 @@ pub async fn 글을_저장한다(h: &Harness, owner: &Session, post: &Value, edi
     let mut request = json!({
         "title": post["title"],
         "body": post["body"],
+        "cover":post["cover"],
         "category_id": post["category_id"],
         "version": post["version"],
     });

@@ -37,8 +37,6 @@ pub fn script_href() -> String {
     format!("/assets/public.js?v={PUBLIC_JS_HASH:016x}")
 }
 
-pub const FRAME_IDS: [&str; 4] = ["sidebar", "side-recent-title", "content", "menu-close"];
-
 pub struct Frame {
     pub blog_name: String,
     pub tagline: String,
@@ -256,6 +254,7 @@ pub struct AllPostsPage {
 #[derive(Template)]
 #[template(path = "post.html")]
 pub struct PostPage<'a> {
+    pub cover: Option<&'a str>,
     pub frame: Frame,
     pub title: &'a str,
     pub category_path: Vec<CategoryLink>,

@@ -6,4 +6,5 @@ export {
   deleteCategory,
   flattenCategories,
   renameCategory,
+  moveCategory,
 } from './api/categories'

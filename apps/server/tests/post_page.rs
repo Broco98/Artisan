@@ -82,10 +82,16 @@ async fn 글_머리에는_카테고리_경로와_제목과_발행일과_읽는_�
         ["/categories/1", "/categories/2"]
     );
     assert_eq!(page.texts("main h1"), ["Rust 소유권 정리"]);
-    assert_eq!(머리_정보(&page), ["2026년 12월 4일", "3분 읽기"]);
+    assert_eq!(
+        머리_정보(&page),
+        ["broco의 블로그", "2026년 12월 4일", "3분 읽기"]
+    );
     assert_eq!(page.attrs("main .v-meta time", "datetime"), ["2026-12-04"]);
     assert_eq!(top.texts("main .v-cat a"), ["개발"]);
-    assert_eq!(머리_정보(&top), ["2026년 12월 4일", "1분 읽기"]);
+    assert_eq!(
+        머리_정보(&top),
+        ["broco의 블로그", "2026년 12월 4일", "1분 읽기"]
+    );
 }
 
 #[sqlx::test]
@@ -106,11 +112,22 @@ async fn 발행일보다_뒤의_날에_다시_발행한_글만_마지막으로_�
     let again_same_day = h.get("/posts/2").await.page();
     let again_later = h.get("/posts/3").await.page();
 
-    assert_eq!(머리_정보(&once), ["2026년 12월 4일", "1분 읽기"]);
-    assert_eq!(머리_정보(&again_same_day), ["2026년 12월 4일", "1분 읽기"]);
+    assert_eq!(
+        머리_정보(&once),
+        ["broco의 블로그", "2026년 12월 4일", "1분 읽기"]
+    );
+    assert_eq!(
+        머리_정보(&again_same_day),
+        ["broco의 블로그", "2026년 12월 4일", "1분 읽기"]
+    );
     assert_eq!(
         머리_정보(&again_later),
-        ["2026년 12월 4일", "1분 읽기", "12월 6일 고침"]
+        [
+            "broco의 블로그",
+            "2026년 12월 4일",
+            "1분 읽기",
+            "12월 6일 고침"
+        ]
     );
     assert_eq!(
         again_later.attrs("main .v-meta [title]", "title"),
@@ -136,7 +153,12 @@ async fn 고친_날이_올해가_아니면_연도를_붙인다(pool: PgPool) {
 
     assert_eq!(
         머리_정보(&page),
-        ["2026년 12월 4일", "1분 읽기", "2026년 12월 7일 고침"]
+        [
+            "broco의 블로그",
+            "2026년 12월 4일",
+            "1분 읽기",
+            "2026년 12월 7일 고침"
+        ]
     );
 }
 

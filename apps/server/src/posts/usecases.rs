@@ -2,7 +2,7 @@ use sqlx::{PgConnection, PgPool};
 use uuid::Uuid;
 
 use super::{
-    domain::{self, Post, PostEdit, PostNumber, PostRefusal, PostState, PostSummary},
+    domain::{self, Post, PostEdit, PostNumber, PostRefusal, PostSummary},
     store,
 };
 use crate::{
@@ -45,16 +45,29 @@ impl From<RecordError> for PostError {
     }
 }
 
-pub async fn create(pool: &PgPool, clock: &dyn Clock, blog: BlogId) -> Result<Post, PostError> {
-    Ok(store::insert_draft(pool, blog, "", &domain::empty_body(), clock.now()).await?)
+pub async fn create(
+    pool: &PgPool,
+    clock: &dyn Clock,
+    blog: BlogId,
+    category: Option<Uuid>,
+) -> Result<Post, PostError> {
+    store::insert_draft(pool, blog, category, &domain::empty_body(), clock.now())
+        .await
+        .map_err(|e| {
+            if store::is_unknown_category(&e) {
+                PostError::NotFound
+            } else {
+                e.into()
+            }
+        })
 }
 
 pub async fn list(
     pool: &PgPool,
     blog: BlogId,
-    state: Option<PostState>,
+    filter: domain::ListFilter,
 ) -> Result<Vec<PostSummary>, PostError> {
-    Ok(store::list(pool, blog, state).await?)
+    Ok(store::list(pool, blog, filter).await?)
 }
 
 pub async fn get(pool: &PgPool, blog: BlogId, id: Uuid) -> Result<Post, PostError> {
@@ -86,16 +99,23 @@ pub async fn update(
     seen_version: i64,
     edit: PostEdit,
 ) -> Result<Post, PostError> {
-    let blocks = content::from_prosemirror(&edit.body).map_err(PostError::InvalidBody)?;
+    let document = content::parse(&edit.body).map_err(PostError::InvalidBody)?;
     let mut tx = pool.begin().await?;
     lock_seen(&mut tx, blog, id, seen_version).await?;
+    if let Some(file) = edit
+        .cover
+        .as_deref()
+        .and_then(crate::image_file::ImageFile::from_url)
+        && !images::has_file(&mut tx, blog, &file).await?
+    {
+        return Err(PostRefusal::InvalidCover.into());
+    }
     let post = store::update(
         &mut *tx,
         blog,
         id,
-        &edit.title,
-        &edit.body,
-        edit.category_id,
+        &edit,
+        &document.search_text(),
         clock.now(),
     )
     .await
@@ -111,7 +131,7 @@ pub async fn update(
         &mut tx,
         blog,
         ImageUser::PostBody(id),
-        &content::ir::images(&blocks),
+        &post_images(&document, edit.cover.as_deref())?,
     )
     .await?;
     tx.commit().await?;
@@ -132,8 +152,13 @@ pub async fn publish(
         PostNumber::Kept(number) => number,
         PostNumber::Next => blog::take_post_number(&mut *tx, blog).await?,
     };
-    let blocks = content::from_prosemirror(&post.body)
+    let document = content::parse(&post.body)
         .map_err(|e| PostError::Broken(format!("글 {id}의 본문: {e}")))?;
+    if post.title.trim().is_empty()
+        || (document.search_text().trim().is_empty() && document.images().is_empty())
+    {
+        return Err(PostRefusal::MissingContent.into());
+    }
     let published_before = store::published_text(&mut *tx, blog, id).await?;
     let published_blocks_before = published_before
         .as_ref()
@@ -153,7 +178,7 @@ pub async fn publish(
         &mut tx,
         blog,
         ImageUser::PostPublished(id),
-        &content::ir::images(&blocks),
+        &post_images(&document, post.cover.as_deref())?,
     )
     .await?;
     writing_records::record_publish(
@@ -169,7 +194,7 @@ pub async fn publish(
             }),
         PostText {
             title: &post.title,
-            body: &blocks,
+            body: document.blocks(),
         },
     )
     .await?;
@@ -227,4 +252,29 @@ pub async fn release_category(
     store::clear_category(&mut *conn, blog, category_id).await?;
     store::clear_private_published_category(&mut *conn, blog, category_id).await?;
     Ok(CategoryRelease::Released)
+}
+
+fn post_images(
+    document: &content::Document,
+    cover: Option<&str>,
+) -> Result<Vec<crate::image_file::ImageFile>, PostError> {
+    let mut files = document.images();
+    if let Some(url) = cover
+        && !matches!(
+            url,
+            "/covers/sea.svg" | "/covers/lake.svg" | "/covers/sunset.svg" | "/covers/forest.svg"
+        )
+    {
+        let file = crate::image_file::ImageFile::from_url(url).ok_or(PostRefusal::InvalidCover)?;
+        if !files.contains(&file) {
+            files.push(file);
+        }
+    }
+    Ok(files)
+}
+
+pub fn preview(body: &serde_json::Value) -> Result<(String, u32), PostError> {
+    let document = content::parse(body).map_err(PostError::InvalidBody)?;
+    let (rendered, minutes) = document.render(&content::FRAME_IDS);
+    Ok((rendered.html, minutes))
 }

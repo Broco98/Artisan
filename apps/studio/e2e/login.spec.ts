@@ -14,9 +14,10 @@ test('주인은 휴대폰에서 로그인했다가 로그아웃한다', async ({
   await password.fill(E2E.password)
   await page.getByRole('button', { name: ko.login.submit }).click()
 
-  await expect(page).toHaveURL(/\/admin\/$/)
-  await expect(page.getByRole('heading', { name: E2E.blogName })).toBeVisible()
+  await expect(page).toHaveURL(/\/admin\/posts$/)
+  await expect(page.getByRole('heading', { name: ko.posts.title })).toBeVisible()
 
+  await page.getByRole('button', { name: '사이드바 열기' }).click()
   await page.getByRole('button', { name: ko.admin.logout }).click()
   await expect(page).toHaveURL(/\/admin\/login$/)
 

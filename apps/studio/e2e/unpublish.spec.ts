@@ -6,7 +6,7 @@ async function logIn(page: Page) {
   await page.goto('/admin/login')
   await page.getByLabel(ko.login.password).fill(E2E.password)
   await page.getByRole('button', { name: ko.login.submit }).click()
-  await expect(page).toHaveURL(/\/admin\/$/)
+  await expect(page).toHaveURL(/\/admin\/posts$/)
 }
 
 async function publishedPost(page: Page, title: string): Promise<{ id: string; number: number }> {
@@ -53,17 +53,20 @@ test('주인은 공개 글을 비공개로 바꿨다가 같은 글 주소로 다
   await expect(refusal).toBeHidden()
   expect(await readerStatus(page, post.number)).toBe(200)
 
+  await page.getByRole('button', { name: '발행 관리' }).click()
   await page.getByRole('button', { name: ko.postEdit.publish.unpublish }).click()
   await expect(stateBadge(ko.posts.state.private)).toBeVisible()
   await expect(page.getByText(ko.postEdit.publish.privateHelp)).toBeVisible()
   await expect(address).toHaveCount(0)
   expect(await readerStatus(page, post.number)).toBe(404)
 
+  await page.getByRole('button', { name: '발행하기' }).click()
   await page.getByRole('button', { name: ko.postEdit.publish.republish }).click()
   await expect(stateBadge(ko.posts.state.public)).toBeVisible()
   await expect(address).toBeVisible()
   expect(await readerStatus(page, post.number)).toBe(200)
 
+  await page.getByRole('button', { name: '발행 관리' }).click()
   await page.getByRole('button', { name: ko.postEdit.publish.unpublish }).click()
   await expect(stateBadge(ko.posts.state.private)).toBeVisible()
   await page.getByRole('button', { name: ko.postEdit.delete.button }).click()
@@ -73,6 +76,6 @@ test('주인은 공개 글을 비공개로 바꿨다가 같은 글 주소로 다
   await confirm.getByRole('button', { name: ko.postEdit.delete.confirm }).click()
   await expect(page).toHaveURL(/\/admin\/posts$/)
   await expect(page.getByRole('heading', { name: ko.posts.title })).toBeVisible()
-  await expect(page.getByRole('link', { name: /숨겼다 지울 글/ })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: /숨겼다 지울 글/ })).toHaveCount(0)
   expect(await readerStatus(page, post.number)).toBe(404)
 })

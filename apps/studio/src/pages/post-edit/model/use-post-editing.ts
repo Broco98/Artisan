@@ -1,0 +1,201 @@
+import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useBlocker } from '@tanstack/react-router'
+import type { JSONContent } from '@tiptap/core'
+import { useRef, useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import { categoriesKey, categoriesQuery, flattenCategories } from '@/entities/category'
+import { deletePost, postQuery, postsKey, publishPost, unpublishPost, updatePost } from '@/entities/post'
+import { useRemoveThenLeave, useSavingAutosave } from '@/features/autosave'
+import { versionConflict, type Post } from '@/shared/api'
+import { errorMessage } from '@/shared/lib/error-message'
+
+class SaveBeforePublishFailed extends Error {}
+
+export interface Draft {
+  cover: string | null
+  title: string
+  body: JSONContent
+  categoryId: string | null
+}
+
+export function usePostEditing(initialPost: Post, onLoad: (post: Post) => void) {
+  const { t } = useTranslation()
+  const queryClient = useQueryClient()
+  const [title, setTitle] = useState(initialPost.title)
+  const [categoryId, setCategoryId] = useState(initialPost.category_id)
+  const [cover, setCover] = useState(initialPost.cover)
+  const draft = useRef<Draft>({
+    cover: initialPost.cover,
+    title: initialPost.title,
+    body: initialPost.body as JSONContent,
+    categoryId: initialPost.category_id,
+  })
+  const version = useRef(initialPost.version)
+  const [serverPost, setServerPost] = useState(initialPost)
+
+  function received(saved: Post) {
+    version.current = saved.version
+    setServerPost(saved)
+    queryClient.setQueryData(postQuery(initialPost.id).queryKey, saved)
+    void queryClient.invalidateQueries({ queryKey: categoriesKey })
+    void queryClient.invalidateQueries({ queryKey: [...postsKey, 'list'] })
+  }
+
+  const autosave = useSavingAutosave<Draft, Post>(
+    (value, { keepalive }) =>
+      updatePost(
+        initialPost.id,
+        {
+          cover: value.cover,
+          title: value.title,
+          body: value.body,
+          category_id: value.categoryId,
+          version: version.current,
+        },
+        { keepalive },
+      ),
+    received,
+  )
+
+  const [needCategory, setNeedCategory] = useState(false)
+  const publish = useMutation({
+    mutationFn: async () => {
+      if (!(await autosave.flush())) throw new SaveBeforePublishFailed()
+      return publishPost(initialPost.id, { version: version.current })
+    },
+    onSuccess: received,
+    onError: (error) => {
+      const theirs = versionConflict<Post>(error)
+      if (theirs) autosave.reportConflict(theirs, draft.current)
+    },
+  })
+
+  function startPublish() {
+    unpublish.reset()
+    if (draft.current.categoryId === null) {
+      setNeedCategory(true)
+      return
+    }
+    setNeedCategory(false)
+    publish.mutate()
+  }
+
+  const unpublish = useMutation({
+    mutationFn: async () => {
+      await autosave.flush()
+      return unpublishPost(initialPost.id)
+    },
+    onSuccess: received,
+  })
+
+  function startUnpublish() {
+    publish.reset()
+    setNeedCategory(false)
+    unpublish.mutate()
+  }
+
+  const remove = useRemoveThenLeave({
+    remove: async () => {
+      await deletePost(initialPost.id)
+      await queryClient.invalidateQueries({ queryKey: categoriesKey })
+    },
+    queryKey: () => postQuery(initialPost.id).queryKey,
+    listKey: [...postsKey, 'list'],
+    to: '/posts',
+  })
+
+  function changeCover(value: string | null) {
+    setCover(value)
+    draft.current = { ...draft.current, cover: value }
+    autosave.change(draft.current)
+  }
+
+  function changeTitle(value: string) {
+    setTitle(value)
+    draft.current = { ...draft.current, title: value }
+    autosave.change(draft.current)
+  }
+
+  function changeCategory(id: string | null) {
+    setCategoryId(id)
+    if (id !== null) setNeedCategory(false)
+    draft.current = { ...draft.current, categoryId: id }
+    autosave.change(draft.current)
+  }
+
+  function changeBody(body: JSONContent) {
+    draft.current = { ...draft.current, body }
+    autosave.change(draft.current)
+  }
+
+  async function overwrite(theirs: Post) {
+    publish.reset()
+    received(theirs)
+    const mine = draft.current.categoryId
+    const myCategoryWasDeletedElsewhere =
+      mine !== null && mine !== theirs.category_id && (await isDeletedCategory(mine))
+    if (myCategoryWasDeletedElsewhere) {
+      changeCategory(theirs.category_id)
+    }
+    await autosave.overwrite()
+  }
+
+  async function isDeletedCategory(id: string): Promise<boolean> {
+    try {
+      const tree = await queryClient.fetchQuery({ ...categoriesQuery, staleTime: 0 })
+      return !flattenCategories(tree.categories).some(({ category }) => category.id === id)
+    } catch {
+      return false
+    }
+  }
+
+  function load(theirs: Post) {
+    autosave.takeTheirs()
+    received(theirs)
+    onLoad(theirs)
+  }
+
+  const status = autosave.status === 'idle' ? null : t(`postEdit.save.${autosave.status}`)
+  const publishProblem = needCategory
+    ? t('postEdit.publish.needCategory')
+    : !publish.isError
+      ? null
+      : publish.error instanceof SaveBeforePublishFailed
+        ? t('postEdit.publish.saveFailed')
+        : errorMessage(publish.error)
+  const unpublishProblem = unpublish.isError ? errorMessage(unpublish.error) : null
+
+  useBlocker({
+    shouldBlockFn: async ({ next }) => {
+      if (next.pathname === '/login' || remove.isPending || remove.isSuccess) return false
+      if (publish.isPending || unpublish.isPending) return true
+      return !(await autosave.flush())
+    },
+    enableBeforeUnload:
+      autosave.status === 'pending' ||
+      autosave.status === 'saving' ||
+      autosave.status === 'error' ||
+      !!autosave.conflict,
+  })
+  return {
+    title,
+    cover,
+    categoryId,
+    autosave,
+    publish,
+    unpublish,
+    remove,
+    serverPost,
+    changeTitle,
+    changeCategory,
+    changeBody,
+    changeCover,
+    load,
+    overwrite,
+    startPublish,
+    startUnpublish,
+    status,
+    problem: publishProblem ?? unpublishProblem,
+    snapshot: () => draft.current,
+  }
+}

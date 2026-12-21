@@ -7,9 +7,10 @@
 <div class="post-wrap">
 <article class="post">
 <header>
+{% if let Some(url) = cover %}<img class="article-cover" src="{{ url }}" alt="">{% endif %}
 <p class="v-cat">{% for category in category_path %}{% if !loop.first %}<span aria-hidden="true">›</span>{% endif %}<a class="hover-inline" href="/categories/{{ category.number }}">{{ category.name }}</a>{% endfor %}</p>
 <h1 class="v-title">{{ title }}</h1>
-<p class="v-meta"><time datetime="{{ published_on }}">{{ published_on_text }}</time><i class="dot" aria-hidden="true"></i><span>{{ reading_minutes }}분 읽기</span>{% if let Some(republished) = republished %}<i class="dot" aria-hidden="true"></i><span title="발행한 뒤 고쳐서 다시 발행한 날"><time datetime="{{ republished.date }}">{{ republished.text }}</time> 고침</span>{% endif %}</p>
+<p class="v-meta"><span>{{ frame.blog_name }}</span><i class="dot" aria-hidden="true"></i><time datetime="{{ published_on }}">{{ published_on_text }}</time><i class="dot" aria-hidden="true"></i><span>{{ reading_minutes }}분 읽기</span>{% if let Some(republished) = republished %}<i class="dot" aria-hidden="true"></i><span title="발행한 뒤 고쳐서 다시 발행한 날"><time datetime="{{ republished.date }}">{{ republished.text }}</time> 고침</span>{% endif %}</p>
 </header>
 <div class="post-body">
 {{ safe_body_html|safe }}

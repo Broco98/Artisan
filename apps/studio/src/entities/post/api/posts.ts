@@ -1,21 +1,40 @@
-import { queryOptions } from '@tanstack/react-query'
+import { infiniteQueryOptions, queryOptions } from '@tanstack/react-query'
 import {
   api,
   type ApiOptions,
   type Post,
   type PostList,
-  type PostState,
+  type PostPreview,
   type PublishRequest,
   type UpdatePostRequest,
 } from '@/shared/api'
 
 export const postsKey = ['posts'] as const
 
-export function postsQuery(state?: PostState) {
-  return queryOptions({
-    queryKey: [...postsKey, 'list', state ?? 'all'],
-    queryFn: () => api<PostList>('GET', state ? `/api/posts?state=${state}` : '/api/posts'),
+export interface ListOptions {
+  category?: string
+  oldest?: boolean
+  q?: string
+}
+
+export function postsQuery(options: ListOptions = {}) {
+  return infiniteQueryOptions({
+    queryKey: [...postsKey, 'list', options],
+    initialPageParam: 1,
+    queryFn: ({ pageParam }) => {
+      const params = new URLSearchParams({ page: String(pageParam) })
+      if (options.category === 'none') params.set('uncategorized', 'true')
+      else if (options.category) params.set('category', options.category)
+      if (options.oldest) params.set('oldest', 'true')
+      if (options.q) params.set('q', options.q)
+      return api<PostList>('GET', '/api/posts?' + params)
+    },
+    getNextPageParam: (last, pages) => (last.has_more ? pages.length + 1 : undefined),
   })
+}
+
+export function previewPost(body: Post['body']) {
+  return api<PostPreview>('POST', '/api/posts/preview', body)
 }
 
 export function postQuery(id: string) {
@@ -26,8 +45,8 @@ export function postQuery(id: string) {
   })
 }
 
-export function createPost(): Promise<Post> {
-  return api<Post>('POST', '/api/posts')
+export function createPost(category?: string): Promise<Post> {
+  return api<Post>('POST', category ? '/api/posts?category=' + encodeURIComponent(category) : '/api/posts')
 }
 
 export function updatePost(id: string, req: UpdatePostRequest, options?: ApiOptions): Promise<Post> {

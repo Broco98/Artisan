@@ -101,9 +101,7 @@ async fn 읽는_시간은_500자까지_1분이고_501자부터_2분이다(pool: 
 }
 
 #[sqlx::test]
-async fn 첫_그림이_있는_글은_그림_표지와_제목을_쓰고_없는_글은_글자_표지에_제목을_쓴다(
-    pool: PgPool,
-) {
+async fn 직접_지정한_그림만_표지로_보인다(pool: PgPool) {
     let h = Harness::new(pool).await;
     let owner = h.log_in().await;
     let category = 카테고리(&h, &owner, "사진").await;
@@ -117,15 +115,12 @@ async fn 첫_그림이_있는_글은_그림_표지와_제목을_쓰고_없는_�
         &category,
     )
     .await;
-    공개_글(
-        &h,
-        &owner,
-        "그림 글",
-        본문(vec![문단("앞 글"), 그림(&first), 그림(&second)]),
-        &category,
-    )
-    .await;
-
+    let created = 새_초안(&h, &owner).await;
+    let saved=글을_저장한다(&h,&owner,&created,json!({"title":"그림 글","body":본문(vec![문단("앞 글"),그림(&second)]),"category_id":category,"cover":first["url"]})).await;
+    assert_eq!(
+        발행한다(&h, &owner, &saved.json()).await.status,
+        StatusCode::OK
+    );
     let page = h.get("/posts?sort=old").await.page();
 
     assert_eq!(page.texts("main .card .cover:not(.img) .cv-cat"), ["사진"]);

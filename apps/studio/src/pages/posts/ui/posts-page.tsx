@@ -1,92 +1,156 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Link, useNavigate } from '@tanstack/react-router'
-import { ArrowLeft, Plus } from 'lucide-react'
-import { useTranslation } from 'react-i18next'
-import { createPost, postQuery, postsQuery } from '@/entities/post'
+import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
+import { useNavigate, useSearch } from '@tanstack/react-router'
+import { useLayoutEffect, useRef } from 'react'
+import {
+  ArrowDownWideNarrow,
+  ArrowUpWideNarrow,
+  BookOpen,
+  Globe,
+  LayoutGrid,
+  LockKeyhole,
+  Rows3,
+  SquarePen,
+} from 'lucide-react'
+import { categoriesQuery, flattenCategories } from '@/entities/category'
+import { postsQuery } from '@/entities/post'
+import { NewPost } from '@/features/new-post'
 import { errorMessage } from '@/shared/lib/error-message'
-import { formatDateTime } from '@/shared/lib/format'
-import { Button } from '@/shared/ui/button'
+
+const positions = new Map<string, number>()
 
 export function PostsPage() {
-  const { t } = useTranslation()
-  const queryClient = useQueryClient()
   const navigate = useNavigate()
-  const posts = useQuery(postsQuery())
-
-  const create = useMutation({
-    mutationFn: createPost,
-    onSuccess: async (post) => {
-      queryClient.setQueryData(postQuery(post.id).queryKey, post)
-      await navigate({ to: '/posts/$postId', params: { postId: post.id } })
-    },
-  })
-
+  const search = useSearch({ from: '/owner' })
+  const { grid, oldest, category } = search
+  const tree = useQuery(categoriesQuery)
+  const rows = flattenCategories(tree.data?.categories ?? [])
+  const selected = rows.find((item) => item.category.id === category)
+  const title = category === 'none' ? '미분류' : (selected?.category.name ?? '전체 글')
+  const total = category === 'none' ? tree.data?.uncategorized : (selected?.category.count ?? tree.data?.total)
+  const list = useInfiniteQuery(postsQuery({ category, oldest }))
+  const posts = list.data?.pages.flatMap((page) => page.posts) ?? []
+  const scroller = useRef<HTMLDivElement>(null)
+  const key = JSON.stringify(search)
+  useLayoutEffect(() => {
+    const scroll = scroller.current
+    if (!scroll || list.isPending) return
+    scroll.scrollTop = positions.get(key) ?? 0
+    return () => {
+      positions.set(key, scroll.scrollTop)
+    }
+  }, [key, list.isPending])
   return (
-    <main className="mx-auto flex min-h-dvh w-full max-w-2xl flex-col gap-6 p-4 sm:p-6">
-      <header className="flex items-center justify-between gap-4">
-        <div className="flex items-center gap-2">
-          <Button variant="ghost" size="icon-sm" asChild>
-            <Link to="/" aria-label={t('app.name')}>
-              <ArrowLeft />
-            </Link>
-          </Button>
-          <h1 className="text-xl font-semibold">{t('posts.title')}</h1>
-        </div>
-        <Button onClick={() => create.mutate()} disabled={create.isPending}>
-          <Plus data-icon="inline-start" />
-          {create.isPending ? t('posts.creating') : t('posts.new')}
-        </Button>
-      </header>
-
-      {create.isError && (
-        <p role="alert" className="text-sm text-destructive">
-          {errorMessage(create.error)}
-        </p>
-      )}
-
-      {posts.isError && (
-        <p role="alert" className="text-sm text-destructive">
-          {errorMessage(posts.error)}
-        </p>
-      )}
-
-      {posts.data && posts.data.posts.length === 0 && (
-        <p className="text-sm text-muted-foreground">{t('posts.empty')}</p>
-      )}
-
-      {posts.data && posts.data.posts.length > 0 && (
-        <ul className="flex flex-col divide-y rounded-lg border">
-          {posts.data.posts.map((post) => (
-            <li key={post.id}>
-              <Link
-                to="/posts/$postId"
-                params={{ postId: post.id }}
-                className="flex items-center justify-between gap-3 px-4 py-3 hover:bg-muted"
-              >
-                <div className="flex min-w-0 flex-col gap-0.5">
-                  <span className={post.title ? 'truncate font-medium' : 'truncate font-medium text-muted-foreground'}>
-                    {post.title || t('posts.untitled')}
-                  </span>
-                  <span className="text-xs text-muted-foreground">
-                    {post.number !== null && <>{t('posts.number', { number: post.number })} · </>}
-                    {t('posts.updatedAt', { at: formatDateTime(post.updated_at) })}
-                  </span>
-                </div>
-                <div className="flex shrink-0 flex-col items-end gap-1">
-                  <span className="rounded-md bg-secondary px-2 py-0.5 text-xs text-secondary-foreground">
-                    {t(`posts.state.${post.state}`)}
-                  </span>
-                  {post.has_changes && (
-                    <span className="rounded-md bg-amber-100 px-2 py-0.5 text-xs text-amber-900">
-                      {t('posts.changed')}
-                    </span>
+    <main ref={scroller} className="scroll listing">
+      <section className="collection">
+        <header className="collectionTools">
+          <h1>
+            {title} <span>{total}</span>
+          </h1>
+          <div className="row">
+            <button
+              className="sortBy"
+              onClick={() =>
+                navigate({ to: '/posts', search: { ...search, oldest: !oldest || undefined }, replace: true })
+              }
+            >
+              {oldest ? <ArrowUpWideNarrow /> : <ArrowDownWideNarrow />}
+              {oldest ? '오래된순' : '최신순'}
+            </button>
+            <div className="views">
+              {[false, true].map((value) => (
+                <button
+                  key={String(value)}
+                  aria-label={value ? '격자로 보기' : '목록 보기'}
+                  aria-pressed={!!grid === value}
+                  className={'icon ' + (!!grid === value ? 'active' : '')}
+                  onClick={() =>
+                    navigate({ to: '/posts', search: { ...search, grid: value || undefined }, replace: true })
+                  }
+                >
+                  {value ? <LayoutGrid /> : <Rows3 />}
+                </button>
+              ))}
+            </div>
+          </div>
+          <NewPost category={category} className="primary compactNew">
+            <SquarePen />
+            글쓰기
+          </NewPost>
+        </header>
+        {list.isPending ? (
+          <p className="empty">불러오는 중…</p>
+        ) : list.isError ? (
+          <div role="alert">
+            {errorMessage(list.error)}
+            <button onClick={() => list.refetch()}>다시 시도</button>
+          </div>
+        ) : !posts.length ? (
+          <div className="empty">
+            <BookOpen />
+            <p>아직 이곳에 쓴 글이 없어요.</p>
+            <NewPost category={category} className="primary">
+              <SquarePen />첫 글 쓰기
+            </NewPost>
+          </div>
+        ) : (
+          <div className={grid ? 'publicList' : 'postRows'}>
+            {posts.map((post) => {
+              const name = post.title.trim() || '제목 없는 글'
+              const path = rows.find((r) => r.category.id === post.category_id)?.path.join(' › ') ?? '미분류'
+              const published = post.state === 'public'
+              return (
+                <button
+                  className="postItem"
+                  key={post.id}
+                  onClick={() => navigate({ to: '/posts/$postId', params: { postId: post.id }, search: true })}
+                >
+                  {(grid || post.cover) && (
+                    <div className="thumbnail">
+                      {post.cover ? (
+                        <img className="print" loading="lazy" src={post.cover} alt="" />
+                      ) : (
+                        <strong>{name}</strong>
+                      )}
+                    </div>
                   )}
-                </div>
-              </Link>
-            </li>
-          ))}
-        </ul>
-      )}
+                  <div className="summary">
+                    <div className="postMeta">
+                      <span>{path}</span>
+                    </div>
+                    <h3>{name}</h3>
+                    <p>{post.excerpt}</p>
+                    <div className="postDetails">
+                      <span>{new Date(post.created_at).toLocaleDateString('ko-KR')}</span>
+                      <i />
+                      <span className="duration">{post.reading_minutes}분 읽기</span>
+                      <i />
+                      <small className={'access ' + (published ? 'published' : '')}>
+                        {published ? (
+                          <>
+                            <Globe />
+                            블로그 공개
+                          </>
+                        ) : (
+                          <>
+                            <LockKeyhole />
+                            나만 보기
+                          </>
+                        )}
+                        {post.has_changes && ' · 고친 내용은 나만 보기'}
+                      </small>
+                    </div>
+                  </div>
+                </button>
+              )
+            })}
+          </div>
+        )}
+        {list.hasNextPage && (
+          <button className="morePosts" disabled={list.isFetchingNextPage} onClick={() => list.fetchNextPage()}>
+            더 보기
+          </button>
+        )}
+      </section>
     </main>
   )
 }
