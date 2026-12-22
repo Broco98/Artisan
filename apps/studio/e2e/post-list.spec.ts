@@ -61,6 +61,32 @@ test('전체 글은 끝까지 스크롤하면 20편씩 붙고, 다 받으면 모
   await expect(page.getByText(`${all}편을 모두 봤어요`)).toBeVisible()
 })
 
+test('홈의 글쓰기 기록을 펼치면 늦게 도착한 글이 기록을 밀지 않고 닫으면 이어서 읽는다', async ({ page }) => {
+  await publishMany(page, '기록과 이어 읽기', 21)
+  let release!: () => void
+  const held = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  await page.route(/\/\?page=2$/, async (route) => {
+    await held
+    await route.continue()
+  })
+  await page.goto('/')
+  const count = await total(page)
+  const busy = page.locator('[data-more-busy]')
+  const toggle = page.locator('details.record-fold summary')
+  await scrollToEnd(page)
+  await expect(busy).toBeVisible()
+  await toggle.click()
+  await page.locator('[data-record-scroll]').scrollIntoViewIfNeeded()
+  release()
+  await expect(busy).toBeHidden()
+  await expect(items(page)).toHaveCount(20)
+  await expect(page.locator('.record-cells i').last()).toBeInViewport()
+  await toggle.click()
+  await expect(items(page)).toHaveCount(Math.min(count, 40))
+})
+
 test('정렬을 바꾸면 첫 20편부터 다시 보이고, 보기만 바꾸면 받은 글이 그대로다', async ({ page }) => {
   await publishMany(page, '정렬과 보기', POSTS)
   await page.goto('/posts')

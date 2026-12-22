@@ -161,6 +161,7 @@
   const postList = {
     list: null,
     zone: null,
+    record: null,
     busy: false,
     observer: null,
     state() {
@@ -198,7 +199,7 @@
     async loadMore() {
       const { zone, list } = postList
       const link = zone.querySelector('[data-more-link]')
-      if (postList.busy || !link) return
+      if (postList.busy || !link || postList.record?.open) return
       postList.busy = true
       delete zone.dataset.failed
       zone.querySelector('[data-more-busy]')?.removeAttribute('hidden')
@@ -209,6 +210,7 @@
         })
         if (!response.ok) throw new Error(String(response.status))
         const next = new DOMParser().parseFromString(await response.text(), 'text/html')
+        if (postList.record?.open) return
         const incoming = next.querySelector('[data-post-list]')
         if (!incoming) throw new Error('no list')
         list.append(...[...incoming.children].map((item) => document.importNode(item, true)))
@@ -218,8 +220,8 @@
         postList.remember()
       } catch {
         zone.dataset.failed = ''
-        zone.querySelector('[data-more-busy]')?.setAttribute('hidden', '')
       } finally {
+        zone.querySelector('[data-more-busy]')?.setAttribute('hidden', '')
         postList.busy = false
       }
       if (!zone.dataset.failed && zone.querySelector('[data-more-link]')) {
@@ -236,13 +238,19 @@
         postList.showView(postList.list.dataset.view === 'list' ? 'card' : 'list')
       })
       if (!postList.zone) return
+      postList.record = document.querySelector('details.record-fold')
       postList.observer = new IntersectionObserver(
         ([entry]) => {
           if (entry.isIntersecting) postList.loadMore()
         },
         { rootMargin: '0px 0px 300px 0px' },
       )
-      postList.observer.observe(postList.zone)
+      const observeWhenClosed = () => {
+        postList.observer.unobserve(postList.zone)
+        if (!postList.record?.open) postList.observer.observe(postList.zone)
+      }
+      postList.record?.addEventListener('toggle', observeWhenClosed)
+      observeWhenClosed()
     },
   }
 
