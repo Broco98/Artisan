@@ -58,9 +58,9 @@ apps/studio/src/
 | --- | --- |
 | [OwnerLayout](../../apps/studio/src/app/layout/owner-layout.tsx) | 사이드바에 `manage-categories`와 `new-post`를 배치한다. 로그인한 모든 화면에서 `⌘ K`나 `Ctrl K`로 검색 창을 연다. |
 | [PostsPage](../../apps/studio/src/pages/posts/ui/posts-page.tsx)와 [PostSearch](../../apps/studio/src/app/layout/post-search.tsx) | `entities/post`의 `postsQuery`로 같은 `GET /api/posts`를 사용한다. 목록은 주소의 범위와 정렬을 유지하고 검색 창은 별도의 검색어로 전체 글을 조회한다. |
-| [CategoryTree](../../apps/studio/src/features/manage-categories/ui/category-tree.tsx) | `useCategories`가 생성·변경·삭제 및 이동 후 트리와 목록을 갱신한다. 발행 창의 새 카테고리 단축 동작도 이 모듈을 쓴다. 두 엔티티는 서로를 가져오지 않는다. |
+| [CategoryTree](../../apps/studio/src/features/manage-categories/ui/category-tree.tsx) | `useCategories`가 생성·변경·삭제 및 이동 후 트리와 목록을 갱신한다. 발행 창의 새 카테고리 단축 동작도 이 모듈을 쓴다. 경로 표시는 목록, 전역 검색, 편집기가 `entities/category`의 `categoryPath`를 함께 쓴다. 두 엔티티는 서로를 가져오지 않는다. |
 | [PostEditPage](../../apps/studio/src/pages/post-edit/ui/post-edit-page.tsx) | [usePostEditing](../../apps/studio/src/pages/post-edit/model/use-post-editing.ts)이 자동 저장, 버전 충돌, 이동 전 저장, 발행과 비공개 전환을 관리한다. 미리보기와 편집기는 한 편집 세션을 쓴다. |
-| [CoverPicker](../../apps/studio/src/pages/post-edit/ui/cover-picker.tsx) | 본문 그림을 참조하거나 기본 표지를 선택한다. 새 파일은 본문과 같은 `image-upload`의 `uploadImage`로 보낸다. |
+| [CoverPicker](../../apps/studio/src/pages/post-edit/ui/cover-picker.tsx) | 본문 그림을 참조하거나 `GET /api/posts/covers`에서 받은 기본 표지를 선택한다. 새 파일은 본문과 같은 `image-upload`의 `uploadImage`로 보낸다. |
 
 ## 서버와 공개 블로그
 
@@ -68,6 +68,7 @@ apps/studio/src/
 
 ```mermaid
 flowchart LR
+    reading --> posts
     reading --> categories
     reading --> content
     reading --> blog
@@ -88,7 +89,7 @@ flowchart LR
 | [categories/usecases.rs](../../apps/server/src/categories/usecases.rs) | 두 단계 트리를 관리한다. `PATCH /api/categories/{id}/move`로 부모와 순서를 한 번에 바꾼다. 삭제할 때는 `posts::release_category`를 호출한다. |
 | [reading/usecases.rs](../../apps/server/src/reading/usecases.rs) | `/`와 `/posts`는 `all_posts`, 카테고리별 목록은 `category_posts`로 발행본을 읽는다. `post_detail`이 글과 공개 트리, 이어 읽을 글을 모은다. |
 | [templates](../../apps/server/templates) | `home.html`과 `all_posts.html`은 `post_list.html`을 공유한다. `post.html`은 상세 페이지다. |
-| [content/mod.rs](../../apps/server/src/content/mod.rs) | `parse`가 만든 문서에서 요약, 검색 텍스트, 그림 목록, HTML과 차례를 얻는다. |
+| [content/document.rs](../../apps/server/src/content/document.rs) | `parse`가 만든 문서에서 요약, 검색 텍스트, 그림 목록, HTML과 차례를 얻는다. |
 | [images/usecases.rs](../../apps/server/src/images/usecases.rs) | 업로드 파일의 소속, 버전별 사용 기록과 공개 열람을 관리한다. 기본 표지 네 장은 [static/covers](../../apps/server/static/covers)에 둔다. |
 
 ### 순환을 피하는 세 지점

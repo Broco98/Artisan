@@ -14,7 +14,7 @@ declare module '@tiptap/core' {
 
 export interface PostImagesOptions {
   uploading: string
-  onStart: () => void
+  onStart: () => () => void
   onError: (error: unknown) => void
 }
 
@@ -22,7 +22,7 @@ export const PostImages = Extension.create<PostImagesOptions>({
   name: 'postImages',
 
   addOptions() {
-    return { uploading: '', onStart: () => {}, onError: () => {} }
+    return { uploading: '', onStart: () => () => {}, onError: () => {} }
   },
 
   addExtensions() {
@@ -61,8 +61,8 @@ export const PostImages = Extension.create<PostImagesOptions>({
 })
 
 function insertImages(editor: Editor, files: File[], at: number, { onStart, onError }: PostImagesOptions) {
-  onStart()
-  void uploadImages(editor, files, { at, node: figureNode, onError })
+  const finish = onStart()
+  void uploadImages(editor, files, { at, node: figureNode, onError }).finally(finish)
 }
 
 function dropPosition(state: EditorState, pos: number): number {

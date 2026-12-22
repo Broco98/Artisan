@@ -53,3 +53,26 @@ test('카테고리를 끌어 옮긴 뒤 글을 쓰고 미리보기, 발행, 전�
   await expect(page.locator('.summary .access')).toContainText('고친 내용은 나만 보기')
   expect(await (await page.request.get(href!)).text()).not.toContain('외부에 보이지 않는 변경')
 })
+
+test('서버가 추가한 기본 표지는 번역을 추가하기 전에도 선택기에 표시된다', async ({ page }) => {
+  await page.goto('/admin/login')
+  await page.getByLabel(ko.login.password).fill(E2E.password)
+  await page.getByRole('button', { name: ko.login.submit }).click()
+  await expect(page).toHaveURL(/\/admin\/posts$/)
+  const post = await page.request.post('/api/posts', { headers: { 'X-Artisan': '1' } })
+  expect(post.status()).toBe(201)
+  await page.route('**/api/posts/covers', (route) => route.fulfill({ json: ['/covers/snow.svg'] }))
+  await page.route('**/covers/snow.svg', (route) =>
+    route.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg"/>' }),
+  )
+  await page.goto(`/admin/posts/${(await post.json()).id}`)
+  await page.getByRole('button', { name: '표지 추가' }).click()
+  const dialog = page.getByRole('dialog')
+  await expect(dialog.getByRole('button', { name: '바다' })).toHaveCount(0)
+  await expect(dialog.getByRole('button', { name: '기본 표지 1' }).locator('img')).toHaveAttribute(
+    'src',
+    '/covers/snow.svg',
+  )
+  await dialog.getByRole('button', { name: ko.common.close, exact: true }).click()
+  await expect(dialog).toBeHidden()
+})

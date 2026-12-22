@@ -39,6 +39,7 @@ export function useReload<T>(initial: T): { value: T; key: number; load: (theirs
 export function useSavingAutosave<Draft, Saved>(
   save: (value: Draft, how: { keepalive: boolean }) => Promise<Saved | null>,
   onSaved: (saved: Saved) => void,
+  options: { blockLogout?: boolean } = {},
 ): Autosave<Draft, Saved> {
   const mutation = useMutation({
     mutationFn: ({ value, keepalive }: { value: Draft; keepalive: boolean }) => save(value, { keepalive }),
@@ -47,6 +48,7 @@ export function useSavingAutosave<Draft, Saved>(
     },
   })
   return useAutosave<Draft, Saved>({
+    ...options,
     save: async (value, how) => {
       await mutation.mutateAsync({ value, ...how })
     },

@@ -79,3 +79,26 @@ test('주인은 공개 글을 비공개로 바꿨다가 같은 글 주소로 다
   await expect(page.getByRole('button', { name: /숨겼다 지울 글/ })).toHaveCount(0)
   expect(await readerStatus(page, post.number)).toBe(404)
 })
+
+test('관리 화면과 블로그 주소가 달라도 발행본 링크와 복사한 주소는 공개 블로그를 가리킨다', async ({
+  page,
+  context,
+}) => {
+  await logIn(page)
+  const post = await publishedPost(page, '주소가 다른 블로그')
+  const publicUrl = 'https://blog.example.com/notes'
+  const address = `${publicUrl}/posts/${post.number}`
+  await page.route('**/api/me', async (route) => {
+    const response = await route.fetch()
+    await route.fulfill({ response, json: { ...(await response.json()), public_url: publicUrl } })
+  })
+  await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: new URL(page.url()).origin })
+  await page.goto(`/admin/posts/${post.id}`)
+  await expect(page.getByRole('link', { name: /현재 발행본 보기/ })).toHaveAttribute('href', address)
+  await page.getByRole('button', { name: '링크 복사' }).click()
+  await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(address)
+  await page.getByRole('button', { name: '발행 관리' }).click()
+  const link = page.getByRole('dialog').getByRole('link')
+  await expect(link).toHaveAttribute('href', address)
+  await expect(link).toHaveText(address)
+})

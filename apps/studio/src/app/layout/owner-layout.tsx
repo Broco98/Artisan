@@ -1,15 +1,18 @@
-import { useEffect, useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import { useEffect, useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Outlet, useNavigate, useSearch, useLocation } from '@tanstack/react-router'
 import { BookOpen, Feather, Inbox, LogOut, PanelLeft, Search, Settings, SquarePen } from 'lucide-react'
 import { categoriesQuery } from '@/entities/category'
 import { logOut, meQuery } from '@/entities/owner'
+import { SaveBeforeLogout } from '@/features/autosave'
 import { CategoryTree } from '@/features/manage-categories'
 import { NewPost } from '@/features/new-post'
 import { PostSearch } from './post-search'
 import './studio.css'
 
 export function OwnerLayout() {
+  const { t } = useTranslation()
   const cache = useQueryClient()
   const navigate = useNavigate()
   const location = useLocation()
@@ -18,9 +21,18 @@ export function OwnerLayout() {
   const { data: tree } = useQuery(categoriesQuery)
   const [open, setOpen] = useState(() => innerWidth > 1050)
   const [searching, setSearching] = useState(false)
+  const saveBeforeLogout = useRef<(() => Promise<boolean>) | null>(null)
   const logout = useMutation({
-    mutationFn: logOut,
-    onSuccess: async () => {
+    mutationFn: async () => {
+      if (saveBeforeLogout.current && !(await saveBeforeLogout.current())) return false
+      await logOut()
+      return true
+    },
+    onSuccess: async (loggedOut) => {
+      if (!loggedOut) {
+        if (innerWidth <= 1050) setOpen(false)
+        return
+      }
       cache.clear()
       await navigate({ to: '/login' })
     },
@@ -57,48 +69,56 @@ export function OwnerLayout() {
     void navigate({ to: '/posts', search: { ...search, category } })
   }
   return (
-    <div className="studio workspace">
+    <div className="studio workspace" inert={logout.isPending}>
       {open && (
         <>
-          <button className="shade" aria-label="배경 닫기" onClick={() => setOpen(false)} />
+          <button className="shade" aria-label={t('admin.closeBackdrop')} onClick={() => setOpen(false)} />
           <aside className="shelf">
             <div className="row space">
               <button className="brand" onClick={() => select()}>
                 <Feather />
-                Artisan
+                {t('app.name')}
               </button>
-              <button className="icon" aria-label="사이드바 닫기" onClick={() => setOpen(false)}>
+              <button className="icon" aria-label={t('admin.closeSidebar')} onClick={() => setOpen(false)}>
                 <PanelLeft />
               </button>
             </div>
-            <button className="nav librarySearch" onClick={() => setSearching(true)}>
-              <Search />내 글 검색<kbd>⌘ K</kbd>
+            <button
+              className="nav librarySearch"
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={() => setSearching(true)}
+            >
+              <Search />
+              {t('posts.search.title')}
+              <kbd>⌘ K</kbd>
             </button>
             <NewPost category={search.category}>
               <SquarePen />
-              글쓰기
+              {t('posts.new')}
             </NewPost>
             <button className={'nav ' + (!search.category ? 'active' : '')} onClick={() => select()}>
               <BookOpen />
-              전체 글<small>{tree?.total}</small>
+              {t('posts.title')}
+              <small>{tree?.total}</small>
             </button>
             <button className={'nav ' + (search.category === 'none' ? 'active' : '')} onClick={() => select('none')}>
               <Inbox />
-              미분류<small>{tree?.uncategorized}</small>
+              {t('postEdit.category.none')}
+              <small>{tree?.uncategorized}</small>
             </button>
             <CategoryTree active={search.category} select={select} />
             <div className="row accountRow">
-              <a className="account" href="/" target="_blank" rel="noopener">
+              <a className="account" href={me?.public_url} target="_blank" rel="noopener">
                 <span className="avatar">{me?.blog_name.slice(0, 1)}</span>
                 <span>
                   {me?.blog_name}
-                  <small>내 블로그 ↗</small>
+                  <small>{t('admin.myBlog')} ↗</small>
                 </span>
               </a>
-              <button className="icon" aria-label="설정" onClick={() => navigate({ to: '/settings' })}>
+              <button className="icon" aria-label={t('admin.settings')} onClick={() => navigate({ to: '/settings' })}>
                 <Settings />
               </button>
-              <button className="icon" aria-label="로그아웃" onClick={() => logout.mutate()}>
+              <button className="icon" aria-label={t('admin.logout')} onClick={() => logout.mutate()}>
                 <LogOut />
               </button>
             </div>
@@ -107,11 +127,13 @@ export function OwnerLayout() {
       )}
       <div className={'stage ' + (open ? '' : 'closed')}>
         {!open && (
-          <button className="icon expand" aria-label="사이드바 열기" onClick={() => setOpen(true)}>
+          <button className="icon expand" aria-label={t('admin.openSidebar')} onClick={() => setOpen(true)}>
             <PanelLeft />
           </button>
         )}
-        <Outlet />
+        <SaveBeforeLogout.Provider value={saveBeforeLogout}>
+          <Outlet />
+        </SaveBeforeLogout.Provider>
       </div>
       {searching && <PostSearch close={() => setSearching(false)} />}
     </div>

@@ -61,9 +61,15 @@ export function unpublishPost(id: string): Promise<Post> {
   return api<Post>('POST', `/api/posts/${encodeURIComponent(id)}/unpublish`)
 }
 
-export function postAddress(number: number): string {
-  return `/posts/${number}`
+export function postAddress(publicUrl: string, number: number): string {
+  return `${publicUrl}/posts/${number}`
 }
+
+export const coverPresetsQuery = queryOptions({
+  queryKey: ['cover-presets'],
+  queryFn: () => api<string[]>('GET', '/api/posts/covers'),
+  staleTime: Infinity,
+})
 
 export function deletePost(id: string): Promise<void> {
   return api<void>('DELETE', `/api/posts/${encodeURIComponent(id)}`)

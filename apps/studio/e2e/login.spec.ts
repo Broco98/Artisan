@@ -18,7 +18,7 @@ test('주인은 휴대폰에서 로그인했다가 로그아웃한다', async ({
   await expect(page.getByRole('heading', { name: ko.posts.title })).toBeVisible()
 
   await page.getByRole('button', { name: '사이드바 열기' }).click()
-  await page.getByRole('button', { name: ko.admin.logout }).click()
+  await page.getByRole('button', { name: ko.admin.logout, exact: true }).click()
   await expect(page).toHaveURL(/\/admin\/login$/)
 
   await page.goto('/admin/')

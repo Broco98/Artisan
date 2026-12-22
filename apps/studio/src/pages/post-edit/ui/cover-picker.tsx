@@ -1,16 +1,11 @@
-import { useMutation } from '@tanstack/react-query'
+import { useMutation, useQuery } from '@tanstack/react-query'
 import { Check, Upload } from 'lucide-react'
 import { useRef } from 'react'
+import { useTranslation } from 'react-i18next'
+import { coverPresetsQuery } from '@/entities/post'
 import { imageErrorMessage, uploadImage } from '@/features/image-upload'
 import { StudioDialog } from '@/shared/ui/studio-dialog'
 import type { Draft } from '../model/use-post-editing'
-
-const presets = [
-  ['sea', '바다'],
-  ['lake', '호수'],
-  ['sunset', '노을'],
-  ['forest', '숲'],
-]
 
 export function CoverPicker({
   post,
@@ -21,6 +16,9 @@ export function CoverPicker({
   select: (url: string | null) => void
   close: () => void
 }) {
+  const { t } = useTranslation('translation', { keyPrefix: 'postEdit.coverPicker' })
+  const presets = useQuery(coverPresetsQuery)
+  const names: Record<string, string> = t('presets', { returnObjects: true })
   const picker = useRef<HTMLInputElement>(null)
   const upload = useMutation({ mutationFn: uploadImage })
   const images = Array.from(
@@ -39,12 +37,18 @@ export function CoverPicker({
     )
   }
   return (
-    <StudioDialog title="글 표지" close={close}>
-      <div className="covers">{presets.map(([file, name]) => option('/covers/' + file + '.svg', name))}</div>
+    <StudioDialog title={t('title')} close={close}>
+      {presets.isError && <button onClick={() => presets.refetch()}>{t('retry')}</button>}
+      <div className="covers">
+        {presets.data?.map((url, index) => {
+          const key = url.split('/').pop()?.split('.')[0] ?? ''
+          return option(url, names[key] ?? t('defaultPreset', { number: index + 1 }))
+        })}
+      </div>
       {images.length > 0 && (
         <>
-          <h3>본문 이미지</h3>
-          <div className="covers">{images.map((url, i) => option(url, '본문 이미지 ' + (i + 1)))}</div>
+          <h3>{t('bodyImages')}</h3>
+          <div className="covers">{images.map((url, i) => option(url, t('bodyImage', { number: i + 1 })))}</div>
         </>
       )}
       <input
@@ -62,9 +66,9 @@ export function CoverPicker({
       <div className="row space">
         <button disabled={upload.isPending} onClick={() => picker.current?.click()}>
           <Upload />
-          {upload.isPending ? '올리는 중…' : '내 그림 고르기'}
+          {upload.isPending ? t('uploading') : t('select')}
         </button>
-        <button onClick={() => select(null)}>표지 없애기</button>
+        <button onClick={() => select(null)}>{t('remove')}</button>
       </div>
     </StudioDialog>
   )

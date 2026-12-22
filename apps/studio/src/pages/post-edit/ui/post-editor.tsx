@@ -34,9 +34,10 @@ import { isAllowedLink, postExtensions } from './post-extensions'
 interface PostEditorProps {
   initialContent: JSONContent
   onChange: (doc: JSONContent) => void
+  trackUpload: () => () => void
 }
 
-export function PostEditor({ initialContent, onChange }: PostEditorProps) {
+export function PostEditor({ initialContent, onChange, trackUpload }: PostEditorProps) {
   const { t } = useTranslation()
   const placeholder = t('postEdit.bodyPlaceholder')
   const uploading = t('image.uploading')
@@ -46,9 +47,16 @@ export function PostEditor({ initialContent, onChange }: PostEditorProps) {
     () =>
       postExtensions({
         placeholder,
-        images: { uploading, onStart: () => setLastImageError(null), onError: setLastImageError },
+        images: {
+          uploading,
+          onStart: () => {
+            setLastImageError(null)
+            return trackUpload()
+          },
+          onError: setLastImageError,
+        },
       }),
-    [placeholder, uploading],
+    [placeholder, uploading, trackUpload],
   )
   const [initialContentFits] = useState(() => fitsExtensions(extensions, initialContent))
   const editor = useEditor({

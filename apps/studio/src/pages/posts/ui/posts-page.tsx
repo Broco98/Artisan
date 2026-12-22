@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next'
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import { useNavigate, useSearch } from '@tanstack/react-router'
 import { useLayoutEffect, useRef } from 'react'
@@ -11,7 +12,7 @@ import {
   Rows3,
   SquarePen,
 } from 'lucide-react'
-import { categoriesQuery, flattenCategories } from '@/entities/category'
+import { categoriesQuery, categoryPath, flattenCategories } from '@/entities/category'
 import { postsQuery } from '@/entities/post'
 import { NewPost } from '@/features/new-post'
 import { errorMessage } from '@/shared/lib/error-message'
@@ -19,13 +20,14 @@ import { errorMessage } from '@/shared/lib/error-message'
 const positions = new Map<string, number>()
 
 export function PostsPage() {
+  const { t, i18n } = useTranslation()
   const navigate = useNavigate()
   const search = useSearch({ from: '/owner' })
   const { grid, oldest, category } = search
   const tree = useQuery(categoriesQuery)
   const rows = flattenCategories(tree.data?.categories ?? [])
   const selected = rows.find((item) => item.category.id === category)
-  const title = category === 'none' ? '미분류' : (selected?.category.name ?? '전체 글')
+  const title = category === 'none' ? t('postEdit.category.none') : (selected?.category.name ?? t('posts.title'))
   const total = category === 'none' ? tree.data?.uncategorized : (selected?.category.count ?? tree.data?.total)
   const list = useInfiniteQuery(postsQuery({ category, oldest }))
   const posts = list.data?.pages.flatMap((page) => page.posts) ?? []
@@ -54,13 +56,13 @@ export function PostsPage() {
               }
             >
               {oldest ? <ArrowUpWideNarrow /> : <ArrowDownWideNarrow />}
-              {oldest ? '오래된순' : '최신순'}
+              {oldest ? t('posts.oldest') : t('posts.newest')}
             </button>
             <div className="views">
               {[false, true].map((value) => (
                 <button
                   key={String(value)}
-                  aria-label={value ? '격자로 보기' : '목록 보기'}
+                  aria-label={value ? t('posts.grid') : t('posts.list')}
                   aria-pressed={!!grid === value}
                   className={'icon ' + (!!grid === value ? 'active' : '')}
                   onClick={() =>
@@ -74,29 +76,30 @@ export function PostsPage() {
           </div>
           <NewPost category={category} className="primary compactNew">
             <SquarePen />
-            글쓰기
+            {t('posts.new')}
           </NewPost>
         </header>
         {list.isPending ? (
-          <p className="empty">불러오는 중…</p>
+          <p className="empty">{t('common.loading')}</p>
         ) : list.isError ? (
           <div role="alert">
             {errorMessage(list.error)}
-            <button onClick={() => list.refetch()}>다시 시도</button>
+            <button onClick={() => list.refetch()}>{t('common.retry')}</button>
           </div>
         ) : !posts.length ? (
           <div className="empty">
             <BookOpen />
-            <p>아직 이곳에 쓴 글이 없어요.</p>
+            <p>{t('posts.empty')}</p>
             <NewPost category={category} className="primary">
-              <SquarePen />첫 글 쓰기
+              <SquarePen />
+              {t('posts.first')}
             </NewPost>
           </div>
         ) : (
           <div className={grid ? 'publicList' : 'postRows'}>
             {posts.map((post) => {
-              const name = post.title.trim() || '제목 없는 글'
-              const path = rows.find((r) => r.category.id === post.category_id)?.path.join(' › ') ?? '미분류'
+              const name = post.title.trim() || t('posts.untitled')
+              const path = categoryPath(rows, post.category_id) ?? t('postEdit.category.none')
               const published = post.state === 'public'
               return (
                 <button
@@ -120,23 +123,23 @@ export function PostsPage() {
                     <h3>{name}</h3>
                     <p>{post.excerpt}</p>
                     <div className="postDetails">
-                      <span>{new Date(post.created_at).toLocaleDateString('ko-KR')}</span>
+                      <span>{new Date(post.created_at).toLocaleDateString(i18n.language)}</span>
                       <i />
-                      <span className="duration">{post.reading_minutes}분 읽기</span>
+                      <span className="duration">{t('posts.readingTime', { minutes: post.reading_minutes })}</span>
                       <i />
                       <small className={'access ' + (published ? 'published' : '')}>
                         {published ? (
                           <>
                             <Globe />
-                            블로그 공개
+                            {t('posts.state.public')}
                           </>
                         ) : (
                           <>
                             <LockKeyhole />
-                            나만 보기
+                            {t('posts.state.private')}
                           </>
                         )}
-                        {post.has_changes && ' · 고친 내용은 나만 보기'}
+                        {post.has_changes && ' · ' + t('posts.privateChanges')}
                       </small>
                     </div>
                   </div>
@@ -147,7 +150,7 @@ export function PostsPage() {
         )}
         {list.hasNextPage && (
           <button className="morePosts" disabled={list.isFetchingNextPage} onClick={() => list.fetchNextPage()}>
-            더 보기
+            {t('common.more')}
           </button>
         )}
       </section>

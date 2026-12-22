@@ -32,6 +32,10 @@ export function flattenCategories(
   })
 }
 
+export function categoryPath(rows: ReturnType<typeof flattenCategories>, categoryId: string | null) {
+  return rows.find(({ category }) => category.id === categoryId)?.path.join(' › ')
+}
+
 export function moveCategory(id: string, move: MoveCategoryRequest) {
   return api<void>('PATCH', '/api/categories/' + encodeURIComponent(id) + '/move', move)
 }

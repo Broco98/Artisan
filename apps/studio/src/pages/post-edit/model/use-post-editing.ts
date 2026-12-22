@@ -1,7 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useBlocker } from '@tanstack/react-router'
 import type { JSONContent } from '@tiptap/core'
-import { useRef, useState } from 'react'
+import { useCallback, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { categoriesKey, categoriesQuery, flattenCategories } from '@/entities/category'
 import { deletePost, postQuery, postsKey, publishPost, unpublishPost, updatePost } from '@/entities/post'
@@ -32,6 +32,12 @@ export function usePostEditing(initialPost: Post, onLoad: (post: Post) => void) 
   })
   const version = useRef(initialPost.version)
   const [serverPost, setServerPost] = useState(initialPost)
+  const [uploads, setUploads] = useState(0)
+  const uploading = uploads > 0
+  const trackUpload = useCallback(() => {
+    setUploads((count) => count + 1)
+    return () => setUploads((count) => count - 1)
+  }, [])
 
   function received(saved: Post) {
     version.current = saved.version
@@ -55,6 +61,7 @@ export function usePostEditing(initialPost: Post, onLoad: (post: Post) => void) 
         { keepalive },
       ),
     received,
+    { blockLogout: uploading },
   )
 
   const [needCategory, setNeedCategory] = useState(false)
@@ -85,7 +92,13 @@ export function usePostEditing(initialPost: Post, onLoad: (post: Post) => void) 
       await autosave.flush()
       return unpublishPost(initialPost.id)
     },
-    onSuccess: received,
+    onSuccess: (saved) => {
+      if (saved.version !== version.current) {
+        autosave.reportConflict(saved, draft.current)
+        return
+      }
+      received(saved)
+    },
   })
 
   function startUnpublish() {
@@ -168,10 +181,11 @@ export function usePostEditing(initialPost: Post, onLoad: (post: Post) => void) 
   useBlocker({
     shouldBlockFn: async ({ next }) => {
       if (next.pathname === '/login' || remove.isPending || remove.isSuccess) return false
-      if (publish.isPending || unpublish.isPending) return true
+      if (uploading || publish.isPending || unpublish.isPending) return true
       return !(await autosave.flush())
     },
     enableBeforeUnload:
+      uploading ||
       autosave.status === 'pending' ||
       autosave.status === 'saving' ||
       autosave.status === 'error' ||
@@ -186,6 +200,8 @@ export function usePostEditing(initialPost: Post, onLoad: (post: Post) => void) 
     unpublish,
     remove,
     serverPost,
+    uploading,
+    trackUpload,
     changeTitle,
     changeCategory,
     changeBody,

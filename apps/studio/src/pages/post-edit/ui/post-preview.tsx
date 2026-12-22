@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next'
 import { useQuery } from '@tanstack/react-query'
 import { Monitor, Smartphone } from 'lucide-react'
 import { useState } from 'react'
@@ -18,6 +19,7 @@ export function PostPreview({
   close: () => void
   publish: () => void
 }) {
+  const { t } = useTranslation()
   const [phone, setPhone] = useState(false)
   const owner = useQuery(meQuery)
   const preview = useQuery({
@@ -28,36 +30,40 @@ export function PostPreview({
     retry: false,
   })
   return (
-    <StudioDialog wide title="독자 미리보기" close={close}>
+    <StudioDialog wide title={t('postEdit.preview.title')} close={close}>
       <div className="row previewModes">
         <div className="views">
           <button
             className={'icon ' + (!phone ? 'active' : '')}
-            aria-label="데스크톱 너비"
+            aria-label={t('postEdit.preview.desktop')}
             onClick={() => setPhone(false)}
           >
             <Monitor />
           </button>
-          <button className={'icon ' + (phone ? 'active' : '')} aria-label="휴대폰 너비" onClick={() => setPhone(true)}>
+          <button
+            className={'icon ' + (phone ? 'active' : '')}
+            aria-label={t('postEdit.preview.phone')}
+            onClick={() => setPhone(true)}
+          >
             <Smartphone />
           </button>
         </div>
         <button className="primary" onClick={publish} disabled={!preview.data}>
-          발행하기
+          {t('postEdit.publish.start')}
         </button>
       </div>
       <div className="scroll">
         {preview.isPending ? (
-          <p>미리보기를 준비하고 있어요.</p>
+          <p>{t('postEdit.preview.loading')}</p>
         ) : preview.isError ? (
           <p role="alert">{errorMessage(preview.error)}</p>
         ) : (
           <article className={'paper artisan-editor ' + (phone ? 'phone' : '')}>
             {post.cover && <img src={post.cover} alt="" className="hero" />}
-            <div className="meta">{path ?? '미분류'}</div>
-            <h1>{post.title || '제목 없는 글'}</h1>
+            <div className="meta">{path ?? t('postEdit.category.none')}</div>
+            <h1>{post.title || t('posts.untitled')}</h1>
             <div className="byline">
-              {owner.data?.blog_name} · {preview.data.reading_minutes}분 읽기
+              {owner.data?.blog_name} · {t('posts.readingTime', { minutes: preview.data.reading_minutes })}
             </div>
             <div className="post-body" dangerouslySetInnerHTML={{ __html: preview.data.html }} />
           </article>

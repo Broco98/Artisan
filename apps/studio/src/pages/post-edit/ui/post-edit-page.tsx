@@ -3,7 +3,8 @@ import { getRouteApi, Link } from '@tanstack/react-router'
 import { ArrowLeft, ArrowUpRight, Copy, Eye, EyeOff, Globe, ImagePlus, LockKeyhole, Send, Trash2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { categoriesQuery, flattenCategories } from '@/entities/category'
+import { categoriesQuery, categoryPath, flattenCategories } from '@/entities/category'
+import { meQuery } from '@/entities/owner'
 import { postAddress, postQuery } from '@/entities/post'
 import { ConflictDialog, SaveStatus, useReload } from '@/features/autosave'
 import { useCategories } from '@/features/manage-categories'
@@ -66,19 +67,22 @@ function PostForm({ post }: { post: Post }) {
 }
 
 function PostFields({ initialPost, onLoad }: { initialPost: Post; onLoad: (post: Post) => void }) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const editing = usePostEditing(initialPost, onLoad)
   const { serverPost, autosave, publish, unpublish, remove, categoryId, cover, title } = editing
+  const { data: me } = useQuery(meQuery)
+  const address = serverPost.number && me ? postAddress(me.public_url, serverPost.number) : null
   const tree = useQuery(categoriesQuery)
-  const path = flattenCategories(tree.data?.categories ?? [])
-    .find((item) => item.category.id === categoryId)
-    ?.path.join(' › ')
+  const path = categoryPath(flattenCategories(tree.data?.categories ?? []), categoryId)
+  const checkingPath = tree.fetchStatus !== 'idle' || tree.isPending
+  const pathConfirmed = tree.isSuccess && !checkingPath && !!path
   const [panel, setPanel] = useState<'cover' | 'preview' | 'publish' | null>(null)
   const [snapshot, setSnapshot] = useState<Draft>()
   const [copied, setCopied] = useState(false)
   const isPublic = serverPost.state === 'public'
   const busy = publish.isPending || unpublish.isPending
   function show(which: typeof panel) {
+    if (which === 'publish') void tree.refetch()
     publish.reset()
     unpublish.reset()
     setSnapshot(editing.snapshot())
@@ -88,46 +92,51 @@ function PostFields({ initialPost, onLoad }: { initialPost: Post; onLoad: (post:
     if (publish.isSuccess || unpublish.isSuccess || autosave.conflict) setPanel(null)
   }, [publish.isSuccess, unpublish.isSuccess, autosave.conflict])
   async function copy() {
-    if (!serverPost.number) return
-    const url = location.origin + postAddress(serverPost.number)
+    if (!address) return
     try {
-      await navigator.clipboard.writeText(url)
+      await navigator.clipboard.writeText(address)
       setCopied(true)
       setTimeout(() => setCopied(false), 2000)
     } catch {
-      window.prompt('글 주소', url)
+      window.prompt(t('postEdit.publish.address'), address)
     }
   }
   return (
     <main className="editing">
       <header className="topbar">
-        <Link to="/posts" search={true} className="backList row" aria-label="글 목록으로">
+        <Link to="/posts" search={true} className="backList row" aria-label={t('postEdit.backLabel')}>
           <ArrowLeft />
-          <span>글 목록</span>
+          <span>{t('postEdit.back')}</span>
         </Link>
         <div className="row right">
-          {isPublic && serverPost.number && (
+          {isPublic && address && (
             <>
               <a
                 className="icon"
-                aria-label={'현재 발행본 보기 ' + postAddress(serverPost.number)}
-                href={postAddress(serverPost.number)}
+                aria-label={t('postEdit.publish.view', { address })}
+                href={address}
                 target="_blank"
                 rel="noopener"
               >
                 <ArrowUpRight />
               </a>
-              <button className="icon" aria-label="링크 복사" onClick={copy}>
+              <button className="icon" aria-label={t('postEdit.publish.copy')} onClick={copy}>
                 <Copy />
               </button>
             </>
           )}
-          <button className="previewButton" aria-label="독자 미리보기" onClick={() => show('preview')}>
+          <button
+            className="previewButton"
+            aria-label={t('postEdit.preview.title')}
+            disabled={editing.uploading}
+            onMouseDown={(event) => event.preventDefault()}
+            onClick={() => show('preview')}
+          >
             <Eye />
-            <span>미리보기</span>
+            <span>{t('postEdit.preview.button')}</span>
           </button>
-          <button className="primary" onClick={() => show('publish')}>
-            {isPublic ? '발행 관리' : '발행하기'}
+          <button className="primary" disabled={editing.uploading && !isPublic} onClick={() => show('publish')}>
+            {isPublic ? t('postEdit.publish.manage') : t('postEdit.publish.start')}
             <ArrowUpRight />
           </button>
         </div>
@@ -138,26 +147,26 @@ function PostFields({ initialPost, onLoad }: { initialPost: Post; onLoad: (post:
           {serverPost.state === 'private' && <p className="changeNotice">{t('postEdit.publish.privateHelp')}</p>}
           {serverPost.has_changes && (
             <p className="changeNotice">
-              <strong>고친 내용 있음</strong> · 독자는 다시 발행할 때까지 이전 발행본을 봅니다.
+              <strong>{t('postEdit.publish.changed')}</strong> · {t('postEdit.publish.changedHelp')}
             </p>
           )}
           {cover && (
-            <button className="hero" aria-label="표지 교체" onClick={() => show('cover')}>
+            <button className="hero" aria-label={t('postEdit.cover.replace')} onClick={() => show('cover')}>
               <img className="print" alt="" src={cover} />
-              <span>표지 바꾸기</span>
+              <span>{t('postEdit.cover.change')}</span>
             </button>
           )}
           <div className="meta">
             <CategorySelect value={categoryId} onChange={editing.changeCategory} />
             <button className="changeCover addCover" onClick={() => show('cover')}>
               <ImagePlus />
-              {cover ? '표지 바꾸기' : '표지 추가'}
+              {cover ? t('postEdit.cover.change') : t('postEdit.cover.add')}
             </button>
           </div>
           <textarea
             rows={1}
             aria-label={t('postEdit.titleLabel')}
-            placeholder="제목"
+            placeholder={t('postEdit.titlePlaceholder')}
             className="title"
             value={title}
             onChange={(e) => editing.changeTitle(e.target.value)}
@@ -173,16 +182,16 @@ function PostFields({ initialPost, onLoad }: { initialPost: Post; onLoad: (post:
               {isPublic ? (
                 <>
                   <Globe />
-                  블로그 공개
+                  {t('posts.state.public')}
                 </>
               ) : (
                 <>
                   <LockKeyhole />
-                  나만 보기
+                  {t('posts.state.private')}
                 </>
               )}
             </span>
-            {new Date(initialPost.created_at).toLocaleDateString('ko-KR')}
+            {new Date(initialPost.created_at).toLocaleDateString(i18n.language)}
             <SaveStatus status={autosave.status} text={editing.status} />
             <DeletePost
               state={serverPost.state}
@@ -193,12 +202,16 @@ function PostFields({ initialPost, onLoad }: { initialPost: Post; onLoad: (post:
               }}
             />
           </div>
-          <PostEditor initialContent={initialPost.body} onChange={editing.changeBody} />
+          <PostEditor
+            initialContent={initialPost.body}
+            onChange={editing.changeBody}
+            trackUpload={editing.trackUpload}
+          />
         </div>
       </div>
       {copied && (
         <div role="status" className="toast">
-          글 주소를 복사했어요.
+          {t('postEdit.publish.copied')}
         </div>
       )}
       {panel === 'cover' && snapshot && (
@@ -216,14 +229,14 @@ function PostFields({ initialPost, onLoad }: { initialPost: Post; onLoad: (post:
       )}
       {panel === 'publish' && snapshot && (
         <StudioDialog
-          title={isPublic ? '발행 관리' : '내 블로그에 발행'}
+          title={isPublic ? t('postEdit.publish.manage') : t('postEdit.publish.title')}
           close={() => {
             if (!busy) setPanel(null)
           }}
         >
           <div className="sample">
             {cover && <img className="print" src={cover} alt="" />}
-            <h3>{title || '제목 없는 글'}</h3>
+            <h3>{title || t('posts.untitled')}</h3>
             <p>
               {snapshot.body.content
                 ?.find((n) => n.type === 'paragraph' && n.content?.length)
@@ -232,38 +245,47 @@ function PostFields({ initialPost, onLoad }: { initialPost: Post; onLoad: (post:
             </p>
           </div>
           <label>
-            카테고리
+            {t('categories.title')}
             <CategorySelect value={categoryId} onChange={editing.changeCategory} />
           </label>
           <NewCategory select={editing.changeCategory} />
           <p className="sub">
-            {path
-              ? path + ' 경로와 이 글만 공개됩니다. 같은 카테고리의 다른 글은 공개되지 않아요.'
-              : '발행하려면 카테고리를 골라 주세요.'}
+            {checkingPath
+              ? t('postEdit.publish.checkingPath')
+              : tree.isError || (categoryId && !path)
+                ? t('postEdit.publish.unavailablePath')
+                : path
+                  ? t('postEdit.publish.scope', { path })
+                  : t('postEdit.publish.needCategory')}
           </p>
-          {isPublic && serverPost.number && <PostAddress number={serverPost.number} />}
+          {tree.isError && !checkingPath && <button onClick={() => tree.refetch()}>{t('common.reload')}</button>}
+          {isPublic && address && <PostAddress address={address} />}
           {editing.problem && <p role="alert">{editing.problem}</p>}
-          {(!title.trim() || !hasContent(snapshot.body)) && <small>제목과 본문을 입력해 주세요.</small>}
+          {(!title.trim() || !hasContent(snapshot.body)) && <small>{t('postEdit.publish.needContent')}</small>}
           <div className="row end">
             {isPublic && (
               <button disabled={busy} onClick={editing.startUnpublish}>
                 <EyeOff />
-                비공개로 바꾸기
+                {t('postEdit.publish.unpublish')}
               </button>
             )}
             <button
-              disabled={busy || !categoryId || !title.trim() || !hasContent(snapshot.body)}
+              disabled={busy || editing.uploading || !pathConfirmed || !title.trim() || !hasContent(snapshot.body)}
               className="primary"
               onClick={editing.startPublish}
             >
               <Send />
-              {busy ? '처리 중…' : serverPost.number ? '다시 발행' : '발행'}
+              {busy
+                ? t('postEdit.publish.processing')
+                : serverPost.number
+                  ? t('postEdit.publish.republish')
+                  : t('postEdit.publish.button')}
             </button>
           </div>
         </StudioDialog>
       )}
       <ConflictDialog
-        open={!!autosave.conflict}
+        open={!unpublish.isPending && !!autosave.conflict}
         onOverwrite={() => {
           if (autosave.conflict) void editing.overwrite(autosave.conflict)
         }}
@@ -280,12 +302,13 @@ function hasContent(node: Draft['body']): boolean {
 }
 
 function NewCategory({ select }: { select: (id: string) => void }) {
+  const { t } = useTranslation()
   const [adding, setAdding] = useState(false)
   const { create, mutation } = useCategories()
   if (!adding)
     return (
       <button className="addCategory" onClick={() => setAdding(true)}>
-        + 새 카테고리
+        + {t('categories.new')}
       </button>
     )
   return (
@@ -302,23 +325,21 @@ function NewCategory({ select }: { select: (id: string) => void }) {
       }}
     >
       <label>
-        새 카테고리 이름
+        {t('categories.newLabel')}
         <input required name="name" />
       </label>
       {mutation.isError && <p role="alert">{errorMessage(mutation.error)}</p>}
-      <button disabled={mutation.isPending}>추가</button>
+      <button disabled={mutation.isPending}>{t('common.add')}</button>
     </form>
   )
 }
 
-function PostAddress({ number }: { number: number }) {
+function PostAddress({ address }: { address: string }) {
   const { t } = useTranslation()
-  const address = postAddress(number)
   return (
     <p className="flex min-w-0 items-center gap-1.5 text-sm">
       <span className="shrink-0 text-muted-foreground">{t('postEdit.publish.address')}</span>
       <a href={address} target="_blank" rel="noopener" className="truncate text-primary underline underline-offset-4">
-        {window.location.origin}
         {address}
       </a>
     </p>

@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next'
 import { useState, type DragEvent } from 'react'
 import { ChevronRight, Ellipsis, Folder, FolderOpen, Plus, Trash2 } from 'lucide-react'
 import { StudioDialog } from '@/shared/ui/studio-dialog'
@@ -6,13 +7,15 @@ import { errorMessage } from '@/shared/lib/error-message'
 import { useCategories, type Destination } from '../model/use-categories'
 
 type Edit = { node?: CategoryTreeNode; parent: string | null }
+type DropIndicator = { rowId: string | null; edge: 'inside' | 'before' | 'after' }
 
 export function CategoryTree({ active, select }: { active?: string; select: (id?: string) => void }) {
+  const { t } = useTranslation()
   const categories = useCategories()
   const { query, mutation, roots, rows, siblings, move, canMove } = categories
   const [edit, setEdit] = useState<Edit | null>(null)
   const [drag, setDrag] = useState<CategoryTreeNode | null>(null)
-  const [target, setTarget] = useState<string>()
+  const [target, setTarget] = useState<DropIndicator>()
   function end() {
     setDrag(null)
     setTarget(undefined)
@@ -28,21 +31,22 @@ export function CategoryTree({ active, select }: { active?: string; select: (id?
     }
     let parentId = node?.parent_id ?? null
     let position = roots.length
-    let indicator = 'root'
+    let indicator: DropIndicator = { rowId: null, edge: 'inside' }
     if (node) {
       const rect = event.currentTarget.getBoundingClientRect()
       const ratio = (event.clientY - rect.top) / rect.height
       if (!node.parent_id && ratio > 0.25 && ratio < 0.75) {
         parentId = node.id
         position = node.children.length
-        indicator = node.id + ' inside'
+        indicator = { rowId: node.id, edge: 'inside' }
       } else {
         const after = ratio >= 0.5
         position =
           siblings(parentId)
             .filter((c) => c.id !== drag.id)
             .findIndex((c) => c.id === node.id) + Number(after)
-        indicator = node.id + (after ? ' after' : ' before')
+        const lastRow = node.children.at(-1) ?? node
+        indicator = after ? { rowId: lastRow.id, edge: 'after' } : { rowId: node.id, edge: 'before' }
       }
     }
     if (!canMove(drag, parentId)) {
@@ -62,12 +66,7 @@ export function CategoryTree({ active, select }: { active?: string; select: (id?
     if (!edit) return
     const name = String(form.get('name')).trim()
     if (!name) return
-    if (
-      edit.node?.published &&
-      edit.node.name !== name &&
-      !window.confirm('공개 글의 경로에도 새 이름이 바로 적용됩니다. 변경할까요?')
-    )
-      return
+    if (edit.node?.published && edit.node.name !== name && !window.confirm(t('categories.confirmRename'))) return
     try {
       if (edit.node) await categories.rename(edit.node.id, name)
       else await categories.create(name, edit.parent)
@@ -77,7 +76,7 @@ export function CategoryTree({ active, select }: { active?: string; select: (id?
     }
   }
   async function remove(node: CategoryTreeNode) {
-    if (!window.confirm(node.name + ' 카테고리를 삭제할까요? 남은 개인 글은 미분류로 이동합니다.')) return
+    if (!window.confirm(t('categories.confirmDelete', { name: node.name }))) return
     try {
       await categories.remove(node.id)
       if (node.id === active) select()
@@ -88,21 +87,19 @@ export function CategoryTree({ active, select }: { active?: string; select: (id?
   }
   const node = edit?.node
   return (
-    <nav className="booklist" aria-label="카테고리">
+    <nav className="booklist" aria-label={t('categories.title')}>
       <div className="sectionTitle">
-        카테고리
-        <button aria-label="카테고리 추가" onClick={() => open({ parent: null })}>
+        {t('categories.title')}
+        <button aria-label={t('categories.add')} onClick={() => open({ parent: null })}>
           <Plus />
         </button>
       </div>
-      {query.isError && <button onClick={() => query.refetch()}>다시 불러오기</button>}
+      {query.isError && <button onClick={() => query.refetch()}>{t('common.reload')}</button>}
       {rows.map(({ category: c }) => (
         <div
           key={c.id}
           draggable={!mutation.isPending}
-          className={
-            'groupHead ' + (c.parent_id ? 'subtopic ' : '') + (target?.startsWith(c.id) ? target.split(' ')[1] : '')
-          }
+          className={'groupHead ' + (c.parent_id ? 'subtopic ' : '') + (target?.rowId === c.id ? target.edge : '')}
           onDragStart={(e) => {
             e.dataTransfer.setData('text/plain', c.id)
             e.dataTransfer.effectAllowed = 'move'
@@ -117,24 +114,28 @@ export function CategoryTree({ active, select }: { active?: string; select: (id?
             <span>{c.name}</span>
             <small>{c.count}</small>
           </button>
-          <button className="icon" aria-label={c.name + ' 설정'} onClick={() => open({ node: c, parent: c.parent_id })}>
+          <button
+            className="icon"
+            aria-label={t('categories.settings', { name: c.name })}
+            onClick={() => open({ node: c, parent: c.parent_id })}
+          >
             <Ellipsis />
           </button>
         </div>
       ))}
       {drag && (
         <div
-          className={'rootDrop ' + (target === 'root' ? 'inside' : '')}
+          className={'rootDrop ' + (target?.rowId === null ? 'inside' : '')}
           onDragOver={(e) => destination(e)}
           onDrop={(e) => drop(e)}
         >
-          최상위로 이동
+          {t('categories.moveToRoot')}
         </div>
       )}
       {mutation.isError && !edit && <p role="alert">{errorMessage(mutation.error)}</p>}
       {edit && (
         <StudioDialog
-          title={node ? '카테고리 관리' : edit.parent ? '하위 카테고리 추가' : '카테고리 추가'}
+          title={node ? t('categories.manage') : edit.parent ? t('categories.addSubcategory') : t('categories.add')}
           close={() => open(null)}
         >
           <form
@@ -144,14 +145,14 @@ export function CategoryTree({ active, select }: { active?: string; select: (id?
             }}
           >
             <label>
-              카테고리 이름
+              {t('categories.name')}
               <input
                 key={node?.id ?? 'new'}
                 name="name"
                 autoFocus
                 required
                 defaultValue={node?.name}
-                placeholder="예를 들어 개발, 공부, 에세이"
+                placeholder={t('categories.placeholder')}
               />
             </label>
             {node && (
@@ -159,11 +160,11 @@ export function CategoryTree({ active, select }: { active?: string; select: (id?
                 {!node.parent_id && (
                   <button type="button" onClick={() => open({ parent: node.id })}>
                     <Plus />
-                    하위 카테고리 추가
+                    {t('categories.addSubcategory')}
                   </button>
                 )}
                 <label>
-                  상위 카테고리
+                  {t('categories.parent')}
                   <select
                     disabled={!!node.children.length || mutation.isPending}
                     value={node.parent_id ?? ''}
@@ -174,7 +175,7 @@ export function CategoryTree({ active, select }: { active?: string; select: (id?
                     }}
                   >
                     <option value="" disabled={!canMove(node, null)}>
-                      최상위
+                      {t('categories.root')}
                     </option>
                     {roots
                       .filter((c) => c.id !== node.id)
@@ -199,14 +200,12 @@ export function CategoryTree({ active, select }: { active?: string; select: (id?
                           setEdit(null)
                         }}
                       >
-                        {delta < 0 ? '위로 이동' : '아래로 이동'}
+                        {delta < 0 ? t('categories.moveUp') : t('categories.moveDown')}
                       </button>
                     )
                   })}
                 </div>
-                {(node.published > 0 || node.children.length > 0) && (
-                  <small>공개 글이나 하위 카테고리가 있으면 삭제할 수 없어요.</small>
-                )}
+                {(node.published > 0 || node.children.length > 0) && <small>{t('categories.inUse')}</small>}
               </div>
             )}
             {mutation.isError && <p role="alert">{errorMessage(mutation.error)}</p>}
@@ -218,14 +217,14 @@ export function CategoryTree({ active, select }: { active?: string; select: (id?
                   onClick={() => remove(node)}
                 >
                   <Trash2 />
-                  삭제
+                  {t('common.remove')}
                 </button>
               )}
               <button type="button" onClick={() => open(null)}>
-                취소
+                {t('categories.cancel')}
               </button>
               <button className="primary" disabled={mutation.isPending}>
-                {node ? '저장' : '추가'}
+                {node ? t('categories.save') : t('common.add')}
               </button>
             </div>
           </form>

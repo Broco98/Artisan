@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   categoriesKey,
@@ -17,6 +18,7 @@ export interface Destination {
 }
 
 export function useCategories() {
+  const { t } = useTranslation()
   const cache = useQueryClient()
   const query = useQuery(categoriesQuery)
   const roots = query.data?.categories ?? []
@@ -43,7 +45,7 @@ export function useCategories() {
     if (
       node.published &&
       node.parent_id !== parentId &&
-      !window.confirm('공개 글의 경로가 바로 바뀝니다. ' + newPath + '(으)로 이동할까요?')
+      !window.confirm(t('categories.confirmMove', { path: newPath }))
     )
       return
     mutation.mutate(() => moveCategory(node.id, { parent_id: parentId, position }))
