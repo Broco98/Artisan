@@ -63,6 +63,16 @@ pub async fn upload(
     })
 }
 
+pub async fn has_file(
+    conn: &mut PgConnection,
+    blog: BlogId,
+    file: &ImageFile,
+) -> sqlx::Result<bool> {
+    Ok(store::by_file_name(conn, blog, &file.name())
+        .await?
+        .is_some())
+}
+
 pub async fn record_uses(
     conn: &mut PgConnection,
     blog: BlogId,

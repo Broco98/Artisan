@@ -1,5 +1,5 @@
 {
-  "name": "@ferry/studio",
+  "name": "@artisan/studio",
   "private": true,
   "version": "0.1.0",
   "license": "MIT",
@@ -52,8 +52,8 @@
   },
   "devDependencies": {
     "@feature-sliced/steiger-plugin": "^0.8.2",
-    "@ferry/lint": "workspace:*",
-    "@ferry/styles": "workspace:*",
+    "@artisan/lint": "workspace:*",
+    "@artisan/styles": "workspace:*",
     "@playwright/test": "^1.65.2",
     "@tailwindcss/vite": "^4.3.5",
     "@types/node": "^26.6.6",

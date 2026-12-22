@@ -48,13 +48,6 @@ pub fn reading_minutes(blocks: &[Block]) -> u32 {
     u32::try_from(minutes).unwrap_or(u32::MAX).max(1)
 }
 
-pub fn first_image(blocks: &[Block]) -> Option<&Image> {
-    blocks.iter().find_map(|block| match block {
-        Block::Image(image) => Some(image),
-        _ => None,
-    })
-}
-
 pub fn first_paragraph_text(blocks: &[Block]) -> Option<String> {
     blocks.iter().find_map(|block| match block {
         Block::Paragraph(text) => {

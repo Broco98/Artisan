@@ -23,6 +23,8 @@ use crate::{
 pub fn router() -> Router<AppState> {
     Router::new()
         .route("/posts", get(list).post(create))
+        .route("/posts/preview", post(preview))
+        .route("/posts/covers", get(covers))
         .route("/posts/{id}", get(read).put(update).delete(remove))
         .route("/posts/{id}/publish", post(publish))
         .route("/posts/{id}/unpublish", post(unpublish))
@@ -60,17 +62,28 @@ impl From<PostState> for domain::PostState {
 #[derive(Debug, Deserialize)]
 struct ListQuery {
     state: Option<PostState>,
+    category: Option<Uuid>,
+    uncategorized: Option<bool>,
+    q: Option<String>,
+    oldest: Option<bool>,
+    page: Option<u32>,
 }
 
 #[derive(Debug, Serialize, TS)]
 #[ts(export)]
 pub struct PostList {
+    pub has_more: bool,
     pub posts: Vec<PostSummary>,
 }
 
 #[derive(Debug, Serialize, TS)]
 #[ts(export)]
 pub struct PostSummary {
+    pub category_id: Option<Uuid>,
+    pub cover: Option<String>,
+    pub created_at: DateTime<Utc>,
+    pub excerpt: String,
+    pub reading_minutes: u32,
     pub id: Uuid,
     pub state: PostState,
     pub title: String,
@@ -83,6 +96,11 @@ impl From<domain::PostSummary> for PostSummary {
     fn from(summary: domain::PostSummary) -> Self {
         Self {
             id: summary.id,
+            category_id: summary.category_id,
+            cover: summary.cover,
+            created_at: summary.created_at,
+            excerpt: summary.excerpt,
+            reading_minutes: summary.reading_minutes,
             state: summary.state.into(),
             title: summary.title,
             updated_at: summary.updated_at,
@@ -100,6 +118,7 @@ pub struct Post {
     pub title: String,
     #[ts(type = "Record<string, unknown>")]
     pub body: Value,
+    pub cover: Option<String>,
     pub category_id: Option<Uuid>,
     pub version: i64,
     pub created_at: DateTime<Utc>,
@@ -116,6 +135,7 @@ impl From<domain::Post> for Post {
             state: post.state.into(),
             title: post.title,
             body: post.body,
+            cover: post.cover,
             category_id: post.category_id,
             version: post.version,
             created_at: post.created_at,
@@ -133,6 +153,7 @@ pub struct UpdatePostRequest {
     pub title: String,
     #[ts(type = "Record<string, unknown>")]
     pub body: Value,
+    pub cover: Option<String>,
     pub category_id: Option<Uuid>,
     pub version: i64,
 }
@@ -150,6 +171,12 @@ fn api_error(e: PostError) -> ApiError {
         PostError::Refused(PostRefusal::CategoryRequired) => {
             ApiError::new(ErrorCode::CategoryRequired, "카테고리를 골라야 발행한다")
         }
+        PostError::Refused(PostRefusal::MissingContent) => {
+            ApiError::validation("제목과 본문을 입력해 주세요")
+        }
+        PostError::Refused(PostRefusal::InvalidCover) => {
+            ApiError::validation("표지 그림을 확인해 주세요")
+        }
         PostError::Refused(PostRefusal::NotPublic) => {
             ApiError::validation("공개 글만 비공개로 바꾼다")
         }
@@ -162,26 +189,53 @@ fn api_error(e: PostError) -> ApiError {
     }
 }
 
+async fn covers(_owner: Owner) -> Json<Vec<&'static str>> {
+    Json(
+        domain::PRESET_COVERS
+            .iter()
+            .map(|cover| cover.url)
+            .collect(),
+    )
+}
+
 async fn list(
     State(state): State<AppState>,
     owner: Owner,
     Query(query): Query<ListQuery>,
 ) -> Result<Json<PostList>, ApiError> {
-    let posts = usecases::list(&state.pool, owner.blog, query.state.map(Into::into))
-        .await
-        .map_err(api_error)?;
+    let posts = usecases::list(
+        &state.pool,
+        owner.blog,
+        domain::ListFilter {
+            state: query.state.map(Into::into),
+            category: query.category,
+            uncategorized: query.uncategorized.unwrap_or_default(),
+            search: query.q.unwrap_or_default().trim().to_owned(),
+            oldest: query.oldest.unwrap_or_default(),
+            page: query.page.unwrap_or(1),
+        },
+    )
+    .await
+    .map_err(api_error)?;
     Ok(Json(PostList {
-        posts: posts.into_iter().map(PostSummary::from).collect(),
+        has_more: posts.len() > 20,
+        posts: posts.into_iter().take(20).map(PostSummary::from).collect(),
     }))
 }
 
 async fn create(
     State(state): State<AppState>,
     owner: Owner,
+    Query(query): Query<ListQuery>,
 ) -> Result<(StatusCode, Json<Post>), ApiError> {
-    let post = usecases::create(&state.pool, state.clock.as_ref(), owner.blog)
-        .await
-        .map_err(api_error)?;
+    let post = usecases::create(
+        &state.pool,
+        state.clock.as_ref(),
+        owner.blog,
+        query.category,
+    )
+    .await
+    .map_err(api_error)?;
     Ok((StatusCode::CREATED, Json(post.into())))
 }
 
@@ -205,6 +259,7 @@ async fn update(
     let edit = PostEdit {
         title: req.title,
         body: req.body,
+        cover: req.cover,
         category_id: req.category_id,
     };
     let post = usecases::update(
@@ -258,4 +313,25 @@ async fn unpublish(
         .await
         .map_err(api_error)?;
     Ok(Json(post.into()))
+}
+
+#[derive(Serialize, TS)]
+#[ts(export)]
+pub struct PostPreview {
+    pub html: String,
+    pub reading_minutes: u32,
+}
+
+async fn preview(
+    _owner: Owner,
+    Json(body): Json<Value>,
+) -> Result<impl axum::response::IntoResponse, ApiError> {
+    let (html, reading_minutes) = usecases::preview(&body).map_err(api_error)?;
+    Ok((
+        [(axum::http::header::CACHE_CONTROL, "private, no-store")],
+        Json(PostPreview {
+            html,
+            reading_minutes,
+        }),
+    ))
 }

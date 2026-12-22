@@ -9,7 +9,7 @@ use crate::{
 pub const PUBLIC_CSS: &str = include_str!("../../../static/public.css");
 pub const PUBLIC_JS: &str = include_str!("../../../assets/public.js");
 pub const FONT_STYLESHEET: &str = "/fonts/pretendard-1.3.9/pretendardvariable-dynamic-subset.css";
-pub const FERRY_REPOSITORY: &str = "https://github.com/Broco98/Ferry";
+pub const ARTISAN_REPOSITORY: &str = "https://github.com/Broco98/Artisan";
 
 const FNV1A_OFFSET_BASIS: u64 = 0xcbf2_9ce4_8422_2325;
 const FNV1A_PRIME: u64 = 0x0100_0000_01b3;
@@ -36,8 +36,6 @@ pub fn stylesheet_href() -> String {
 pub fn script_href() -> String {
     format!("/assets/public.js?v={PUBLIC_JS_HASH:016x}")
 }
-
-pub const FRAME_IDS: [&str; 4] = ["sidebar", "side-recent-title", "content", "menu-close"];
 
 pub struct Frame {
     pub blog_name: String,
@@ -256,6 +254,7 @@ pub struct AllPostsPage {
 #[derive(Template)]
 #[template(path = "post.html")]
 pub struct PostPage<'a> {
+    pub cover: Option<&'a str>,
     pub frame: Frame,
     pub title: &'a str,
     pub category_path: Vec<CategoryLink>,

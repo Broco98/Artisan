@@ -1,7 +1,7 @@
 use std::sync::Mutex;
 
+use artisan::clock::Clock;
 use chrono::{DateTime, FixedOffset, TimeDelta, Utc};
-use ferry::clock::Clock;
 
 pub struct FixedClock(Mutex<DateTime<FixedOffset>>);
 

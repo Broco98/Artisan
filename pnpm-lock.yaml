@@ -10,10 +10,10 @@ importers:
 
   apps/server:
     devDependencies:
-      '@ferry/lint':
+      '@artisan/lint':
         specifier: workspace:*
         version: link:../../packages/lint
-      '@ferry/styles':
+      '@artisan/styles':
         specifier: workspace:*
         version: link:../../packages/styles
       '@tailwindcss/cli':
@@ -140,10 +140,10 @@ importers:
       '@feature-sliced/steiger-plugin':
         specifier: ^0.8.2
         version: 0.8.2(typescript@7.0.2)
-      '@ferry/lint':
+      '@artisan/lint':
         specifier: workspace:*
         version: link:../../packages/lint
-      '@ferry/styles':
+      '@artisan/styles':
         specifier: workspace:*
         version: link:../../packages/styles
       '@playwright/test':

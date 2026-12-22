@@ -1,17 +1,11 @@
 import { MutationCache, QueryCache, QueryClient } from '@tanstack/react-query'
-import {
-  Outlet,
-  createRootRouteWithContext,
-  createRoute,
-  createRouter,
-  redirect,
-} from '@tanstack/react-router'
+import { Outlet, createRootRouteWithContext, createRoute, createRouter, redirect } from '@tanstack/react-router'
 import { meQuery } from '@/entities/owner'
 import { CardEditPage } from '@/pages/card-edit'
 import { CardsPage, cardsSearch } from '@/pages/cards'
-import { CategoriesPage } from '@/pages/categories'
+import { OwnerLayout } from './layout/owner-layout'
 import { LoginPage } from '@/pages/login'
-import { MenuPage } from '@/pages/menu'
+
 import { PostEditPage } from '@/pages/post-edit'
 import { PostsPage } from '@/pages/posts'
 import { SettingsPage } from '@/pages/settings'
@@ -46,6 +40,14 @@ export const loginRoute = createRoute({
 export const ownerRoute = createRoute({
   getParentRoute: () => rootRoute,
   id: 'owner',
+  validateSearch: (search: Record<string, unknown>): { category?: string; grid?: boolean; oldest?: boolean } => ({
+    category:
+      typeof search.category === 'string' && /^(none|[a-f0-9-]{36})$/.test(search.category)
+        ? search.category
+        : undefined,
+    grid: search.grid === true || undefined,
+    oldest: search.oldest === true || undefined,
+  }),
   beforeLoad: async ({ context }) => {
     try {
       await context.queryClient.ensureQueryData(meQuery)
@@ -54,13 +56,15 @@ export const ownerRoute = createRoute({
       throw error
     }
   },
-  component: Outlet,
+  component: OwnerLayout,
 })
 
 export const menuRoute = createRoute({
   getParentRoute: () => ownerRoute,
   path: '/',
-  component: MenuPage,
+  beforeLoad: () => {
+    throw redirect({ to: '/posts', replace: true })
+  },
 })
 
 export const settingsRoute = createRoute({
@@ -91,7 +95,9 @@ export const postsRoute = createRoute({
 export const categoriesRoute = createRoute({
   getParentRoute: () => ownerRoute,
   path: 'categories',
-  component: CategoriesPage,
+  beforeLoad: () => {
+    throw redirect({ to: '/posts', replace: true })
+  },
 })
 
 export const postEditRoute = createRoute({

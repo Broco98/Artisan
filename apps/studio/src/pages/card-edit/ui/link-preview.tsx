@@ -52,22 +52,22 @@ function LinkPreviewView({ node, selected, deleteNode }: NodeViewProps) {
     <NodeViewWrapper
       role="group"
       aria-label={t('cardEdit.linkPreview.label')}
-      className={selected ? 'ferry-link-preview is-selected' : 'ferry-link-preview'}
+      className={selected ? 'artisan-link-preview is-selected' : 'artisan-link-preview'}
       contentEditable={false}
     >
       {image_url && (
-        <img className="ferry-link-preview-image" src={image_url} alt="" loading="lazy" referrerPolicy="no-referrer" />
+        <img className="artisan-link-preview-image" src={image_url} alt="" loading="lazy" referrerPolicy="no-referrer" />
       )}
-      <div className="ferry-link-preview-text">
-        <a className="ferry-link-preview-title" href={url} target="_blank" rel="noopener noreferrer nofollow">
+      <div className="artisan-link-preview-text">
+        <a className="artisan-link-preview-title" href={url} target="_blank" rel="noopener noreferrer nofollow">
           {title ?? url}
         </a>
-        {site_name && <span className="ferry-link-preview-site">{site_name}</span>}
-        {title && <span className="ferry-link-preview-url">{url}</span>}
+        {site_name && <span className="artisan-link-preview-site">{site_name}</span>}
+        {title && <span className="artisan-link-preview-url">{url}</span>}
       </div>
       <button
         type="button"
-        className="ferry-link-preview-remove"
+        className="artisan-link-preview-remove"
         aria-label={t('cardEdit.linkPreview.remove')}
         onClick={deleteNode}
       >

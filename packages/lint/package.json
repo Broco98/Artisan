@@ -1,10 +1,10 @@
 {
-  "name": "@ferry/lint",
+  "name": "@artisan/lint",
   "private": true,
   "version": "0.0.0",
   "license": "MIT",
   "type": "module",
-  "main": "ferry.js",
+  "main": "artisan.js",
   "scripts": {
     "lint": "oxlint",
     "test": "node --test '*.test.js'"

@@ -81,8 +81,10 @@ async fn 사이드바에는_어느_화면에서나_블로그_이름과_한_줄_�
             "{path}"
         );
         assert_eq!(
-            page.texts(&사이드바("a[href='https://github.com/Broco98/Ferry']")),
-            ["Ferry로 만든 블로그"],
+            page.texts(&사이드바(
+                "a[href='https://github.com/Broco98/Artisan']"
+            )),
+            ["Artisan으로 만든 블로그"],
             "{path}"
         );
     }

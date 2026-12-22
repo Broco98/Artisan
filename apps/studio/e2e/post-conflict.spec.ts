@@ -2,7 +2,7 @@ import { expect, test, type Browser, type Page } from '@playwright/test'
 import { ko } from '../src/shared/i18n/ko.ts'
 import { E2E } from './env.ts'
 
-const headers = { 'X-Ferry': '1' }
+const headers = { 'X-Artisan': '1' }
 const LONGER_THAN_AUTOSAVE_DELAY = 1500
 
 interface Post {
@@ -19,7 +19,7 @@ async function logIn(page: Page) {
   await page.goto('/admin/login')
   await page.getByLabel(ko.login.password).fill(E2E.password)
   await page.getByRole('button', { name: ko.login.submit }).click()
-  await expect(page).toHaveURL(/\/admin\/$/)
+  await expect(page).toHaveURL(/\/admin\/posts$/)
 }
 
 async function hideTab(page: Page) {
@@ -155,14 +155,16 @@ test('다른 기기가 고친 뒤에 이 기기에서 고친 것 없이 발행�
   await typeAtBodyEnd(phone, ' 휴대폰에서')
   await expect(phone.getByRole('status')).toHaveText(ko.postEdit.save.saved)
 
-  await computer.getByRole('button', { name: ko.postEdit.publish.button }).click()
+  await computer.getByRole('button', { name: '발행하기' }).click()
+  await computer.getByRole('dialog').getByRole('button', { name: ko.postEdit.publish.button, exact: true }).click()
 
   await expect(conflictDialog(computer)).toBeVisible()
   expect((await savedPost(phone, id)).state).toBe('draft')
 
   await conflictDialog(computer).getByRole('button', { name: ko.conflict.load }).click()
   await expect(body(computer)).toHaveText('처음 본문 휴대폰에서')
-  await computer.getByRole('button', { name: ko.postEdit.publish.button }).click()
+  await computer.getByRole('button', { name: '발행하기' }).click()
+  await computer.getByRole('dialog').getByRole('button', { name: ko.postEdit.publish.button, exact: true }).click()
   await expect(computer.getByText(ko.posts.state.public, { exact: true })).toBeVisible()
   const post = await savedPost(phone, id)
   expect(post.state).toBe('public')
@@ -170,7 +172,9 @@ test('다른 기기가 고친 뒤에 이 기기에서 고친 것 없이 발행�
   expect(await reader.text()).toContain('처음 본문 휴대폰에서')
 })
 
-test('다른 기기에서 글의 카테고리를 지운 뒤 이 기기 내용으로 덮어쓰면, 카테고리를 비우고 저장한다', async ({ page }) => {
+test('다른 기기에서 글의 카테고리를 지운 뒤 이 기기 내용으로 덮어쓰면, 카테고리를 비우고 저장한다', async ({
+  page,
+}) => {
   await logIn(page)
   const categoryId = await createCategory(page, '다른 기기가 지울 카테고리')
   const { id } = await createDraft(page, '카테고리가 지워질 글', categoryId)
@@ -203,7 +207,7 @@ test('불러온 글에 이 화면이 모르는 블록이 있으면 본문을 고
     data: { title: '다른 기기 제목', body: doc('다른 기기 본문'), category_id: null, version: created.version },
   })
   expect(savedOnOtherDevice.status(), await savedOnOtherDevice.text()).toBe(200)
-  const bodyFromNewerFerry = {
+  const bodyFromNewerArtisan = {
     type: 'doc',
     content: [
       { type: 'paragraph', content: [{ type: 'text', text: '다른 기기 본문' }] },
@@ -214,7 +218,7 @@ test('불러온 글에 이 화면이 모르는 블록이 있으면 본문을 고
     const response = await route.fetch()
     if (response.status() !== 409) return route.fulfill({ response })
     const json = (await response.json()) as { error: { current: { body: unknown } } }
-    json.error.current.body = bodyFromNewerFerry
+    json.error.current.body = bodyFromNewerArtisan
     return route.fulfill({ response, json })
   })
   await typeAtBodyEnd(page, ' 이 기기에서')
@@ -227,5 +231,5 @@ test('불러온 글에 이 화면이 모르는 블록이 있으면 본문을 고
 
   const put = page.waitForRequest((request) => request.method() === 'PUT')
   await titleBox(page).fill('이 기기 제목')
-  expect((await put).postDataJSON()).toMatchObject({ title: '이 기기 제목', body: bodyFromNewerFerry })
+  expect((await put).postDataJSON()).toMatchObject({ title: '이 기기 제목', body: bodyFromNewerArtisan })
 })

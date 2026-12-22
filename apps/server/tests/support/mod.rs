@@ -14,13 +14,13 @@ use std::{
     sync::Arc,
 };
 
+use artisan::Config;
 use axum::{
     Router,
     body::{Body, Bytes},
     extract::ConnectInfo,
     http::{HeaderMap, HeaderValue, Method, Request, StatusCode, header},
 };
-use ferry::Config;
 use http_body_util::BodyExt;
 use serde_json::Value;
 use sqlx::PgPool;
@@ -39,8 +39,8 @@ pub const PASSWORD: &str = "test-owner-password";
 pub const BLOG_NAME: &str = "broco의 블로그";
 pub const BLOG_DESCRIPTION: &str = "생각을 모으고 글을 씁니다";
 pub const BLOG_TAGLINE: &str = "서버 개발을 공부하며 배운 것을 정리합니다";
-pub const SESSION_COOKIE: &str = "ferry_session";
-pub const ADMIN_INDEX_MARK: &str = "ferry-admin-test-index";
+pub const SESSION_COOKIE: &str = "artisan_session";
+pub const ADMIN_INDEX_MARK: &str = "artisan-admin-test-index";
 pub const CLOCK_START: &str = "2026-12-04T10:00:00+09:00";
 
 #[derive(Clone)]
@@ -140,7 +140,7 @@ impl Harness {
             path: path.to_owned(),
             headers: HeaderMap::new(),
             body: Vec::new(),
-            ferry_header: true,
+            artisan_header: true,
             ip: SocketAddr::from(([10, 0, 0, 1], 50000)),
         }
     }
@@ -155,12 +155,12 @@ impl Harness {
     }
 
     pub async fn another_blog(&self) -> OtherBlog {
-        let profile = ferry::BlogProfile {
+        let profile = artisan::BlogProfile {
             name: "다른 블로그".to_owned(),
             description: "다른 주인의 블로그".to_owned(),
-            ..ferry::BlogProfile::default()
+            ..artisan::BlogProfile::default()
         };
-        let token = ferry::test_support::another_blog_owner_session(
+        let token = artisan::test_support::another_blog_owner_session(
             &self.pool,
             self.clock.as_ref(),
             &profile,
@@ -194,7 +194,7 @@ pub struct Call {
     path: String,
     headers: HeaderMap,
     body: Vec<u8>,
-    ferry_header: bool,
+    artisan_header: bool,
     ip: SocketAddr,
 }
 
@@ -223,8 +223,8 @@ impl Call {
         self.header("cookie", &cookie)
     }
 
-    pub fn without_ferry_header(mut self) -> Self {
-        self.ferry_header = false;
+    pub fn without_artisan_header(mut self) -> Self {
+        self.artisan_header = false;
         self
     }
 
@@ -241,9 +241,9 @@ impl Call {
             .body(Body::from(self.body))
             .unwrap();
         *req.headers_mut() = self.headers;
-        if writes && self.ferry_header {
+        if writes && self.artisan_header {
             req.headers_mut()
-                .insert("x-ferry", HeaderValue::from_static("1"));
+                .insert("x-artisan", HeaderValue::from_static("1"));
         }
         req.extensions_mut().insert(ConnectInfo(self.ip));
 
@@ -339,7 +339,7 @@ async fn start(
     admin: &TempDir,
     setup: &Setup,
 ) -> Router {
-    ferry::app(Config {
+    artisan::app(Config {
         pool: pool.clone(),
         clock: clock.clone(),
         owner_password: setup.password.clone(),
@@ -355,7 +355,7 @@ async fn start(
         public_url: setup.public_url.parse().expect("서버 주소"),
         media_dir: media.path().to_owned(),
         admin_dir: admin.path().to_owned(),
-        link_preview: ferry::config::LinkPreviewConfig {
+        link_preview: artisan::config::LinkPreviewConfig {
             allowed_private_literal_addrs: setup.fake_pages.clone(),
         },
     })
@@ -371,7 +371,7 @@ fn fake_admin_build() -> TempDir {
     )
     .unwrap();
     std::fs::create_dir(dir.path().join("assets")).unwrap();
-    std::fs::write(dir.path().join("assets/app.js"), "console.log('ferry')").unwrap();
+    std::fs::write(dir.path().join("assets/app.js"), "console.log('artisan')").unwrap();
     dir
 }
 

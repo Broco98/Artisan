@@ -11,7 +11,7 @@ async function logIn(page: Page) {
   await page.goto('/admin/login')
   await page.getByLabel(ko.login.password).fill(E2E.password)
   await page.getByRole('button', { name: ko.login.submit }).click()
-  await expect(page).toHaveURL(/\/admin\/$/)
+  await expect(page).toHaveURL(/\/admin\/posts$/)
 }
 
 async function savedCard(page: Page, id: string): Promise<Card> {

@@ -3,7 +3,7 @@ import { CODE_LANGUAGES, type CodeLanguage } from '../src/pages/post-edit/config
 import { ko } from '../src/shared/i18n/ko.ts'
 import { E2E } from './env.ts'
 
-const headers = { 'X-Ferry': '1' }
+const headers = { 'X-Artisan': '1' }
 
 type Node = { type: string; attrs?: Record<string, unknown>; content?: Node[]; text?: string }
 

@@ -1,21 +1,19 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { getRouteApi } from '@tanstack/react-router'
-import type { JSONContent } from '@tiptap/core'
-import { EyeOff, Send, Trash2 } from 'lucide-react'
-import { useRef, useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
+import { getRouteApi, Link } from '@tanstack/react-router'
+import { ArrowLeft, ArrowUpRight, Copy, Eye, EyeOff, Globe, ImagePlus, LockKeyhole, Send, Trash2 } from 'lucide-react'
+import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { categoriesQuery, flattenCategories } from '@/entities/category'
-import { deletePost, postAddress, postQuery, postsKey, publishPost, unpublishPost, updatePost } from '@/entities/post'
-import {
-  BackLink,
-  ConflictDialog,
-  SaveStatus,
-  useReload,
-  useRemoveThenLeave,
-  useSavingAutosave,
-} from '@/features/autosave'
-import { versionConflict, type Post, type PostState } from '@/shared/api'
+import { categoriesQuery, categoryPath, flattenCategories } from '@/entities/category'
+import { meQuery } from '@/entities/owner'
+import { postAddress, postQuery } from '@/entities/post'
+import { ConflictDialog, SaveStatus, useReload } from '@/features/autosave'
+import { useCategories } from '@/features/manage-categories'
+import type { Post, PostState } from '@/shared/api'
 import { errorMessage } from '@/shared/lib/error-message'
+import { StudioDialog } from '@/shared/ui/studio-dialog'
+import { usePostEditing, type Draft } from '../model/use-post-editing'
+import { CoverPicker } from './cover-picker'
+import { PostPreview } from './post-preview'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -56,13 +54,11 @@ export function PostEditPage() {
 
 function PostsLink() {
   const { t } = useTranslation()
-  return <BackLink to="/posts">{t('postEdit.back')}</BackLink>
-}
-
-interface Draft {
-  title: string
-  body: JSONContent
-  categoryId: string | null
+  return (
+    <Link to="/posts" search={true}>
+      {t('postEdit.back')}
+    </Link>
+  )
 }
 
 function PostForm({ post }: { post: Post }) {
@@ -70,273 +66,280 @@ function PostForm({ post }: { post: Post }) {
   return <PostFields key={reload.key} initialPost={reload.value} onLoad={reload.load} />
 }
 
-function PostFields({
-  initialPost,
-  onLoad,
-}: {
-  initialPost: Post
-  onLoad: (post: Post) => void
-}) {
-  const { t } = useTranslation()
-  const queryClient = useQueryClient()
-  const [title, setTitle] = useState(initialPost.title)
-  const [categoryId, setCategoryId] = useState(initialPost.category_id)
-  const draft = useRef<Draft>({
-    title: initialPost.title,
-    body: initialPost.body as JSONContent,
-    categoryId: initialPost.category_id,
-  })
-  const version = useRef(initialPost.version)
-  const [serverPost, setServerPost] = useState(initialPost)
-
-  function received(saved: Post) {
-    version.current = saved.version
-    setServerPost(saved)
-    queryClient.setQueryData(postQuery(initialPost.id).queryKey, saved)
-    void queryClient.invalidateQueries({ queryKey: [...postsKey, 'list'] })
-  }
-
-  const autosave = useSavingAutosave<Draft, Post>(
-    (value, { keepalive }) =>
-      updatePost(
-        initialPost.id,
-        { title: value.title, body: value.body, category_id: value.categoryId, version: version.current },
-        { keepalive },
-      ),
-    received,
-  )
-
-  const [needCategory, setNeedCategory] = useState(false)
-  const publish = useMutation({
-    mutationFn: async () => {
-      if (!(await autosave.flush())) throw new SaveBeforePublishFailed()
-      return publishPost(initialPost.id, { version: version.current })
-    },
-    onSuccess: received,
-    onError: (error) => {
-      const theirs = versionConflict<Post>(error)
-      if (theirs) autosave.reportConflict(theirs, draft.current)
-    },
-  })
-
-  function startPublish() {
+function PostFields({ initialPost, onLoad }: { initialPost: Post; onLoad: (post: Post) => void }) {
+  const { t, i18n } = useTranslation()
+  const editing = usePostEditing(initialPost, onLoad)
+  const { serverPost, autosave, publish, unpublish, remove, categoryId, cover, title } = editing
+  const { data: me } = useQuery(meQuery)
+  const address = serverPost.number && me ? postAddress(me.public_url, serverPost.number) : null
+  const tree = useQuery(categoriesQuery)
+  const path = categoryPath(flattenCategories(tree.data?.categories ?? []), categoryId)
+  const checkingPath = tree.fetchStatus !== 'idle' || tree.isPending
+  const pathConfirmed = tree.isSuccess && !checkingPath && !!path
+  const [panel, setPanel] = useState<'cover' | 'preview' | 'publish' | null>(null)
+  const [snapshot, setSnapshot] = useState<Draft>()
+  const [copied, setCopied] = useState(false)
+  const isPublic = serverPost.state === 'public'
+  const busy = publish.isPending || unpublish.isPending
+  function show(which: typeof panel) {
+    if (which === 'publish') void tree.refetch()
+    publish.reset()
     unpublish.reset()
-    if (draft.current.categoryId === null) {
-      setNeedCategory(true)
-      return
-    }
-    setNeedCategory(false)
-    publish.mutate()
+    setSnapshot(editing.snapshot())
+    setPanel(which)
   }
-
-  const unpublish = useMutation({
-    mutationFn: async () => {
-      await autosave.flush()
-      return unpublishPost(initialPost.id)
-    },
-    onSuccess: received,
-  })
-
-  function startUnpublish() {
-    publish.reset()
-    setNeedCategory(false)
-    unpublish.mutate()
-  }
-
-  const remove = useRemoveThenLeave({
-    remove: () => deletePost(initialPost.id),
-    queryKey: () => postQuery(initialPost.id).queryKey,
-    listKey: [...postsKey, 'list'],
-    to: '/posts',
-  })
-
-  function changeTitle(value: string) {
-    setTitle(value)
-    draft.current = { ...draft.current, title: value }
-    autosave.change(draft.current)
-  }
-
-  function changeCategory(id: string | null) {
-    setCategoryId(id)
-    if (id !== null) setNeedCategory(false)
-    draft.current = { ...draft.current, categoryId: id }
-    autosave.change(draft.current)
-  }
-
-  function changeBody(body: JSONContent) {
-    draft.current = { ...draft.current, body }
-    autosave.change(draft.current)
-  }
-
-  async function overwrite(theirs: Post) {
-    publish.reset()
-    received(theirs)
-    const mine = draft.current.categoryId
-    const myCategoryWasDeletedElsewhere =
-      mine !== null && mine !== theirs.category_id && (await isDeletedCategory(mine))
-    if (myCategoryWasDeletedElsewhere) {
-      changeCategory(theirs.category_id)
-    }
-    await autosave.overwrite()
-  }
-
-  async function isDeletedCategory(id: string): Promise<boolean> {
+  useEffect(() => {
+    if (publish.isSuccess || unpublish.isSuccess || autosave.conflict) setPanel(null)
+  }, [publish.isSuccess, unpublish.isSuccess, autosave.conflict])
+  async function copy() {
+    if (!address) return
     try {
-      const tree = await queryClient.fetchQuery({ ...categoriesQuery, staleTime: 0 })
-      return !flattenCategories(tree.categories).some(({ category }) => category.id === id)
+      await navigator.clipboard.writeText(address)
+      setCopied(true)
+      setTimeout(() => setCopied(false), 2000)
     } catch {
-      return false
+      window.prompt(t('postEdit.publish.address'), address)
     }
   }
-
-  function load(theirs: Post) {
-    autosave.takeTheirs()
-    received(theirs)
-    onLoad(theirs)
-  }
-
-  const status = autosave.status === 'idle' ? null : t(`postEdit.save.${autosave.status}`)
-  const publishProblem = needCategory
-    ? t('postEdit.publish.needCategory')
-    : !publish.isError
-      ? null
-      : publish.error instanceof SaveBeforePublishFailed
-        ? t('postEdit.publish.saveFailed')
-        : errorMessage(publish.error)
-  const unpublishProblem = unpublish.isError ? errorMessage(unpublish.error) : null
-
   return (
-    <main className="mx-auto flex min-h-dvh w-full max-w-3xl flex-col gap-4 p-4 sm:p-6">
-      <header className="flex items-center justify-between gap-2">
-        <PostsLink />
-        <div className="flex items-center gap-3">
-          <SaveStatus status={autosave.status} text={status} />
-          <span className="rounded-md bg-secondary px-2 py-0.5 text-xs text-secondary-foreground">
-            {t(`posts.state.${serverPost.state}`)}
-          </span>
-          <DeletePost
-            state={serverPost.state}
-            pending={remove.isPending}
-            onConfirm={() => {
-              autosave.discard()
-              remove.mutate()
-            }}
-          />
+    <main className="editing">
+      <header className="topbar">
+        <Link to="/posts" search={true} className="backList row" aria-label={t('postEdit.backLabel')}>
+          <ArrowLeft />
+          <span>{t('postEdit.back')}</span>
+        </Link>
+        <div className="row right">
+          {isPublic && address && (
+            <>
+              <a
+                className="icon"
+                aria-label={t('postEdit.publish.view', { address })}
+                href={address}
+                target="_blank"
+                rel="noopener"
+              >
+                <ArrowUpRight />
+              </a>
+              <button className="icon" aria-label={t('postEdit.publish.copy')} onClick={copy}>
+                <Copy />
+              </button>
+            </>
+          )}
+          <button
+            className="previewButton"
+            aria-label={t('postEdit.preview.title')}
+            disabled={editing.uploading}
+            onMouseDown={(event) => event.preventDefault()}
+            onClick={() => show('preview')}
+          >
+            <Eye />
+            <span>{t('postEdit.preview.button')}</span>
+          </button>
+          <button className="primary" disabled={editing.uploading && !isPublic} onClick={() => show('publish')}>
+            {isPublic ? t('postEdit.publish.manage') : t('postEdit.publish.start')}
+            <ArrowUpRight />
+          </button>
         </div>
       </header>
-
-      {remove.isError && (
-        <p role="alert" className="text-sm text-destructive">
-          {errorMessage(remove.error)}
-        </p>
+      <div className="scroll">
+        <div className="paper">
+          {remove.isError && <p role="alert">{errorMessage(remove.error)}</p>}
+          {serverPost.state === 'private' && <p className="changeNotice">{t('postEdit.publish.privateHelp')}</p>}
+          {serverPost.has_changes && (
+            <p className="changeNotice">
+              <strong>{t('postEdit.publish.changed')}</strong> · {t('postEdit.publish.changedHelp')}
+            </p>
+          )}
+          {cover && (
+            <button className="hero" aria-label={t('postEdit.cover.replace')} onClick={() => show('cover')}>
+              <img className="print" alt="" src={cover} />
+              <span>{t('postEdit.cover.change')}</span>
+            </button>
+          )}
+          <div className="meta">
+            <CategorySelect value={categoryId} onChange={editing.changeCategory} />
+            <button className="changeCover addCover" onClick={() => show('cover')}>
+              <ImagePlus />
+              {cover ? t('postEdit.cover.change') : t('postEdit.cover.add')}
+            </button>
+          </div>
+          <textarea
+            rows={1}
+            aria-label={t('postEdit.titleLabel')}
+            placeholder={t('postEdit.titlePlaceholder')}
+            className="title"
+            value={title}
+            onChange={(e) => editing.changeTitle(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
+                e.preventDefault()
+                document.querySelector<HTMLElement>('.artisan-editor .tiptap')?.focus()
+              }
+            }}
+          />
+          <div className="byline">
+            <span className="visibility">
+              {isPublic ? (
+                <>
+                  <Globe />
+                  {t('posts.state.public')}
+                </>
+              ) : (
+                <>
+                  <LockKeyhole />
+                  {t('posts.state.private')}
+                </>
+              )}
+            </span>
+            {new Date(initialPost.created_at).toLocaleDateString(i18n.language)}
+            <SaveStatus status={autosave.status} text={editing.status} />
+            <DeletePost
+              state={serverPost.state}
+              pending={remove.isPending}
+              onConfirm={() => {
+                autosave.discard()
+                remove.mutate()
+              }}
+            />
+          </div>
+          <PostEditor
+            initialContent={initialPost.body}
+            onChange={editing.changeBody}
+            trackUpload={editing.trackUpload}
+          />
+        </div>
+      </div>
+      {copied && (
+        <div role="status" className="toast">
+          {t('postEdit.publish.copied')}
+        </div>
       )}
-
-      <input
-        aria-label={t('postEdit.titleLabel')}
-        placeholder={t('postEdit.titlePlaceholder')}
-        className="w-full bg-transparent text-2xl font-bold outline-none placeholder:text-muted-foreground"
-        value={title}
-        onChange={(e) => changeTitle(e.target.value)}
-      />
-      <CategorySelect value={categoryId} onChange={changeCategory} />
-      <PublishBar
-        post={serverPost}
-        publishingOrUnpublishing={publish.isPending || unpublish.isPending}
-        unpublishing={unpublish.isPending}
-        error={publishProblem ?? unpublishProblem}
-        onPublish={startPublish}
-        onUnpublish={startUnpublish}
-      />
-      <PostEditor initialContent={draft.current.body} onChange={changeBody} />
+      {panel === 'cover' && snapshot && (
+        <CoverPicker
+          post={snapshot}
+          close={() => setPanel(null)}
+          select={(url) => {
+            editing.changeCover(url)
+            setPanel(null)
+          }}
+        />
+      )}
+      {panel === 'preview' && snapshot && (
+        <PostPreview post={snapshot} path={path} close={() => setPanel(null)} publish={() => show('publish')} />
+      )}
+      {panel === 'publish' && snapshot && (
+        <StudioDialog
+          title={isPublic ? t('postEdit.publish.manage') : t('postEdit.publish.title')}
+          close={() => {
+            if (!busy) setPanel(null)
+          }}
+        >
+          <div className="sample">
+            {cover && <img className="print" src={cover} alt="" />}
+            <h3>{title || t('posts.untitled')}</h3>
+            <p>
+              {snapshot.body.content
+                ?.find((n) => n.type === 'paragraph' && n.content?.length)
+                ?.content?.map((n) => n.text)
+                .join('')}
+            </p>
+          </div>
+          <label>
+            {t('categories.title')}
+            <CategorySelect value={categoryId} onChange={editing.changeCategory} />
+          </label>
+          <NewCategory select={editing.changeCategory} />
+          <p className="sub">
+            {checkingPath
+              ? t('postEdit.publish.checkingPath')
+              : tree.isError || (categoryId && !path)
+                ? t('postEdit.publish.unavailablePath')
+                : path
+                  ? t('postEdit.publish.scope', { path })
+                  : t('postEdit.publish.needCategory')}
+          </p>
+          {tree.isError && !checkingPath && <button onClick={() => tree.refetch()}>{t('common.reload')}</button>}
+          {isPublic && address && <PostAddress address={address} />}
+          {editing.problem && <p role="alert">{editing.problem}</p>}
+          {(!title.trim() || !hasContent(snapshot.body)) && <small>{t('postEdit.publish.needContent')}</small>}
+          <div className="row end">
+            {isPublic && (
+              <button disabled={busy} onClick={editing.startUnpublish}>
+                <EyeOff />
+                {t('postEdit.publish.unpublish')}
+              </button>
+            )}
+            <button
+              disabled={busy || editing.uploading || !pathConfirmed || !title.trim() || !hasContent(snapshot.body)}
+              className="primary"
+              onClick={editing.startPublish}
+            >
+              <Send />
+              {busy
+                ? t('postEdit.publish.processing')
+                : serverPost.number
+                  ? t('postEdit.publish.republish')
+                  : t('postEdit.publish.button')}
+            </button>
+          </div>
+        </StudioDialog>
+      )}
       <ConflictDialog
-        open={autosave.conflict !== null}
+        open={!unpublish.isPending && !!autosave.conflict}
         onOverwrite={() => {
-          if (autosave.conflict) void overwrite(autosave.conflict)
+          if (autosave.conflict) void editing.overwrite(autosave.conflict)
         }}
         onLoad={() => {
-          if (autosave.conflict) load(autosave.conflict)
+          if (autosave.conflict) editing.load(autosave.conflict)
         }}
       />
     </main>
   )
 }
 
-class SaveBeforePublishFailed extends Error {}
+function hasContent(node: Draft['body']): boolean {
+  return !!(node.text?.trim() || node.type === 'figure' || node.content?.some(hasContent))
+}
 
-function PublishBar({
-  post,
-  publishingOrUnpublishing,
-  unpublishing,
-  error,
-  onPublish,
-  onUnpublish,
-}: {
-  post: Post
-  publishingOrUnpublishing: boolean
-  unpublishing: boolean
-  error: string | null
-  onPublish: () => void
-  onUnpublish: () => void
-}) {
+function NewCategory({ select }: { select: (id: string) => void }) {
   const { t } = useTranslation()
-  const isPublic = post.state === 'public'
-  const everPublished = post.number !== null
-  const label =
-    publishingOrUnpublishing && !unpublishing
-      ? t('postEdit.publish.publishing')
-      : everPublished
-        ? t('postEdit.publish.republish')
-        : t('postEdit.publish.button')
-
+  const [adding, setAdding] = useState(false)
+  const { create, mutation } = useCategories()
+  if (!adding)
+    return (
+      <button className="addCategory" onClick={() => setAdding(true)}>
+        + {t('categories.new')}
+      </button>
+    )
   return (
-    <section className="flex flex-col gap-2">
-      <div className="flex flex-wrap items-center gap-3">
-        <Button size="sm" onClick={onPublish} disabled={publishingOrUnpublishing}>
-          <Send data-icon="inline-start" />
-          {label}
-        </Button>
-        {isPublic && (
-          <Button size="sm" variant="outline" onClick={onUnpublish} disabled={publishingOrUnpublishing}>
-            <EyeOff data-icon="inline-start" />
-            {unpublishing ? t('postEdit.publish.unpublishing') : t('postEdit.publish.unpublish')}
-          </Button>
-        )}
-        {post.has_changes && (
-          <span
-            className="rounded-md bg-amber-100 px-2 py-0.5 text-xs text-amber-900"
-            title={t('postEdit.publish.changedHelp')}
-          >
-            {t('postEdit.publish.changed')}
-          </span>
-        )}
-        {isPublic && post.number !== null && <PostAddress number={post.number} />}
-      </div>
-      {post.has_changes && <p className="text-xs text-muted-foreground">{t('postEdit.publish.changedHelp')}</p>}
-      {post.state === 'private' && (
-        <p className="text-xs break-keep text-muted-foreground">{t('postEdit.publish.privateHelp')}</p>
-      )}
-      {error && (
-        <p role="alert" className="text-sm text-destructive">
-          {error}
-        </p>
-      )}
-    </section>
+    <form
+      onSubmit={async (e) => {
+        e.preventDefault()
+        try {
+          const created = await create(String(new FormData(e.currentTarget).get('name')), null)
+          if (created) select(created.id)
+          setAdding(false)
+        } catch {
+          return
+        }
+      }}
+    >
+      <label>
+        {t('categories.newLabel')}
+        <input required name="name" />
+      </label>
+      {mutation.isError && <p role="alert">{errorMessage(mutation.error)}</p>}
+      <button disabled={mutation.isPending}>{t('common.add')}</button>
+    </form>
   )
 }
 
-function PostAddress({ number }: { number: number }) {
+function PostAddress({ address }: { address: string }) {
   const { t } = useTranslation()
-  const address = postAddress(number)
   return (
     <p className="flex min-w-0 items-center gap-1.5 text-sm">
       <span className="shrink-0 text-muted-foreground">{t('postEdit.publish.address')}</span>
-      <a
-        href={address}
-        target="_blank"
-        rel="noopener"
-        className="truncate text-primary underline underline-offset-4"
-      >
-        {window.location.origin}
+      <a href={address} target="_blank" rel="noopener" className="truncate text-primary underline underline-offset-4">
         {address}
       </a>
     </p>

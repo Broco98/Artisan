@@ -50,11 +50,11 @@ async fn 모든_공개_화면의_사이드바_맨_아래와_접은_아이콘_줄
         );
         assert_eq!(
             page.attrs(
-                "aside[aria-label='사이드바'] a[href='https://github.com/Broco98/Ferry'] + button[data-theme-toggle]",
+                "aside[aria-label='사이드바'] a[href='https://github.com/Broco98/Artisan'] + button[data-theme-toggle]",
                 "aria-label"
             ),
             ["다크 모드"],
-            "{path}: 사이드바 맨 아래 \"Ferry로 만든 블로그\" 오른쪽"
+            "{path}: 사이드바 맨 아래 \"Artisan으로 만든 블로그\" 오른쪽"
         );
     }
 }

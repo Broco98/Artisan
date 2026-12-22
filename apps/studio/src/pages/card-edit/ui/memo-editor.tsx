@@ -45,7 +45,7 @@ export function MemoEditor({ initialContent, onChange, autoFocus = false }: Memo
         <p role="alert" className="text-sm break-keep text-destructive">
           {t('cardEdit.unknownContent')}
         </p>
-        <EditorContent editor={editor} className="ferry-memo" />
+        <EditorContent editor={editor} className="artisan-memo" />
       </div>
     )
   }
@@ -84,7 +84,7 @@ export function MemoEditor({ initialContent, onChange, autoFocus = false }: Memo
           {imageError}
         </p>
       )}
-      <EditorContent editor={editor} className="ferry-memo" />
+      <EditorContent editor={editor} className="artisan-memo" />
     </div>
   )
 }

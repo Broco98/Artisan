@@ -1,8 +1,9 @@
 {
   "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "options": { "respectEslintDisableDirectives": false },
   "categories": { "correctness": "off" },
-  "jsPlugins": ["./ferry.js"],
+  "jsPlugins": ["./artisan.js"],
   "rules": {
-    "ferry/no-comments": "error"
+    "artisan/no-comments": "error"
   }
 }

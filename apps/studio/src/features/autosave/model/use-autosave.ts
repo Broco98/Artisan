@@ -1,11 +1,23 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type RefObject,
+} from 'react'
 import { versionConflict } from '@/shared/api'
 
 export type AutosaveStatus = 'idle' | 'pending' | 'saving' | 'saved' | 'error' | 'conflict'
 
+export const SaveBeforeLogout = createContext<RefObject<(() => Promise<boolean>) | null> | null>(null)
+
 export interface AutosaveOptions<Value> {
   save: (value: Value, how: { keepalive: boolean }) => Promise<void>
   idleDelayMs?: number
+  blockLogout?: boolean
 }
 
 export interface Autosave<Value, Theirs = unknown> {
@@ -22,7 +34,9 @@ export interface Autosave<Value, Theirs = unknown> {
 export function useAutosave<Value, Theirs = unknown>({
   save,
   idleDelayMs = 1000,
+  blockLogout = false,
 }: AutosaveOptions<Value>): Autosave<Value, Theirs> {
+  const saveBeforeLogout = useContext(SaveBeforeLogout)
   const [status, setStatus] = useState<AutosaveStatus>('idle')
   const [conflict, setConflict] = useState<Theirs | null>(null)
   const pausedByConflict = useRef(false)
@@ -68,6 +82,14 @@ export function useAutosave<Value, Theirs = unknown>({
     await run
     return saved
   }, [])
+
+  useLayoutEffect(() => {
+    if (!saveBeforeLogout) return
+    saveBeforeLogout.current = async () => !blockLogout && (await flush())
+    return () => {
+      saveBeforeLogout.current = null
+    }
+  }, [blockLogout, flush, saveBeforeLogout])
 
   const change = useCallback(
     (value: Value) => {

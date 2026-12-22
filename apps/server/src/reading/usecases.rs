@@ -5,9 +5,9 @@ use sqlx::PgPool;
 
 use super::{
     domain::{
-        self, BlogInfo, HOME_CARDS, OTHER_POSTS_IN_CATEGORY, Order, PageRange, PostCard,
-        PostCardPage, PostEnd, PublishedPost, PublishedSummary, RECENT_POSTS, ReaderCategory,
-        UnreadablePublicBody, UnreadablePublishedBody, WritingRecordYear,
+        self, BlogInfo, OTHER_POSTS_IN_CATEGORY, Order, PageRange, PostCardPage, PostEnd,
+        PublishedPost, PublishedSummary, RECENT_POSTS, ReaderCategory, UnreadablePublicBody,
+        UnreadablePublishedBody, WritingRecordYear,
     },
     store,
 };
@@ -65,23 +65,11 @@ pub async fn category_posts(
     Ok(domain::card_page(cards, categories, range)?)
 }
 
-pub async fn home_cards(
-    pool: &PgPool,
-    blog: BlogId,
-    categories: &[ReaderCategory],
-) -> Result<Vec<PostCard>, ReadingError> {
-    let cards = store::published_cards(pool, blog, true, HOME_CARDS, 0).await?;
-    Ok(cards
-        .into_iter()
-        .map(|card| domain::post_card(card, categories))
-        .collect::<Result<_, _>>()?)
-}
-
 pub async fn recent_posts(pool: &PgPool, blog: BlogId) -> sqlx::Result<Vec<PublishedSummary>> {
     store::published_list(pool, blog, RECENT_POSTS, 0).await
 }
 
-pub async fn post(
+async fn post(
     pool: &PgPool,
     blog: BlogId,
     number: i64,
@@ -93,7 +81,7 @@ pub async fn post(
     Ok(Some(domain::published_post(number, version, taken_ids)?))
 }
 
-pub async fn post_end(
+async fn post_end(
     pool: &PgPool,
     blog: BlogId,
     post: &PublishedPost,
@@ -136,4 +124,29 @@ pub async fn blog_info_and_writing_record(
     Ok(domain::blog_info_and_writing_record(
         &posts, &amounts, today,
     ))
+}
+
+pub struct PostDetail {
+    pub post: PublishedPost,
+    pub categories: Vec<ReaderCategory>,
+    pub end: PostEnd,
+}
+pub async fn post_detail(
+    pool: &PgPool,
+    blog: BlogId,
+    number: i64,
+) -> Result<Option<PostDetail>, ReadingError> {
+    let Some(post) = post(pool, blog, number, &crate::content::FRAME_IDS).await? else {
+        return Ok(None);
+    };
+    let categories = categories(pool, blog).await?;
+    let Some(category) = domain::find_category(&categories, post.category_number) else {
+        return Ok(None);
+    };
+    let end = post_end(pool, blog, &post, category).await?;
+    Ok(Some(PostDetail {
+        post,
+        categories,
+        end,
+    }))
 }

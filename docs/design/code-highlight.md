@@ -11,7 +11,7 @@
 - 정규식 엔진은 syntect와 bat의 기본인 Oniguruma(`syntect-onig`)다. 순수 Rust인 fancy-regex는 bat 문법 몇 개(JavaScript (Babel) 등)를 못 읽어 two-face가 빼고, 더 느리다. 대신 Oniguruma C 라이브러리를 `cc`로 빌드한다.
 - tree-sitter는 고르지 않았다. 언어마다 문법 크레이트(C 파서)를 하나씩 더해야 해 21개면 빌드가 크게 늘고, 크레이트마다 색칠 쿼리의 이름과 관리 상태가 고르지 않다.
 - 문법 묶음은 처음 칠할 때 한 번 읽는다(`LazyLock`). 언어마다 정규식은 그 언어를 처음 칠할 때 만든다.
-- 크기와 빌드 시간(Apple M4 Pro 12코어, 빈 `target`에서 `cargo build --release -p ferry`): 실행 파일 19,731,040 → 22,095,040바이트(+2.25MiB, +12%). 문법 묶음이 대부분이다. 빌드 시간은 38.1초 → 38.6초(CPU 시간 255초 → 268초).
+- 크기와 빌드 시간(Apple M4 Pro 12코어, 빈 `target`에서 `cargo build --release -p artisan`): 실행 파일 19,731,040 → 22,095,040바이트(+2.25MiB, +12%). 문법 묶음이 대부분이다. 빌드 시간은 38.1초 → 38.6초(CPU 시간 255초 → 268초).
 - syntect가 문법 묶음을 읽는 데 쓰는 bincode 1.3.3에는 RustSec의 "더 관리하지 않는다" 알림(RUSTSEC-2025-0141, 취약점이 아니라 정보)이 있다. bincode 팀은 1.3.3을 고칠 것이 없는 완성판으로 본다. syntect가 바꾸면 따라 올린다.
 
 ### 글쓰기 화면: lowlight
@@ -66,7 +66,7 @@
 ## 색 변수를 두는 곳
 
 - 변수는 `packages/styles/code-highlight.css`의 `.post-body`에 `light-dark(밝은, 어두운)`로 적는다(결정 9). 공개 CSS(`public.css`)와 관리 화면 CSS(`index.css`)가 이 파일을 둘 다 가져온다. 다른 테마 변수처럼 `public/theme.css`에 두지 않은 까닭은 관리 화면이 그 파일을 가져올 수 없어서다(이름이 겹친다, [post-body.md](post-body.md)의 "색"). 코드 색은 두 화면이 같은 값이므로 `--body-*`처럼 화면마다 값을 나누지 않고 한 곳에 둔다.
-- `:root`가 아니라 `.post-body`에 두는 까닭: 관리 화면 빌드(lightningcss)는 `light-dark(a, b)`를 `var(--lightningcss-light, a) var(--lightningcss-dark, b)`로 바꾸고, 그 두 변수는 `color-scheme`을 적은 요소에서만 생긴다. 사용자 정의 속성 안의 `var()`는 그 속성을 적은 요소에서 풀리므로, `:root`에 적으면 관리 화면에서는 두 색이 이어 붙은 무효 값이 되어 색이 빠진다. 그래서 글쓰기 화면 `.ferry-editor`에 `color-scheme: light`(관리 화면은 밝은 테마뿐이다)를 주고, 변수는 그 안의 `.post-body`에서 푼다. 공개 CSS 빌드(Tailwind CLI)는 `light-dark()`를 그대로 두고 `html`의 `color-scheme`을 따른다.
+- `:root`가 아니라 `.post-body`에 두는 까닭: 관리 화면 빌드(lightningcss)는 `light-dark(a, b)`를 `var(--lightningcss-light, a) var(--lightningcss-dark, b)`로 바꾸고, 그 두 변수는 `color-scheme`을 적은 요소에서만 생긴다. 사용자 정의 속성 안의 `var()`는 그 속성을 적은 요소에서 풀리므로, `:root`에 적으면 관리 화면에서는 두 색이 이어 붙은 무효 값이 되어 색이 빠진다. 그래서 글쓰기 화면 `.artisan-editor`에 `color-scheme: light`(관리 화면은 밝은 테마뿐이다)를 주고, 변수는 그 안의 `.post-body`에서 푼다. 공개 CSS 빌드(Tailwind CLI)는 `light-dark()`를 그대로 두고 `html`의 `color-scheme`을 따른다.
 
 ## 두 화면이 다른 곳
 

@@ -10,7 +10,7 @@ use ts_rs::TS;
 use uuid::Uuid;
 
 use super::{
-    domain::{self, CategoryNode, CategoryRefusal, MAX_DEPTH},
+    domain::{self, CategoryRefusal, MAX_DEPTH},
     usecases::{self, CategoryError},
 };
 use crate::{
@@ -22,6 +22,7 @@ use crate::{
 pub fn router() -> Router<AppState> {
     Router::new()
         .route("/categories", get(tree).post(create))
+        .route("/categories/{id}/move", patch(move_category))
         .route("/categories/{id}", patch(rename).delete(remove))
 }
 
@@ -51,7 +52,7 @@ fn api_error(e: CategoryError) -> ApiError {
     let in_use =
         |reason: &str| ApiError::new(ErrorCode::CategoryInUse, format!("지울 수 없다: {reason}"));
     match e {
-        CategoryError::NotFound => ApiError::not_found(),
+        CategoryError::Refused(CategoryRefusal::NotFound) => ApiError::not_found(),
         CategoryError::Refused(CategoryRefusal::EmptyName) => {
             ApiError::validation("카테고리 이름이 비었다")
         }
@@ -73,12 +74,16 @@ fn api_error(e: CategoryError) -> ApiError {
 #[derive(Debug, Serialize, TS)]
 #[ts(export)]
 pub struct CategoryTree {
+    pub total: i64,
+    pub uncategorized: i64,
     pub categories: Vec<CategoryTreeNode>,
 }
 
 #[derive(Debug, Serialize, TS)]
 #[ts(export)]
 pub struct CategoryTreeNode {
+    pub count: i64,
+    pub published: i64,
     pub id: Uuid,
     pub number: i64,
     pub name: String,
@@ -87,16 +92,18 @@ pub struct CategoryTreeNode {
     pub children: Vec<CategoryTreeNode>,
 }
 
-impl From<CategoryNode> for CategoryTreeNode {
-    fn from(node: CategoryNode) -> Self {
-        let CategoryNode { category, children } = node;
+impl From<domain::OwnerCategory> for CategoryTreeNode {
+    fn from(node: domain::OwnerCategory) -> Self {
+        let category = node.category;
         Self {
             id: category.id,
             number: category.number,
             name: category.name,
             parent_id: category.parent_id,
             created_at: category.created_at,
-            children: children.into_iter().map(Self::from).collect(),
+            count: node.counts.total,
+            published: node.counts.published,
+            children: node.children.into_iter().map(Self::from).collect(),
         }
     }
 }
@@ -117,11 +124,17 @@ pub struct RenameCategoryRequest {
 }
 
 async fn tree(State(state): State<AppState>, owner: Owner) -> Result<Json<CategoryTree>, ApiError> {
-    let nodes = usecases::tree(&state.pool, owner.blog)
+    let tree = usecases::owner_tree(&state.pool, owner.blog)
         .await
         .map_err(ApiError::internal)?;
     Ok(Json(CategoryTree {
-        categories: nodes.into_iter().map(CategoryTreeNode::from).collect(),
+        total: tree.total,
+        uncategorized: tree.uncategorized,
+        categories: tree
+            .categories
+            .into_iter()
+            .map(CategoryTreeNode::from)
+            .collect(),
     }))
 }
 
@@ -160,6 +173,25 @@ async fn remove(
     Path(id): Path<Uuid>,
 ) -> Result<StatusCode, ApiError> {
     usecases::delete(&state.pool, owner.blog, id)
+        .await
+        .map_err(api_error)?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+#[derive(Deserialize, TS)]
+#[ts(export)]
+pub struct MoveCategoryRequest {
+    pub parent_id: Option<Uuid>,
+    pub position: usize,
+}
+
+async fn move_category(
+    State(state): State<AppState>,
+    owner: Owner,
+    Path(id): Path<Uuid>,
+    Json(req): Json<MoveCategoryRequest>,
+) -> Result<StatusCode, ApiError> {
+    usecases::move_category(&state.pool, owner.blog, id, req.parent_id, req.position)
         .await
         .map_err(api_error)?;
     Ok(StatusCode::NO_CONTENT)

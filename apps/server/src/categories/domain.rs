@@ -20,6 +20,7 @@ pub struct CategoryNode {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CategoryRefusal {
+    NotFound,
     EmptyName,
     NameTaken,
     TooDeep,
@@ -27,9 +28,9 @@ pub enum CategoryRefusal {
     PublicPostsUseIt,
 }
 
-pub fn forest(categories_in_number_order: Vec<Category>) -> Vec<CategoryNode> {
+pub fn forest(categories_in_display_order: Vec<Category>) -> Vec<CategoryNode> {
     let mut by_parent: HashMap<Option<Uuid>, Vec<Category>> = HashMap::new();
-    for category in categories_in_number_order {
+    for category in categories_in_display_order {
         by_parent
             .entry(category.parent_id)
             .or_default()
@@ -76,4 +77,103 @@ pub fn may_add_under(parent_depth: usize) -> Result<(), CategoryRefusal> {
         return Err(CategoryRefusal::TooDeep);
     }
     Ok(())
+}
+
+pub struct SiblingOrder {
+    pub parent_id: Option<Uuid>,
+    pub ids: Vec<Uuid>,
+}
+
+pub fn move_category(
+    categories: &[Category],
+    id: Uuid,
+    parent_id: Option<Uuid>,
+    position: usize,
+) -> Result<Vec<SiblingOrder>, CategoryRefusal> {
+    let current = categories
+        .iter()
+        .find(|c| c.id == id)
+        .ok_or(CategoryRefusal::NotFound)?;
+    if let Some(target) = parent_id {
+        let parent_depth = depth(categories, target).ok_or(CategoryRefusal::NotFound)?;
+        if target == id || categories.iter().any(|c| c.parent_id == Some(id)) {
+            return Err(CategoryRefusal::TooDeep);
+        }
+        may_add_under(parent_depth)?;
+    }
+    if categories
+        .iter()
+        .any(|c| c.id != id && c.parent_id == parent_id && c.name == current.name)
+    {
+        return Err(CategoryRefusal::NameTaken);
+    }
+
+    let siblings = |parent_id| SiblingOrder {
+        parent_id,
+        ids: categories
+            .iter()
+            .filter(|c| c.id != id && c.parent_id == parent_id)
+            .map(|c| c.id)
+            .collect(),
+    };
+    let mut destination = siblings(parent_id);
+    destination
+        .ids
+        .insert(position.min(destination.ids.len()), id);
+    let mut changes = vec![destination];
+    if current.parent_id != parent_id {
+        changes.push(siblings(current.parent_id));
+    }
+    Ok(changes)
+}
+
+#[derive(Default, Clone, Copy)]
+pub struct PostCounts {
+    pub total: i64,
+    pub published: i64,
+}
+
+pub type CountsByCategory = HashMap<Option<Uuid>, PostCounts>;
+
+pub struct OwnerTree {
+    pub total: i64,
+    pub uncategorized: i64,
+    pub categories: Vec<OwnerCategory>,
+}
+
+pub struct OwnerCategory {
+    pub category: Category,
+    pub counts: PostCounts,
+    pub children: Vec<OwnerCategory>,
+}
+
+pub fn owner_tree(nodes: Vec<CategoryNode>, counts: CountsByCategory) -> OwnerTree {
+    fn with_counts(node: CategoryNode, counts: &CountsByCategory) -> OwnerCategory {
+        let children: Vec<_> = node
+            .children
+            .into_iter()
+            .map(|child| with_counts(child, counts))
+            .collect();
+        let mut combined = counts
+            .get(&Some(node.category.id))
+            .copied()
+            .unwrap_or_default();
+        for child in &children {
+            combined.total += child.counts.total;
+            combined.published += child.counts.published;
+        }
+        OwnerCategory {
+            category: node.category,
+            counts: combined,
+            children,
+        }
+    }
+    OwnerTree {
+        total: counts.values().map(|c| c.total).sum(),
+        uncategorized: counts.get(&None).map_or(0, |c| c.total),
+        categories: nodes
+            .into_iter()
+            .map(|node| with_counts(node, &counts))
+            .collect(),
+    }
 }

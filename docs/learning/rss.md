@@ -8,7 +8,7 @@
 
 RSS는 **웹 신디케이션(syndication)** 기술이다. 웹사이트가 "새로 올라온 것들의 목록"을 정해진 XML 형식으로 공개해 두면, 구독하는 프로그램이 그걸 주기적으로 가져가서 모아 본다.
 
-신디케이션은 원래 신문 업계 말이다. 한 곳에서 만든 칼럼이나 연재 만화를 여러 신문에 나눠 싣는 걸 뜻한다. Ferry가 따르는 POSSE(Publish on Own Site, **Syndicate** Elsewhere)의 S도 같은 단어다. Ferry는 RSS가 풀려던 문제의 연장선에 있다.
+신디케이션은 원래 신문 업계 말이다. 한 곳에서 만든 칼럼이나 연재 만화를 여러 신문에 나눠 싣는 걸 뜻한다. Artisan이 따르는 POSSE(Publish on Own Site, **Syndicate** Elsewhere)의 S도 같은 단어다. Artisan은 RSS가 풀려던 문제의 연장선에 있다.
 
 ## 2. 어떤 문제를 풀려고 나왔나 (1990년대 후반)
 
@@ -73,7 +73,7 @@ My Netscape, My Yahoo 같은 포털은 여러 사이트의 헤드라인을 한 �
 <link rel="alternate" type="application/rss+xml" href="/rss.xml" title="내 블로그">
 ```
 
-이걸 autodiscovery라고 한다. Ferry도 블로그 주소만 입력받고 피드는 스스로 찾게 만들 수 있다.
+이걸 autodiscovery라고 한다. Artisan도 블로그 주소만 입력받고 피드는 스스로 찾게 만들 수 있다.
 
 ### 4.2 구조: RSS 2.0과 Atom의 차이
 
@@ -118,9 +118,9 @@ RSS 2.0에서 본문 전체를 넣고 싶을 때는 확장 태그 `<content:enco
 
 ```mermaid
 sequenceDiagram
-    participant F as Ferry
+    participant F as Artisan
     participant B as 블로그 피드
-    Note over F,B: 폴링 (pull) · Ferry v1 방식
+    Note over F,B: 폴링 (pull) · Artisan v1 방식
     F->>B: GET /rss.xml (If-None-Match 포함)
     alt 변화 없음
         B-->>F: 304 Not Modified (본문 없음)
@@ -153,7 +153,7 @@ sequenceDiagram
     H->>S: 새 피드 내용 전달 (POST)
 ```
 
-단, **구독자가 인터넷에서 접근 가능한 공개 HTTPS 주소를 갖고 있어야 한다.** 내 Mac에서만 도는 Ferry v1에는 그런 주소가 없어서 폴링이 맞는 선택이다.
+단, **구독자가 인터넷에서 접근 가능한 공개 HTTPS 주소를 갖고 있어야 한다.** 내 Mac에서만 도는 Artisan v1에는 그런 주소가 없어서 폴링이 맞는 선택이다.
 
 ### 4.5 현실은 지저분하다
 
@@ -174,7 +174,7 @@ sequenceDiagram
 RSS는 화려하지 않지만 아무도 소유하지 않은 열린 형식이다. 팟캐스트 생태계 전체가 이 위에 있다. 팟캐스트 쪽은 Podcasting 2.0의 `podcast:` namespace처럼 지금도 확장되고 있다. YouTube 채널, 뉴스레터 서비스, Mastodon 계정도 피드를 제공한다. 사람들이 의식하지 못할 뿐, 웹 곳곳의 배관 역할을 한다.
 
 **② 개인 웹(IndieWeb)이 다시 주목받는다.**
-알고리즘 피드에 지친 반작용으로 "내 글은 내 사이트에"라는 흐름이 다시 커졌다. POSSE, Webmention(2017 W3C 권고안), microformats가 이 흐름의 도구다. Ferry가 바로 이 흐름 위에 있다.
+알고리즘 피드에 지친 반작용으로 "내 글은 내 사이트에"라는 흐름이 다시 커졌다. POSSE, Webmention(2017 W3C 권고안), microformats가 이 흐름의 도구다. Artisan이 바로 이 흐름 위에 있다.
 
 **③ 연합형 소셜(fediverse)이 RSS의 후계자 역할을 한다.**
 ActivityPub(2018 W3C 권고안)은 RSS의 "구독"에 푸시 전달과 상호작용(답글, 좋아요)을 더한 것으로 볼 수 있다. RSS는 읽기만 되고 반응을 돌려받을 수 없었는데, 그 빈자리를 메운 것이다.
@@ -182,10 +182,10 @@ ActivityPub(2018 W3C 권고안)은 RSS의 "구독"에 푸시 전달과 상호작
 - WordPress와 Ghost는 블로그 자체를 팔로우할 수 있게 ActivityPub을 붙이고 있다.
 - Threads도 2024년부터 fediverse 연동을 단계적으로 열고 있다.
 
-Ferry 입장에서 보면, 지금은 "API로 각 플랫폼에 글 올리기"지만 장기적으로는 "프로토콜로 연합하기"가 될 수 있다. 코어와 어댑터를 나눈 구조가 이런 채널 추가를 받아 줄 수 있다.
+Artisan 입장에서 보면, 지금은 "API로 각 플랫폼에 글 올리기"지만 장기적으로는 "프로토콜로 연합하기"가 될 수 있다. 코어와 어댑터를 나눈 구조가 이런 채널 추가를 받아 줄 수 있다.
 
 **④ AI 에이전트가 피드를 읽는다.**
-사람 대신 에이전트가 피드를 읽고 요약·분류하는 쓰임이 늘고 있다. "기계가 읽기 좋은 요약본"이라는 RSS의 원래 목적과 딱 맞는다. Ferry에서 Claude가 MCP로 피드 항목을 읽고 요약 초안을 쓰는 구조도 이 흐름의 작은 예다.
+사람 대신 에이전트가 피드를 읽고 요약·분류하는 쓰임이 늘고 있다. "기계가 읽기 좋은 요약본"이라는 RSS의 원래 목적과 딱 맞는다. Artisan에서 Claude가 MCP로 피드 항목을 읽고 요약 초안을 쓰는 구조도 이 흐름의 작은 예다.
 
 **⑤ 여전히 남은 숙제**
 
@@ -195,14 +195,14 @@ Ferry 입장에서 보면, 지금은 "API로 각 플랫폼에 글 올리기"지�
 
 형식 자체가 크게 바뀌기보다는 WebSub·ActivityPub 같은 주변 프로토콜이 이 빈틈을 메우는 방향으로 가고 있다.
 
-## 6. Ferry에 주는 시사점
+## 6. Artisan에 주는 시사점
 
 - **읽기 방식**: v1은 폴링 + 조건부 요청 + ID 기반 중복 판별로 충분하다. WebSub는 서버 배포 단계에서 다시 본다.
 - **형식 흡수**: RSS 2.0과 Atom이 둘 다 들어올 수 있으니, 코어의 "글" 모델로 바꾸는 단계를 따로 둔다. ID가 없는 RSS 항목은 링크로 대신한다.
 - **요약 재료**: `<content:encoded>`나 Atom `<content>`가 있으면 Claude가 쓸 요약 재료가 충분하다. 없으면 원문 페이지를 직접 읽어야 한다.
 - **미래 확장**: 나중에 ActivityPub 채널을 붙일 여지를 남겨 둔다. 지금 구조가 이미 그걸 허용한다.
 
-| Ferry의 "글" | RSS 2.0 | Atom | 쓰임 |
+| Artisan의 "글" | RSS 2.0 | Atom | 쓰임 |
 |---|---|---|---|
 | 고유 ID | `<guid>` (없으면 `<link>`) | `<id>` | 같은 글을 두 번 올리지 않게 막는 기준 |
 | 원문 링크 | `<link>` | `<link href>` | LinkedIn·Threads 글에 붙일 원문 주소 |

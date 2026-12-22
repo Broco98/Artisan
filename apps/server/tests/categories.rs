@@ -53,6 +53,8 @@ async fn 만든_카테고리는_트리에_보인다(pool: PgPool) {
             "name": "개발",
             "parent_id": null,
             "created_at": "2026-12-04T01:00:00Z",
+            "count": 0,
+            "published": 0,
             "children": []
         }])
     );
@@ -520,4 +522,101 @@ async fn 없는_카테고리는_not_found다(pool: PgPool) {
         .await;
     assert_eq!(child.status, StatusCode::NOT_FOUND, "{}", child.text());
     assert_eq!(child.error_code(), "not_found");
+}
+
+#[sqlx::test]
+async fn 순서와_부모를_함께_바꾸고_깊이_위반과_순환은_거절한다(
+    pool: PgPool,
+) {
+    let h = Harness::new(pool).await;
+    let owner = h.log_in().await;
+    let a = 만든다(&h, &owner, "공부", None).await;
+    let b = 만든다(&h, &owner, "작업", None).await;
+    let child = 만든다(&h, &owner, "개발", Some(&a)).await;
+    let url = |c: &Value| format!("/api/categories/{}/move", c["id"].as_str().unwrap());
+    let moved = h
+        .patch(&url(&child))
+        .session(&owner)
+        .json(json!({"parent_id":b["id"],"position":0}))
+        .await;
+    assert_eq!(moved.status, StatusCode::NO_CONTENT);
+    let reorder = h
+        .patch(&url(&b))
+        .session(&owner)
+        .json(json!({"parent_id":null,"position":0}))
+        .await;
+    assert_eq!(reorder.status, StatusCode::NO_CONTENT);
+    let tree = 트리(&h, &owner).await;
+    assert_eq!(tree[0]["id"], b["id"]);
+    assert_eq!(tree[0]["children"][0]["number"], child["number"]);
+    assert_eq!(tree[1]["children"], json!([]));
+    for (node, parent) in [(&b, &a), (&a, &child), (&b, &child), (&a, &a)] {
+        let reply = h
+            .patch(&url(node))
+            .session(&owner)
+            .json(json!({"parent_id":parent["id"],"position":0}))
+            .await;
+        assert!(reply.status.is_client_error());
+        assert_eq!(트리(&h, &owner).await, tree);
+    }
+}
+
+#[sqlx::test]
+async fn 카테고리별_글_수는_편집본과_발행본의_경로를_따로_합산한다(
+    pool: PgPool,
+) {
+    let h = Harness::new(pool).await;
+    let owner = h.log_in().await;
+    let study = 카테고리(&h, &owner, "공부").await;
+    let child = 하위_카테고리(&h, &owner, "개발", &study).await;
+    let work = 카테고리(&h, &owner, "작업").await;
+    let published = 본문을_쓴_공개_글(&h, &owner, &child, 20).await;
+    let moved = 저장한다(&h, &owner, &published, json!(work)).await;
+    assert_eq!(moved.status, StatusCode::OK);
+    let private = 새_초안(&h, &owner).await;
+    let saved = 저장한다(&h, &owner, &private, json!(child)).await;
+    assert_eq!(saved.status, StatusCode::OK);
+    새_초안(&h, &owner).await;
+
+    let tree = h.get("/api/categories").session(&owner).await.json();
+    assert_eq!(tree["total"], 3);
+    assert_eq!(tree["uncategorized"], 1);
+    let roots = &tree["categories"];
+    assert_eq!(roots[0]["count"], 1);
+    assert_eq!(roots[0]["published"], 1);
+    assert_eq!(roots[0]["children"][0]["count"], 1);
+    assert_eq!(roots[0]["children"][0]["published"], 1);
+    assert_eq!(roots[1]["count"], 1);
+    assert_eq!(roots[1]["published"], 0);
+
+    let published_again = 발행한다(&h, &owner, &moved.json()).await;
+    assert_eq!(published_again.status, StatusCode::OK);
+    let after = 트리(&h, &owner).await;
+    assert_eq!(after[0]["published"], 0);
+    assert_eq!(after[0]["children"][0]["published"], 0);
+    assert_eq!(after[1]["published"], 1);
+}
+
+#[sqlx::test]
+async fn 이동할_곳에_같은_이름이_있으면_두_가지의_순서를_모두_유지한다(
+    pool: PgPool,
+) {
+    let h = Harness::new(pool).await;
+    let owner = h.log_in().await;
+    let study = 만든다(&h, &owner, "공부", None).await;
+    let work = 만든다(&h, &owner, "작업", None).await;
+    let moving = 만든다(&h, &owner, "개발", Some(&study)).await;
+    만든다(&h, &owner, "디자인", Some(&study)).await;
+    만든다(&h, &owner, "개발", Some(&work)).await;
+    let before = 트리(&h, &owner).await;
+    let reply = h
+        .patch(&format!(
+            "/api/categories/{}/move",
+            moving["id"].as_str().unwrap()
+        ))
+        .session(&owner)
+        .json(json!({"parent_id":work["id"],"position":0}))
+        .await;
+    assert_eq!(reply.error_code(), "validation");
+    assert_eq!(트리(&h, &owner).await, before);
 }

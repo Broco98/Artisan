@@ -1,9 +1,4 @@
 #!/bin/sh
-# 공개 페이지 CSS를 만든다. 입력: apps/server/assets/public.css(+ packages/styles, apps/server/templates의 클래스). 출력: apps/server/static/public.css
-# 서버가 이 파일을 넣어 /assets/public.css로 내므로 커밋한다.
-#
-#   scripts/public-css.sh          다시 만든다
-#   scripts/public-css.sh --check  다시 만든 것이 git에 올린(스테이지한) 것과 같은지 본다. 다르면 실패한다
 set -eu
 
 root=$(cd "$(dirname "$0")/.." && pwd)

@@ -1,5 +1,5 @@
 import { queryOptions } from '@tanstack/react-query'
-import { api, type Category, type CategoryTree, type CategoryTreeNode } from '@/shared/api'
+import { api, type Category, type CategoryTree, type CategoryTreeNode, type MoveCategoryRequest } from '@/shared/api'
 
 export const MAX_CATEGORY_DEPTH = 2
 
@@ -30,4 +30,12 @@ export function flattenCategories(
     const path = [...parents, category.name]
     return [{ category, path }, ...flattenCategories(category.children, path)]
   })
+}
+
+export function categoryPath(rows: ReturnType<typeof flattenCategories>, categoryId: string | null) {
+  return rows.find(({ category }) => category.id === categoryId)?.path.join(' › ')
+}
+
+export function moveCategory(id: string, move: MoveCategoryRequest) {
+  return api<void>('PATCH', '/api/categories/' + encodeURIComponent(id) + '/move', move)
 }

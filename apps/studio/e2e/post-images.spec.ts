@@ -18,10 +18,10 @@ async function logIn(page: Page) {
   await page.goto('/admin/login')
   await page.getByLabel(ko.login.password).fill(E2E.password)
   await page.getByRole('button', { name: ko.login.submit }).click()
-  await expect(page).toHaveURL(/\/admin\/$/)
+  await expect(page).toHaveURL(/\/admin\/posts$/)
 }
 
-const headers = { 'X-Ferry': '1' }
+const headers = { 'X-Artisan': '1' }
 
 async function postWithBody(page: Page, body: Doc, categoryId: string | null = null): Promise<string> {
   const created = await page.request.post('/api/posts', { headers })
@@ -117,12 +117,17 @@ test('주인은 / 메뉴로 사진을 골라 글에 넣고 캡션을 달아 발�
   await expect(figuresOnScreen(page)).toHaveJSProperty('naturalWidth', 2560)
   await expect(caption).toHaveValue('해 질 녘 <바다> & "하늘"')
 
-  await page.getByRole('button', { name: ko.postEdit.publish.button, exact: true }).click()
+  await page.getByRole('button', { name: '표지 추가' }).click()
+  await page.getByRole('button', { name: '본문 이미지 1' }).click()
+  await expect(page.getByRole('button', { name: '표지 교체' }).locator('img')).toHaveAttribute('src', src)
+  await page.getByRole('button', { name: '발행하기' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: ko.postEdit.publish.button, exact: true }).click()
   const address = page.getByRole('link', { name: /\/posts\/\d+$/ })
   await expect(address).toBeVisible()
   const reader = await browser.newContext({ ...devices['Pixel 7'], javaScriptEnabled: false })
   const readerPage = await reader.newPage()
   await readerPage.goto(new URL((await address.getAttribute('href')) ?? '', page.url()).toString())
+  await expect(readerPage.locator('img.article-cover')).toHaveAttribute('src', src)
   const published = readerPage.locator('article figure')
   await expect(published.locator('img')).toHaveAttribute('src', src)
   await expect(published.locator('img')).toHaveAttribute('width', '2560')
@@ -141,7 +146,9 @@ async function dataTransfer(page: Page, files: { name: string; type: string; byt
     ({ files, html }) => {
       const transfer = new DataTransfer()
       for (const file of files) {
-        transfer.items.add(new File([Uint8Array.from(atob(file.base64), (c) => c.charCodeAt(0))], file.name, { type: file.type }))
+        transfer.items.add(
+          new File([Uint8Array.from(atob(file.base64), (c) => c.charCodeAt(0))], file.name, { type: file.type }),
+        )
       }
       if (html) transfer.setData('text/html', html)
       return transfer
@@ -209,7 +216,9 @@ test('그림으로 읽을 수 없는 파일을 끌어다 놓으면 알리고 본
 
   const target = editorBody(page).getByText('글자만 있는 글', { exact: true })
   const box = (await target.boundingBox())!
-  const dropped = await dataTransfer(page, [{ name: 'notes.jpg', type: 'image/jpeg', bytes: Buffer.from('그림이 아니다') }])
+  const dropped = await dataTransfer(page, [
+    { name: 'notes.jpg', type: 'image/jpeg', bytes: Buffer.from('그림이 아니다') },
+  ])
   await target.dispatchEvent('drop', { dataTransfer: dropped, clientX: box.x + 4, clientY: box.y + box.height / 2 })
 
   await expect(page.getByRole('alert')).toHaveText(ko.image.unreadable)

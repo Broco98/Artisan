@@ -6,11 +6,11 @@ async function logIn(page: Page) {
   await page.goto('/admin/login')
   await page.getByLabel(ko.login.password).fill(E2E.password)
   await page.getByRole('button', { name: ko.login.submit }).click()
-  await expect(page).toHaveURL(/\/admin\/$/)
+  await expect(page).toHaveURL(/\/admin\/posts$/)
 }
 
 async function publishedPost(page: Page, title: string): Promise<{ id: string; number: number }> {
-  const headers = { 'X-Ferry': '1' }
+  const headers = { 'X-Artisan': '1' }
   const category = await page.request.post('/api/categories', { headers, data: { name: `${title} 카테고리` } })
   expect(category.status(), await category.text()).toBe(201)
   const created = await page.request.post('/api/posts', { headers })
@@ -53,17 +53,20 @@ test('주인은 공개 글을 비공개로 바꿨다가 같은 글 주소로 다
   await expect(refusal).toBeHidden()
   expect(await readerStatus(page, post.number)).toBe(200)
 
+  await page.getByRole('button', { name: '발행 관리' }).click()
   await page.getByRole('button', { name: ko.postEdit.publish.unpublish }).click()
   await expect(stateBadge(ko.posts.state.private)).toBeVisible()
   await expect(page.getByText(ko.postEdit.publish.privateHelp)).toBeVisible()
   await expect(address).toHaveCount(0)
   expect(await readerStatus(page, post.number)).toBe(404)
 
+  await page.getByRole('button', { name: '발행하기' }).click()
   await page.getByRole('button', { name: ko.postEdit.publish.republish }).click()
   await expect(stateBadge(ko.posts.state.public)).toBeVisible()
   await expect(address).toBeVisible()
   expect(await readerStatus(page, post.number)).toBe(200)
 
+  await page.getByRole('button', { name: '발행 관리' }).click()
   await page.getByRole('button', { name: ko.postEdit.publish.unpublish }).click()
   await expect(stateBadge(ko.posts.state.private)).toBeVisible()
   await page.getByRole('button', { name: ko.postEdit.delete.button }).click()
@@ -73,6 +76,29 @@ test('주인은 공개 글을 비공개로 바꿨다가 같은 글 주소로 다
   await confirm.getByRole('button', { name: ko.postEdit.delete.confirm }).click()
   await expect(page).toHaveURL(/\/admin\/posts$/)
   await expect(page.getByRole('heading', { name: ko.posts.title })).toBeVisible()
-  await expect(page.getByRole('link', { name: /숨겼다 지울 글/ })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: /숨겼다 지울 글/ })).toHaveCount(0)
   expect(await readerStatus(page, post.number)).toBe(404)
+})
+
+test('관리 화면과 블로그 주소가 달라도 발행본 링크와 복사한 주소는 공개 블로그를 가리킨다', async ({
+  page,
+  context,
+}) => {
+  await logIn(page)
+  const post = await publishedPost(page, '주소가 다른 블로그')
+  const publicUrl = 'https://blog.example.com/notes'
+  const address = `${publicUrl}/posts/${post.number}`
+  await page.route('**/api/me', async (route) => {
+    const response = await route.fetch()
+    await route.fulfill({ response, json: { ...(await response.json()), public_url: publicUrl } })
+  })
+  await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: new URL(page.url()).origin })
+  await page.goto(`/admin/posts/${post.id}`)
+  await expect(page.getByRole('link', { name: /현재 발행본 보기/ })).toHaveAttribute('href', address)
+  await page.getByRole('button', { name: '링크 복사' }).click()
+  await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(address)
+  await page.getByRole('button', { name: '발행 관리' }).click()
+  const link = page.getByRole('dialog').getByRole('link')
+  await expect(link).toHaveAttribute('href', address)
+  await expect(link).toHaveText(address)
 })

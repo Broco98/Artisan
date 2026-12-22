@@ -11,7 +11,7 @@ async function logIn(page: Page) {
   await page.goto('/admin/login')
   await page.getByLabel(ko.login.password).fill(E2E.password)
   await page.getByRole('button', { name: ko.login.submit }).click()
-  await expect(page).toHaveURL(/\/admin\/$/)
+  await expect(page).toHaveURL(/\/admin\/posts$/)
 }
 
 async function hideTab(page: Page) {
@@ -55,7 +55,7 @@ const title = (page: Page) => page.getByRole('textbox', { name: ko.cardEdit.titl
 test('제목을 비우고 메모만 쳐서 만든 카드의 제목은 그 기기의 날짜와 시간이다', async ({ page }) => {
   await page.clock.setFixedTime(new Date('2026-12-02T09:40:00Z'))
   await logIn(page)
-  await page.getByRole('link', { name: ko.admin.cards }).click()
+  await page.goto('/admin/cards')
   await page.getByRole('link', { name: ko.cards.new }).click()
 
   await expect(memo(page)).toBeFocused()
@@ -79,7 +79,9 @@ test('제목을 비우고 메모만 쳐서 만든 카드의 제목은 그 기기
   await expect(item).toContainText('버스에서 떠오른 생각')
 })
 
-test('아무것도 넣지 않으면 입력을 멈추고 기다려도, 탭을 숨겨도, 화면을 떠나도 카드가 생기지 않는다', async ({ page }) => {
+test('아무것도 넣지 않으면 입력을 멈추고 기다려도, 탭을 숨겨도, 화면을 떠나도 카드가 생기지 않는다', async ({
+  page,
+}) => {
   await logIn(page)
   const before = await allCardIds(page)
   await page.goto('/admin/cards/new')
@@ -103,7 +105,7 @@ test('아무것도 넣지 않으면 입력을 멈추고 기다려도, 탭을 숨
 test('주인은 카드를 열어 제목, 태그, 메모를 고치고, 확인을 거쳐 지운다', async ({ page }) => {
   await logIn(page)
   const created = await page.request.post('/api/cards', {
-    headers: { 'X-Ferry': '1' },
+    headers: { 'X-Artisan': '1' },
     data: { title: '고칠 카드', tags: ['처음 태그'], memo: { type: 'doc', content: [paragraph('처음 메모')] } },
   })
   expect(created.status()).toBe(201)

@@ -13,6 +13,7 @@ pub async fn 글을_저장한다(h: &Harness, owner: &Session, post: &Value, edi
     let mut request = json!({
         "title": post["title"],
         "body": post["body"],
+        "cover":post["cover"],
         "category_id": post["category_id"],
         "version": post["version"],
     });
@@ -87,7 +88,7 @@ pub fn 그림(name: &str) -> Vec<u8> {
     std::fs::read(&path).unwrap_or_else(|e| panic!("그림 fixture {}: {e}", path.display()))
 }
 
-pub const BOUNDARY: &str = "ferry-test-boundary";
+pub const BOUNDARY: &str = "artisan-test-boundary";
 
 pub fn 그림_본문(claimed_content_type: &str, bytes: &[u8]) -> Vec<u8> {
     let mut body = format!(

@@ -1,9 +1,9 @@
 # 블로그 디자인 레퍼런스 조사: 스타일 계열과 시안 방향
 
 - 조사 날짜: **2026-12-02**. 아래 모든 출처의 접속일도 같다.
-- 범위: Ferry가 broco의 블로그가 되면서(ADR 0013) 독자 화면을 어떤 모양으로 만들지 고를 근거를 모았다.
+- 범위: Artisan이 broco의 블로그가 되면서(ADR 0013) 독자 화면을 어떤 모양으로 만들지 고를 근거를 모았다.
   - 여덟 스타일 계열을 봤다. 문서형, 피드/SNS형, 캔버스/보드형, 매거진/에디토리얼형, 미니멀 텍스트형, 디지털 가든/위키형, 포트폴리오/벤토형, 한국 플랫폼이다.
-  - 계열마다 (a) 대표 레퍼런스, (b) 그 계열다운 레이아웃, (c) 실제 CSS에서 뽑은 값, (d) Ferry가 직접 만들 때 필요한 것을 적었다.
+  - 계열마다 (a) 대표 레퍼런스, (b) 그 계열다운 레이아웃, (c) 실제 CSS에서 뽑은 값, (d) Artisan이 직접 만들 때 필요한 것을 적었다.
   - 노션식 에디터 블록이 발행본에서 어떻게 보이는지(§9)와, Ghost를 본보기로 볼 때의 사실(§10)도 모았다.
   - §12 시안 방향만 제안이고, 나머지는 사실이다.
 - 근거는 세 종류다.
@@ -19,10 +19,10 @@
 - 조사는 티스토리 스킨으로 구현한다는 전제로 시작했다. 중간에 ADR 0013이 그 전제를 바꿔서 티스토리 스킨 조사는 §11에 짧게만 남겼다.
 - 용어는 GLOSSARY.md를 따른다. 외부 서비스 고유의 이름(post card, Featured 등)은 그쪽 말 그대로 적었다.
 
-## Ferry 쪽 전제 (2026-12-02 저장소 문서 기준)
+## Artisan 쪽 전제 (2026-12-02 저장소 문서 기준)
 
-- 독자는 Ferry 서버가 그린 공개 페이지에서 글을 읽는다. 티스토리 스킨, 치환자, `data-ke-*`, `content.css`는 이제 상관없다.
-  [출처] docs/adr/0013-ferry-becomes-a-blog.md
+- 독자는 Artisan 서버가 그린 공개 페이지에서 글을 읽는다. 티스토리 스킨, 치환자, `data-ke-*`, `content.css`는 이제 상관없다.
+  [출처] docs/adr/0013-artisan-becomes-a-blog.md
 - 시안을 가르는 완료 조건은 셋이다(user-stories.md 스토리 2).
   1. 글쓰기 화면에서 고를 수 있는 블록은 모두 발행본에서 같은 모양으로 보인다. 발행본에서 보여 줄 수 없는 블록은 글쓰기 화면에 두지 않는다.
   2. 발행한 글은 자바스크립트를 끈 브라우저에서도 본문이 보인다.
@@ -101,13 +101,13 @@
 
 ### 계열 비교표
 
-| 계열 | 분위기 한 줄 | 대표 레퍼런스 | Ferry에서 만들기 난이도 (JS 필요 여부) | Ferry 글(공부 후기, 긴 글)과의 궁합 |
+| 계열 | 분위기 한 줄 | 대표 레퍼런스 | Artisan에서 만들기 난이도 (JS 필요 여부) | Artisan 글(공부 후기, 긴 글)과의 궁합 |
 |---|---|---|---|---|
 | 1 문서형 | 흰 종이 위 블록이 차분히 쌓인다 | Notion(notion.site), Notion Sites, Super, Oopy, Nobelium | 쉬움. 전부 서버 렌더로 된다. 목차 현재 위치 표시만 JS | 가장 좋음. 에디터와 발행본이 같은 모양이어야 한다는 조건과 바로 맞는다 |
 | 2 피드/SNS형 | 회색 바탕에 카드가 시간순으로 쌓인다 | Facebook, Mastodon, Bluesky, Threads, micro.blog | 목록 모양은 쉬움. 무한 스크롤과 펼치기는 JS. 반응·팔로우는 범위 밖 | 목록에만 맞는다. 긴 글은 글 페이지로 보내야 한다 |
 | 3 캔버스/보드형 | 종이 위에 카드를 흩어 놓은 작업대 | Muse(현 Allume), Are.na, Cosmos | 격자와 고정 좌표 보드는 서버 렌더로 된다. 팬·줌·드래그·진짜 masonry는 JS | 홈에만 맞는다. 글은 문서형이어야 한다 |
 | 4 매거진/에디토리얼형 | 큰 대표 그림, 넉넉한 세리프 본문 | Ghost Casper·Source, Medium, Substack | 쉬움. 무한 스크롤·그림 확대·공유만 JS | 좋음. 다만 글마다 대표 그림이 필요하고 한글 세리프를 따로 골라야 한다 |
-| 5 미니멀 텍스트형 | 제목과 날짜뿐인 목록, 글만 남은 페이지 | Bear Blog, overreacted.io, paulgraham.com, leerob.com | 가장 쉬움. JS가 전혀 없다 | 좋음. 콜아웃·토글·할 일 모양은 Ferry가 직접 정해야 한다 |
+| 5 미니멀 텍스트형 | 제목과 날짜뿐인 목록, 글만 남은 페이지 | Bear Blog, overreacted.io, paulgraham.com, leerob.com | 가장 쉬움. JS가 전혀 없다 | 좋음. 콜아웃·토글·할 일 모양은 Artisan이 직접 정해야 한다 |
 | 6 디지털 가든/위키형 | 자라는 노트, 서로 잇는 링크 | Maggie Appleton, Andy Matuschak, Obsidian Publish, Quartz | 본문은 쉬움. 쌓이는 창·팝오버·그래프는 JS. 백링크는 링크 색인이 필요 | 보통. 성장 단계·수정일·백링크 같은 새 데이터가 필요하다 |
 | 7 포트폴리오/벤토형 | 모서리가 큰 색 타일 격자 | Framer Tilework, astro-bento-portfolio, Blento (bento.me는 종료) | 쉬움(CSS grid). JS 등장 애니메이션으로 타일을 숨기지만 않으면 된다 | 홈에만 맞는다. 글은 문서형이어야 한다 |
 | 8 한국 플랫폼 | 한국어 긴 글과 코드를 읽기 좋게 | velog, 토스 기술 블로그, 브런치스토리, 네이버 블로그 | 쉬움. 목차 현재 위치 표시와 무한 스크롤만 JS | velog·토스는 좋음. 브런치는 표지와 글자 모양만 참고 |
@@ -251,7 +251,7 @@
 
   [출처] react-notion-x `styles.css @d59e533 2026-08-18` L89(`--notion-max-width: 720px`), L753(`.notion-quote`), L1185(`.notion-callout`), `block.tsx @dc79a30`
 
-### (d) Ferry가 직접 만들 때
+### (d) Artisan이 직접 만들 때
 
 - **서버 렌더만으로 다 된다.** notion.site는 본문을 JS로 그리지만, 위 값은 모두 정적 CSS로 옮길 수 있다. notion.site는 블록 모양 대부분을 JS가 넣는 인라인 style로 준다. [직접 관찰]
 - **JS가 필요한 곳은 목차의 현재 위치 표시(scrollspy)뿐이다.**
@@ -335,7 +335,7 @@ broco가 말한 "페이스북 같은 느낌"이 이 계열이다. Tumblr와 Subs
 - Threads: [직접 관찰]
 - micro.blog: `theme-alpine` `static/assets/css/style.css @ccecf1e 2024-06-12`, `alpine.css @e219861 2024-02-09`
 
-### (d) Ferry가 직접 만들 때
+### (d) Artisan이 직접 만들 때
 
 - **서버 렌더만으로 되는 것**
   - 한 열 카드 목록. 선으로 나누는 방식과 회색 바탕 위 흰 둥근 카드 방식 모두 CSS만으로 된다.
@@ -435,7 +435,7 @@ Pinterest는 조사하지 않았다.
 
   [출처] [직접 관찰] 위 Cosmos 주소
 
-### (d) Ferry가 직접 만들 때
+### (d) Artisan이 직접 만들 때
 
 - **서버 렌더로 되는 것**
   - 정사각 격자(`auto-fill + minmax`). 다만 서버가 작은 그림을 만들어 둬야 한다.
@@ -535,18 +535,18 @@ Ghost Edition·Headline 테마는 보지 않았다. 지금의 Ghost 기본 테�
 
 [출처] 위 (b)의 파일들. Medium·Substack은 [직접 관찰]이다.
 
-### (d) Ferry가 직접 만들 때
+### (d) Artisan이 직접 만들 때
 
 - **서버 렌더로 되는 것**: 폭 그리드, 카드 격자, 첫 글 크게, drop cap, 다크 모드(`prefers-color-scheme`). 모두 CSS뿐이다.
 - **JS가 필요한 것과 물러서는 법**
   - Casper 무한 스크롤
     - `.pagination`은 `display:none`이고 `html.no-infinite-scroll`일 때만 보인다. **JS를 끄면 2쪽으로 갈 길이 없다.**
-    - Ferry는 페이지 링크를 기본으로 두고, 스크롤 불러오기는 덧붙이는 쪽이 맞다.
+    - Artisan은 페이지 링크를 기본으로 두고, 스크롤 불러오기는 덧붙이는 쪽이 맞다.
     - [출처] Casper `assets/js/infinite-scroll.js @88ca182 2022-12-08`
   - 그림 확대(PhotoSwipe): 원본 그림 링크로 대신한다.
   - Ghost 토글 카드: JS가 없으면 내용이 안 보인다(§9).
 - **전제하는 데이터**
-  - 글마다 대표 그림: 링크 미리보기 때문에 Ferry에도 필요하다.
+  - 글마다 대표 그림: 링크 미리보기 때문에 Artisan에도 필요하다.
   - 요약(부제목): 지금 스토리에는 없다.
   - 읽는 시간: 서버에서 계산할 수 있지만 스토리에는 없다.
   - Featured(대표 글) 지정: 스토리에 없다. 첫 글을 크게 하는 배치는 "가장 최근 글"로 대신할 수 있다(판단).
@@ -596,15 +596,15 @@ joshwcomeau.com은 조사하지 않았다.
 - overreacted: `app/fonts.ts @371f556 2025-06-11`, `app/[slug]/markdown.css @e51c3b1 2025-12-18`, `app/global.css @d47d28c 2025-06-17`, `app/[slug]/opengraph-image.tsx @78099db 2025-04-17`
 - paulgraham.com, leerob.com: [직접 관찰] https://paulgraham.com/greatwork.html , https://leerob.com/agents
 
-### (d) Ferry가 직접 만들 때
+### (d) Artisan이 직접 만들 때
 
 - **전부 서버 HTML과 CSS로 된다.** JS가 하나도 필요 없다. 날짜 형식도 서버에서 정해 찍으면 된다.
 - **콜아웃·토글·할 일의 기본 모양이 거의 없다.**
   - Bear: admonition과 task list 마크다운 플러그인은 켜져 있지만 CSS가 없다.
-  - 그래서 Ferry가 직접 정해야 한다.
+  - 그래서 Artisan이 직접 정해야 한다.
   - leerob의 `<details>` 토글이 바로 쓸 만한 예다(§9).
 - **한글 주의**: Verdana, Merriweather(latin 서브셋), Iowan은 한글을 대체 글꼴로 넘긴다.
-- **반면교사**: paulgraham.com에는 viewport 메타와 OG가 없다. Ferry 완료 조건 3과 모바일에 맞지 않는다.
+- **반면교사**: paulgraham.com에는 viewport 메타와 OG가 없다. Artisan 완료 조건 3과 모바일에 맞지 않는다.
 
 ---
 
@@ -667,10 +667,10 @@ joshwcomeau.com은 조사하지 않았다.
 - Obsidian: [직접 관찰] https://publish.obsidian.md/app.css
 - Quartz: `quartz/styles/variables.scss @4e4930e 2025-01-24`, `base.scss @c2dcc63 2026-01-08`, `syntax.scss @ea6208c`
 
-### (d) Ferry가 직접 만들 때
+### (d) Artisan이 직접 만들 때
 
 - **서버 렌더로 되는 것**
-  - 본문, 날짜 두 줄, 주제 링크(Ferry에서는 카테고리)
+  - 본문, 날짜 두 줄, 주제 링크(Artisan에서는 카테고리)
   - 백링크 카드: 링크 색인이 있다면 서버에서 그릴 수 있다. Maggie와 Quartz는 빌드 때 HTML에 넣는다.
 - **JS가 필요한 것과 물러서는 법**
 
@@ -685,11 +685,11 @@ joshwcomeau.com은 조사하지 않았다.
 - **피해야 할 구조**
   - Obsidian Publish는 일반 브라우저에 2,802바이트 껍데기와 로딩 스피너만 준다. 본문은 JS가 `.md`를 받아 그린다.
   - 크롤러 UA에만 OG 태그와 렌더하지 않은 마크다운 원문을 준다. 공식 문서도 이 동작을 설명한다.
-  - Ferry 완료 조건 2와 정반대다.
+  - Artisan 완료 조건 2와 정반대다.
   - [직접 관찰] https://help.obsidian.md/callouts , 공식 문서 "Social media link previews"
 - **스토리 범위 밖**
   - 성장 단계(새 필드)
-  - 마지막으로 고친 날의 노출. 지금 Ferry에는 발행일만 있다.
+  - 마지막으로 고친 날의 노출. 지금 Artisan에는 발행일만 있다.
   - 백링크와 그래프(글 사이 링크 색인)
   - 쌓이는 창: 짧은 노트를 전제로 한 UI라 긴 공부 후기와는 잘 맞지 않는다(판단).
 
@@ -752,7 +752,7 @@ joshwcomeau.com은 조사하지 않았다.
   - 모서리: `app.css @cda2c6d 2026-07-01`의 `--radius-card: 1.5rem`
   - 서버 HTML: 카드마다 `--dx/--dy/--dw/--dh` 인라인 변수가 들어 있다. [직접 관찰]
 
-### (d) Ferry가 직접 만들 때
+### (d) Artisan이 직접 만들 때
 
 - **공개 화면은 전부 서버 HTML과 CSS로 된다.** 격자, span, 호버 들림(`transform` + `transition`) 모두 그렇다.
 - **함정: JS 등장 애니메이션**
@@ -761,7 +761,7 @@ joshwcomeau.com은 조사하지 않았다.
   - astro-bento는 기본 HTML에 콘텐츠가 다 있고, 등장 효과만 JS로 덧붙인다.
 - **"자유 배치처럼 보이는데 JS 없이"**: Blento처럼 서버가 좌표를 CSS 변수로 찍는다. 배치 편집(드래그)만 주인 화면의 JS가 맡는다.
 - **콘텐츠 대응(판단)**
-  - Ferry에 맞추면 소개 타일, 최신 글 타일(대표 그림), 카테고리 타일이 된다.
+  - Artisan에 맞추면 소개 타일, 최신 글 타일(대표 그림), 카테고리 타일이 된다.
   - 긴 글은 문서형 페이지(708px~48rem)로 나눈다.
   - 상태·연락 폼·방명록·반응은 범위 밖이다.
 
@@ -774,7 +774,7 @@ joshwcomeau.com은 조사하지 않았다.
 ### (a) 대표 레퍼런스
 
 - **velog** https://velog.io
-  - 한국 개발자 공부 기록의 대표 플랫폼이다. Ferry 글(공부 후기, 코드)과 가장 가깝다.
+  - 한국 개발자 공부 기록의 대표 플랫폼이다. Artisan 글(공부 후기, 코드)과 가장 가깝다.
   - 홈은 `velog-io/velog`(Next.js)가 그리고, 글 페이지는 `velopert/velog-client`(SSR)가 그린다.
 - **토스 기술 블로그** https://toss.tech
   - 평이 좋은 한국 기술 블로그다.
@@ -825,7 +825,7 @@ joshwcomeau.com은 조사하지 않았다.
 - 브런치: [직접 관찰] 위 글과 `article-pc.*.css`
 - 네이버: [직접 관찰] https://blog.naver.com/PostView.naver?blogId=naverofficial&logNo=224500174059 , https://editor-static.pstatic.net/v/basic/1.80.1/css/se.viewer.desktop.css
 
-### (d) Ferry가 직접 만들 때
+### (d) Artisan이 직접 만들 때
 
 - **서버 렌더로 되는 것**
   - velog: 본문, 코드 강조, `og:image`(글 그림)가 초기 HTML에 있다.
@@ -838,13 +838,13 @@ joshwcomeau.com은 조사하지 않았다.
   | 목차 현재 위치 표시와 고정 | 앵커 목록과 `position: sticky` |
   | velog 무한 스크롤 | 페이지 링크 |
   | 토스 히어로 캐러셀 | 뺀다 |
-  | 브런치 gist 임베드 | Ferry 코드 블록으로 대신한다 |
+  | 브런치 gist 임베드 | Artisan 코드 블록으로 대신한다 |
 
 - **전제하는 데이터**
   - 글마다 대표 그림: velog 카드, 브런치 표지
   - 부제목: 브런치
   - 인기 글: 토스. 조회 수가 있어야 해서 스토리에 없다.
-  - 태그·시리즈: velog. Ferry에서는 카테고리가 이 자리를 대신한다.
+  - 태그·시리즈: velog. Artisan에서는 카테고리가 이 자리를 대신한다.
   - 좋아요·팔로우·응원·구독: 범위 밖이다.
 - **글꼴 전략은 둘 중 하나다(판단)**
   - velog처럼 시스템 글꼴만 쓰기
@@ -1003,7 +1003,7 @@ joshwcomeau.com은 조사하지 않았다.
 
 ## 10. Ghost를 가까운 본보기로 볼 때
 
-broco는 Ghost를 보고 "나중에 Ferry는 이런 느낌이지 않을까" 했다. ADR 0013은 "Ghost로 운영하고 Ferry는 나르기만 하기"를 대안으로 검토하고 버렸다.
+broco는 Ghost를 보고 "나중에 Artisan은 이런 느낌이지 않을까" 했다. ADR 0013은 "Ghost로 운영하고 Artisan은 나르기만 하기"를 대안으로 검토하고 버렸다.
 
 ### 테마 구조 (사실)
 
@@ -1085,18 +1085,18 @@ broco는 Ghost를 보고 "나중에 Ferry는 이런 느낌이지 않을까" 했�
 
   [출처] https://ghost.org/pricing/
 
-### Ferry와 다른 점
+### Artisan과 다른 점
 
 - **사실**
   - Ghost 에디터의 확장 단위는 "카드"다. 문단·제목·목록은 리치 텍스트와 마크다운 단축 입력으로 쓴다.
   - Koenig 노드에 할 일과 표가 없다. Notion·BlockNote(§9.1)에는 둘 다 있다.
   - 블록을 끌어 옮기거나 블록 안에 블록을 넣는 노션식 조작이 Ghost에 있는지는 확인하지 못했다.
-  - Ghost 토글 카드는 JS가 없으면 내용이 숨는다. Casper는 JS가 없으면 2쪽으로 갈 수 없다. Ferry의 완료 조건 2와 어긋나는 지점이다.
+  - Ghost 토글 카드는 JS가 없으면 내용이 숨는다. Casper는 JS가 없으면 2쪽으로 갈 수 없다. Artisan의 완료 조건 2와 어긋나는 지점이다.
   - Ghost 공식 문서에서 영감 카드처럼 주인만 보는 메모·수집 화면은 찾지 못했다.
-  - Ghost 사업의 중심(회원, 뉴스레터, 유료 구독, 회원 댓글)은 Ferry 스토리에 하나도 없다.
-  - Ghost 테마는 Handlebars이고, Ferry 서버는 Rust다(ADR 0011).
+  - Ghost 사업의 중심(회원, 뉴스레터, 유료 구독, 회원 댓글)은 Artisan 스토리에 하나도 없다.
+  - Ghost 테마는 Handlebars이고, Artisan 서버는 Rust다(ADR 0011).
 - **판단**
-  - Ferry 시안을 나중에 '테마'로 고르게 하려면 Ghost 방식을 참고할 만하다.
+  - Artisan 시안을 나중에 '테마'로 고르게 하려면 Ghost 방식을 참고할 만하다.
     - 필수 템플릿 몇 개(목록, 글, 카테고리)를 정한다.
     - 본문 블록 HTML의 클래스 규약을 고정한다.
     - 블록 기본 CSS는 서버가 넣고 테마가 덮어쓴다.

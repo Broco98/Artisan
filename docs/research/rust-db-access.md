@@ -1,7 +1,7 @@
 # Rust 서버의 PostgreSQL 접근 방식 조사: sqlx · SeaORM · Diesel
 
 - 조사 날짜: **2026-12-02** (아래 모든 출처의 접속일도 같다)
-- 범위: Ferry 서버(axum 바이너리 하나 + PostgreSQL, ADR 0014)가 DB에 닿는 방법으로 sqlx, SeaORM, Diesel(+ `diesel-async`) 중 무엇을 고를지에 필요한 사실과 의견. 본문은 ProseMirror JSON을 `jsonb`로 두고(ADR 0015), 모든 표에 블로그 ID가 있다(ADR 0017). 사실 절(1~8)의 근거는 1차 출처만 썼다(crates.io API, docs.rs, 공식 문서, 각 프로젝트 GitHub 저장소의 README·CHANGELOG·릴리스, PostgreSQL 공식 문서). 의견 절(9)은 메인테이너 글과 이름이 알려진 실무자 글을 썼고 따로 떼어 두었다. 이 문서는 결정을 내리지 않는다.
+- 범위: Artisan 서버(axum 바이너리 하나 + PostgreSQL, ADR 0014)가 DB에 닿는 방법으로 sqlx, SeaORM, Diesel(+ `diesel-async`) 중 무엇을 고를지에 필요한 사실과 의견. 본문은 ProseMirror JSON을 `jsonb`로 두고(ADR 0015), 모든 표에 블로그 ID가 있다(ADR 0017). 사실 절(1~8)의 근거는 1차 출처만 썼다(crates.io API, docs.rs, 공식 문서, 각 프로젝트 GitHub 저장소의 README·CHANGELOG·릴리스, PostgreSQL 공식 문서). 의견 절(9)은 메인테이너 글과 이름이 알려진 실무자 글을 썼고 따로 떼어 두었다. 이 문서는 결정을 내리지 않는다.
 - 표기
   - 각 답 끝의 `[출처]`가 근거다. crates.io 날짜는 API의 `created_at`(UTC)이다. docs.rs는 조사 시점의 latest 버전을 적었다. GitHub 활동은 2026-12-02에 GitHub API로 본 값이다.
   - **[의견]**: 사실이 아니라 누군가의 판단이다. 누가, 언제 썼는지 함께 적었다.
@@ -44,7 +44,7 @@
   - 0.9.0 CHANGELOG는 저장소를 새 GitHub 조직 `transact-rs`로 옮긴다고 적었다. 이유는 SQLx가 몇 년째 LaunchBadge 회사가 아니라 주요 저자들이 함께 유지하고 있다는 것이다. 지금 `launchbadge/sqlx`로 접근하면 `transact-rs/sqlx`로 연결된다.
   - 최근 커밋은 2026-11-25다. 기여 상위는 mehcode(963), abonander(423)다. 열린 이슈와 PR은 796개다.
   - GitHub Releases는 쓰지 않고 `CHANGELOG.md`로 릴리스를 알린다. CHANGELOG의 0.9.0 날짜(2026-05-06)는 crates.io 게시일(2026-05-21)과 다르다.
-  - 0.9.1 CHANGELOG에는 `AI_POLICY.md`가 들어갔다. 에이전트가 주로 작성한 이슈·PR이나 Claude 등에 귀속된 커밋은 받지 않는다는 내용이다. Ferry가 sqlx에 기여할 일이 생기면 알아 둘 점이다.
+  - 0.9.1 CHANGELOG에는 `AI_POLICY.md`가 들어갔다. 에이전트가 주로 작성한 이슈·PR이나 Claude 등에 귀속된 커밋은 받지 않는다는 내용이다. Artisan이 sqlx에 기여할 일이 생기면 알아 둘 점이다.
 
   [출처] https://github.com/transact-rs/sqlx/blob/main/CHANGELOG.md (0.9.0, 0.9.1 절), https://github.com/transact-rs/sqlx/commits/main, https://api.github.com/repos/launchbadge/sqlx
 - **SeaORM**
@@ -330,11 +330,11 @@
 
 ---
 
-## (10) Ferry에 비추어 본 트레이드오프 (결정하지 않음)
+## (10) Artisan에 비추어 본 트레이드오프 (결정하지 않음)
 
 전제는 이렇다. 서버는 axum 바이너리 하나이고 Postgres 전용이다(ADR 0014). 본문은 `jsonb`다(ADR 0015). 모든 표에 블로그 ID가 있고, 막는 장치는 저장소 계층이나 RLS로 할 예정이다(ADR 0017). 오픈소스와 셀프호스트를 생각하고, 소유자는 Rust를 배우는 중이다(ADR 0011, 0016). 아래 항목은 별도 표시가 없으면 **[추론]**이다.
 
-- **"ORM이 DB 의존을 줄인다"는 이점은 Ferry에서 거의 쓰이지 않는다.**
+- **"ORM이 DB 의존을 줄인다"는 이점은 Artisan에서 거의 쓰이지 않는다.**
   - `jsonb` 컬럼 타입부터 Postgres 전용이다(SeaORM 문서가 직접 "Postgres only"라고 쓴다). 여기에 RLS 정책, `FORCE ROW LEVEL SECURITY`, `set_config`/`current_setting`까지 쓰는 순간, 어느 라이브러리를 고르든 스키마와 마이그레이션은 Postgres에 묶인다.
   - ORM이 줄여 주는 것은 평범한 CRUD 쿼리를 옮길 때 고칠 양 정도다. 그 대가로 그 ORM의 API와 버전에 묶인다. SeaORM 2.0은 breaking change가 있는 큰 개편이었고, sqlx 0.9에도 breaking change가 있었다.
 - **`jsonb` 본문**: 셋 다 저장하고 읽는 데 문제가 없다. 서버가 JSON을 통째로 읽어 IR로 바꾸는 쓰임(ADR 0014)이라면 jsonb 연산자를 쿼리에 쓸 일이 적어 차이도 작다. 본문 안을 검색하거나 부분 갱신하게 되면 sqlx는 그냥 SQL로, Diesel과 SeaORM은 Postgres 전용 확장으로 쓴다. 어느 쪽이든 Postgres 전용 코드가 된다.
@@ -348,7 +348,7 @@
   - sqlx: SQL을 그대로 쓰므로 새로 배울 것이 Rust 쪽(async, 소유권, 매크로)에 몰린다. SQL 지식은 다른 곳에서도 쓰인다는 것이 Palmieri의 논거다. 대신 빌드할 때 DB나 캐시가 필요하다는 운영상의 개념이 하나 는다.
   - Diesel: 트레이트가 많은 타입 오류를 마주하게 된다. 이는 Diesel 스스로 밝힌 단점이다. 대신 컴파일러가 가장 많이 잡아 준다.
   - SeaORM: Entity, ActiveModel, Relation, 매크로 같은 ORM 개념을 배워야 한다. 대신 CRUD 코드가 가장 짧다는 것이 메인테이너의 주장이다. 막히면 `raw_sql!`, `execute_raw`, `get_postgres_connection_pool()`로 sqlx 수준까지 내려갈 수 있다. "SeaORM + 필요한 곳만 sqlx"라는 혼합도 가능하다.
-- **MSRV**: sqlx 0.9와 sea-orm 2.0은 Rust 1.94, diesel 2.4는 1.88이 필요하다. Ferry는 edition 2024이므로 툴체인이 1.94 이상인지 확인하면 된다(이 조사에서는 확인하지 않았다).
+- **MSRV**: sqlx 0.9와 sea-orm 2.0은 Rust 1.94, diesel 2.4는 1.88이 필요하다. Artisan은 edition 2024이므로 툴체인이 1.94 이상인지 확인하면 된다(이 조사에서는 확인하지 않았다).
 
 결정할 때 남는 질문:
 

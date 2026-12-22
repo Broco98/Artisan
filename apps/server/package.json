@@ -1,5 +1,5 @@
 {
-  "name": "@ferry/server",
+  "name": "@artisan/server",
   "private": true,
   "version": "0.0.0",
   "license": "MIT",
@@ -9,8 +9,8 @@
     "lint": "oxlint"
   },
   "devDependencies": {
-    "@ferry/lint": "workspace:*",
-    "@ferry/styles": "workspace:*",
+    "@artisan/lint": "workspace:*",
+    "@artisan/styles": "workspace:*",
     "@tailwindcss/cli": "^4.3.5",
     "oxlint": "1.96.0",
     "tailwindcss": "^4.3.5"

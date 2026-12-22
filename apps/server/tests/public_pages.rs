@@ -84,9 +84,7 @@ async fn 홈에는_블로그_이름과_블로그_소개와_공개_글이_최근_
 }
 
 #[sqlx::test]
-async fn 홈에는_최근_글_6편과_전체_글_수를_보이는_링크가_있고_페이지_나누기는_없다(
-    pool: PgPool,
-) {
+async fn 홈에서도_전체_글과_같이_일곱_번째_글까지_볼_수_있다(pool: PgPool) {
     let h = Harness::new(pool).await;
     let owner = h.log_in().await;
     let category = 카테고리(&h, &owner, "개발").await;
@@ -97,12 +95,10 @@ async fn 홈에는_최근_글_6편과_전체_글_수를_보이는_링크가_있�
     let page = h.get("/").await.page();
 
     let titles: Vec<String> = 글_목록(&page).into_iter().map(|(t, _)| t).collect();
-    let expected: Vec<String> = (3..=8).rev().map(|n| format!("글 {n}")).collect();
+    let expected: Vec<String> = (1..=8).rev().map(|n| format!("글 {n}")).collect();
     assert_eq!(titles, expected);
-    assert_eq!(page.texts("main a.more-link"), ["전체 글 8편 보기"]);
-    assert_eq!(page.attrs("main a.more-link", "href"), ["/posts"]);
-    assert!(page.attrs("a[rel='next']", "href").is_empty());
-    assert_eq!(h.get("/?page=2").await.page().text(), page.text());
+    assert_eq!(글_목록(&page), 글_목록(&h.get("/posts").await.page()));
+    assert_eq!(h.get("/?page=2").await.status, StatusCode::NOT_FOUND);
 }
 
 #[sqlx::test]
@@ -309,6 +305,7 @@ async fn 초안과_없는_번호는_로그인한_주인이_열어도_같은_404_
         "/posts/abc",
         "/posts/",
         "/없는/주소",
+        "/covers/unknown.svg",
     ] {
         for session in [None, Some(&owner)] {
             let call = h.get(path);
@@ -341,7 +338,7 @@ const ALL_BLOCKS_HTML: &str = concat!(
     "<button type=\"button\" class=\"needs-js\" data-copy-code>복사</button></div>",
     "<pre><code><span class=\"hl-keyword\">fn</span> <span class=\"hl-function\">main</span>() {\n",
     "    <span class=\"hl-function\">println!</span>",
-    "(<span class=\"hl-string\">&quot;&lt;안녕&gt; &amp; &#39;ferry&#39;&quot;</span>);\n",
+    "(<span class=\"hl-string\">&quot;&lt;안녕&gt; &amp; &#39;artisan&#39;&quot;</span>);\n",
     "}</code></pre></div>\n",
     "<div data-code-block><div data-code-head><span>code</span>",
     "<button type=\"button\" class=\"needs-js\" data-copy-code>복사</button></div>",

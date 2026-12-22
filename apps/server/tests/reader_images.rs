@@ -256,3 +256,80 @@ async fn 다른_블로그의_공개_글_그림은_이_블로그의_그림_주소
     )
     .await;
 }
+
+#[sqlx::test]
+async fn 표지와_본문의_사용_기록은_발행본_버전별로_관리한다(pool: PgPool) {
+    let h = Harness::new(pool).await;
+    let owner = h.log_in().await;
+    let category = 카테고리(&h, &owner, "표지").await;
+    let png = 올린_그림(&h, &owner, "ownership.png").await;
+    let gif = 올린_그림(&h, &owner, "photo.gif").await;
+    let draft = 새_초안(&h, &owner).await;
+    let saved=글을_저장한다(&h,&owner,&draft,json!({"title":"사진","category_id":category,"body":그림이_든_본문(&[&png]),"cover":png["url"]})).await.json();
+    let published = 발행한다(&h, &owner, &saved).await;
+    let removed = 글을_저장한다(&h, &owner, &published, json!({"body":글자_본문(5)}))
+        .await
+        .json();
+    let published = 발행한다(&h, &owner, &removed).await;
+    let edited = 글을_저장한다(&h, &owner, &published, json!({"cover":gif["url"]}))
+        .await
+        .json();
+    assert_eq!(edited["has_changes"], true);
+    assert_eq!(h.get(그림_주소(&png)).await.status, StatusCode::OK);
+    assert_eq!(h.get(그림_주소(&gif)).await.status, StatusCode::NOT_FOUND);
+    let republished = 발행한다(&h, &owner, &edited).await;
+    assert_eq!(republished["has_changes"], false);
+    assert_eq!(h.get(그림_주소(&png)).await.status, StatusCode::NOT_FOUND);
+    assert_eq!(h.get(그림_주소(&gif)).await.status, StatusCode::OK);
+    비공개로_바꾼다(&h, &owner, &republished).await;
+    assert_eq!(h.get(그림_주소(&gif)).await.status, StatusCode::NOT_FOUND);
+}
+
+#[sqlx::test]
+async fn 등록되지_않은_표지로는_저장할_수_없다(pool: PgPool) {
+    let h = Harness::new(pool).await;
+    let owner = h.log_in().await;
+    let post = 새_초안(&h, &owner).await;
+    let missing = format!("/media/{}.png", "a".repeat(64));
+    for url in [
+        missing.as_str(),
+        "/covers/unknown.svg",
+        "https://example.com/picture.png",
+    ] {
+        let reply = 글을_저장한다(&h, &owner, &post, json!({"cover":url})).await;
+        assert!(reply.status.is_client_error(), "{}", reply.text());
+        assert_ne!(reply.status, StatusCode::CONFLICT);
+    }
+}
+
+#[sqlx::test]
+async fn 선택기에_제공한_기본_표지는_모두_저장하고_공개할_수_있다(
+    pool: PgPool,
+) {
+    let h = Harness::new(pool).await;
+    let owner = h.log_in().await;
+    let category = 카테고리(&h, &owner, "사진").await;
+    assert_eq!(
+        h.get("/api/posts/covers").await.status,
+        StatusCode::UNAUTHORIZED
+    );
+    let reply = h.get("/api/posts/covers").session(&owner).await;
+    assert_eq!(reply.status, StatusCode::OK);
+    let covers = reply.json();
+    let urls = covers.as_array().unwrap();
+    assert!(!urls.is_empty());
+    let mut post = 새_초안(&h, &owner).await;
+    for url in urls {
+        let path = url.as_str().unwrap();
+        assert!(path.starts_with("/covers/"));
+        let edit = json!({ "title":"기본 표지", "category_id":category, "body":글자_본문(5), "cover":path });
+        let saved = 글을_저장한다(&h, &owner, &post, edit).await;
+        assert_eq!(saved.status, StatusCode::OK, "{}", saved.text());
+        post = 발행한다(&h, &owner, &saved.json()).await;
+        assert_eq!(post["cover"], path);
+        let image = h.get(path).await;
+        assert_eq!(image.status, StatusCode::OK);
+        assert_eq!(image.headers[header::CONTENT_TYPE], "image/svg+xml");
+        assert!(image.text().contains("<svg"));
+    }
+}

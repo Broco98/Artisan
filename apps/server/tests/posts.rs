@@ -133,7 +133,7 @@ fn 목록(reply: &Reply) -> Vec<(String, String, String)> {
 }
 
 #[sqlx::test]
-async fn 글_목록은_최근_고친_순이고_상태를_함께_준다(pool: PgPool) {
+async fn 글_목록은_최근_만든_순이고_상태를_함께_준다(pool: PgPool) {
     let h = Harness::new(pool).await;
     let owner = h.log_in().await;
     let first = 새_초안(&h, &owner).await;
@@ -153,8 +153,8 @@ async fn 글_목록은_최근_고친_순이고_상태를_함께_준다(pool: PgP
 
     let id = |p: &Value| p["id"].as_str().unwrap().to_owned();
     let expected = vec![
-        (id(&first), "먼저 만든 글".to_owned(), "draft".to_owned()),
         (id(&second), "".to_owned(), "draft".to_owned()),
+        (id(&first), "먼저 만든 글".to_owned(), "draft".to_owned()),
     ];
     assert_eq!(목록(&all), expected);
     assert_eq!(목록(&drafts), expected);
@@ -345,4 +345,63 @@ async fn 링크는_http_https_mailto만_받는다(pool: PgPool) {
         { "type": "text", "text": "링크", "marks": [{ "type": "link" }] }
     ]));
     저장하지_못한다(&h, &owner, &post, 주소_없는_링크).await;
+}
+
+#[sqlx::test]
+async fn 작성_중인_본문을_저장하지_않고_미리_보고_검색은_저장한_내용만_찾는다(
+    pool: PgPool,
+) {
+    let h = Harness::new(pool).await;
+    let owner = h.log_in().await;
+    let body = json!({"type":"doc","content":[{"type":"codeBlock","content":[{"type":"text","text":"find_my_function"}]},{"type":"paragraph","content":[{"type":"text","text":"only label","marks":[{"type":"link","attrs":{"href":"https://example.com/hidden_path"}}]}]}]});
+    let preview = h
+        .post("/api/posts/preview")
+        .session(&owner)
+        .json(body.clone())
+        .await;
+    assert_eq!(preview.status, StatusCode::OK, "{}", preview.text());
+    assert!(
+        preview.json()["html"]
+            .as_str()
+            .unwrap()
+            .contains("find_my_function")
+    );
+    assert!(
+        h.post("/api/posts/preview")
+            .json(body.clone())
+            .await
+            .status
+            .is_client_error()
+    );
+    assert_eq!(
+        h.get("/api/posts").session(&owner).await.json()["posts"],
+        json!([])
+    );
+    let draft = 새_초안(&h, &owner).await;
+    let saved = 글을_저장한다(&h, &owner, &draft, json!({"body":body}))
+        .await
+        .json();
+    for _ in 0..20 {
+        새_초안(&h, &owner).await;
+    }
+    let result = h
+        .get("/api/posts?q=FIND_MY_FUNCTION")
+        .session(&owner)
+        .await
+        .json();
+    assert_eq!(result["posts"][0]["id"], saved["id"]);
+    assert_eq!(
+        h.get("/api/posts?q=hidden_path")
+            .session(&owner)
+            .await
+            .json()["posts"],
+        json!([])
+    );
+    let page = h.get("/api/posts").session(&owner).await.json();
+    assert_eq!(page["has_more"], true);
+    assert_eq!(page["posts"].as_array().unwrap().len(), 20);
+    assert_eq!(
+        h.get("/api/posts?page=2").session(&owner).await.json()["posts"][0]["id"],
+        draft["id"]
+    );
 }

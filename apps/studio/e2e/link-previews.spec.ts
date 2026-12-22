@@ -4,7 +4,7 @@ import type { Card } from '../src/shared/api/types/Card.ts'
 import { ko } from '../src/shared/i18n/ko.ts'
 import { E2E } from './env.ts'
 
-const fakePagesPort = Number(process.env.FERRY_E2E_PAGES_PORT)
+const fakePagesPort = Number(process.env.ARTISAN_E2E_PAGES_PORT)
 const fakePages = `http://127.0.0.1:${fakePagesPort}`
 const articleUrl = `${fakePages}/article`
 const missingUrl = `${fakePages}/missing`
@@ -49,7 +49,7 @@ async function logIn(page: Page) {
   await page.goto('/admin/login')
   await page.getByLabel(ko.login.password).fill(E2E.password)
   await page.getByRole('button', { name: ko.login.submit }).click()
-  await expect(page).toHaveURL(/\/admin\/$/)
+  await expect(page).toHaveURL(/\/admin\/posts$/)
 }
 
 const memo = (page: Page) => page.getByRole('textbox', { name: ko.cardEdit.memo })
@@ -118,7 +118,13 @@ test('메모에 주소를 붙여 넣으면 링크와 링크 미리보기가 생�
               marks: [
                 {
                   type: 'link',
-                  attrs: { href: articleUrl, target: '_blank', rel: 'noopener noreferrer nofollow', class: null, title: null },
+                  attrs: {
+                    href: articleUrl,
+                    target: '_blank',
+                    rel: 'noopener noreferrer nofollow',
+                    class: null,
+                    title: null,
+                  },
                 },
               ],
             },
@@ -129,7 +135,13 @@ test('메모에 주소를 붙여 넣으면 링크와 링크 미리보기가 생�
               marks: [
                 {
                   type: 'link',
-                  attrs: { href: missingUrl, target: '_blank', rel: 'noopener noreferrer nofollow', class: null, title: null },
+                  attrs: {
+                    href: missingUrl,
+                    target: '_blank',
+                    rel: 'noopener noreferrer nofollow',
+                    class: null,
+                    title: null,
+                  },
                 },
               ],
             },
@@ -153,7 +165,5 @@ test('메모에 주소를 붙여 넣으면 링크와 링크 미리보기가 생�
   await expect(previews(page)).toHaveCount(1)
   await expect(linkInParagraph(page, missingUrl)).toBeVisible()
   await expect(page.getByRole('status')).toHaveText(ko.cardEdit.save.saved)
-  await expect
-    .poll(async () => (await savedCard(page, id)).memo.content as unknown[])
-    .toHaveLength(3)
+  await expect.poll(async () => (await savedCard(page, id)).memo.content as unknown[]).toHaveLength(3)
 })

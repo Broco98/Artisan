@@ -2,6 +2,8 @@ use chrono::{DateTime, NaiveDate, Utc};
 use serde_json::{Value, json};
 use uuid::Uuid;
 
+use crate::{content::Document, image_file::ImageFile};
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PostState {
     Draft,
@@ -15,6 +17,7 @@ pub struct Post {
     pub state: PostState,
     pub title: String,
     pub body: Value,
+    pub cover: Option<String>,
     pub category_id: Option<Uuid>,
     pub version: i64,
     pub created_at: DateTime<Utc>,
@@ -24,7 +27,21 @@ pub struct Post {
     pub has_changes: bool,
 }
 
+pub struct ListFilter {
+    pub state: Option<PostState>,
+    pub category: Option<Uuid>,
+    pub uncategorized: bool,
+    pub search: String,
+    pub oldest: bool,
+    pub page: u32,
+}
+
 pub struct PostSummary {
+    pub category_id: Option<Uuid>,
+    pub cover: Option<String>,
+    pub excerpt: String,
+    pub reading_minutes: u32,
+    pub created_at: DateTime<Utc>,
     pub id: Uuid,
     pub state: PostState,
     pub title: String,
@@ -36,6 +53,7 @@ pub struct PostSummary {
 pub struct PostEdit {
     pub title: String,
     pub body: Value,
+    pub cover: Option<String>,
     pub category_id: Option<Uuid>,
 }
 
@@ -47,6 +65,8 @@ pub struct PublishedText {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PostRefusal {
     CategoryRequired,
+    MissingContent,
+    InvalidCover,
     NotPublic,
     StillPublic,
 }
@@ -69,9 +89,18 @@ pub struct Publication {
     pub published_on: NaiveDate,
 }
 
-pub fn publication(post: &Post, today: NaiveDate) -> Result<Publication, PostRefusal> {
+pub fn publication(
+    post: &Post,
+    document: &Document,
+    today: NaiveDate,
+) -> Result<Publication, PostRefusal> {
     if post.category_id.is_none() {
         return Err(PostRefusal::CategoryRequired);
+    }
+    if post.title.trim().is_empty()
+        || (document.search_text().trim().is_empty() && document.images().is_empty())
+    {
+        return Err(PostRefusal::MissingContent);
     }
     Ok(Publication {
         number: post.number.map_or(PostNumber::Next, PostNumber::Kept),
@@ -93,4 +122,52 @@ pub fn may_delete(post: &Post) -> Result<(), PostRefusal> {
     } else {
         Ok(())
     }
+}
+
+pub struct PresetCover {
+    pub url: &'static str,
+    pub svg: &'static str,
+}
+
+macro_rules! preset {
+    ($name:literal) => {
+        PresetCover {
+            url: concat!("/covers/", $name),
+            svg: include_str!(concat!("../../static/covers/", $name)),
+        }
+    };
+}
+
+pub const PRESET_COVERS: &[PresetCover] = &[
+    preset!("sea.svg"),
+    preset!("lake.svg"),
+    preset!("sunset.svg"),
+    preset!("forest.svg"),
+];
+
+pub fn preset_svg(url: &str) -> Option<&'static str> {
+    PRESET_COVERS
+        .iter()
+        .find(|cover| cover.url == url)
+        .map(|cover| cover.svg)
+}
+
+pub fn uploaded_cover(cover: Option<&str>) -> Result<Option<ImageFile>, PostRefusal> {
+    match cover {
+        None => Ok(None),
+        Some(url) if preset_svg(url).is_some() => Ok(None),
+        Some(url) => ImageFile::from_url(url)
+            .map(Some)
+            .ok_or(PostRefusal::InvalidCover),
+    }
+}
+
+pub fn post_images(document: &Document, cover: Option<ImageFile>) -> Vec<ImageFile> {
+    let mut files = document.images();
+    if let Some(file) = cover
+        && !files.contains(&file)
+    {
+        files.push(file);
+    }
+    files
 }

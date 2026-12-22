@@ -1,11 +1,11 @@
-.ferry-memo .tiptap {
+.artisan-memo .tiptap {
   outline: none;
   min-height: 40dvh;
   line-height: 1.7;
   overflow-wrap: anywhere;
 }
 
-.ferry-memo .tiptap p.is-editor-empty:first-child::before {
+.artisan-memo .tiptap p.is-editor-empty:first-child::before {
   content: attr(data-placeholder);
   float: left;
   height: 0;
@@ -13,13 +13,13 @@
   color: var(--muted-foreground);
 }
 
-.ferry-memo .tiptap a {
+.artisan-memo .tiptap a {
   color: var(--primary);
   text-decoration: underline;
   text-underline-offset: 0.2em;
 }
 
-.ferry-memo .ferry-link-preview {
+.artisan-memo .artisan-link-preview {
   display: flex;
   align-items: stretch;
   margin: 0.25rem 0 0.5rem;
@@ -31,18 +31,18 @@
   font-size: 0.875rem;
 }
 
-.ferry-memo .ferry-link-preview.is-selected {
+.artisan-memo .artisan-link-preview.is-selected {
   outline: 2px solid var(--ring);
 }
 
-.ferry-memo .ferry-link-preview-image {
+.artisan-memo .artisan-link-preview-image {
   width: 5.5rem;
   min-height: 4.5rem;
   flex-shrink: 0;
   object-fit: cover;
 }
 
-.ferry-memo .ferry-link-preview-text {
+.artisan-memo .artisan-link-preview-text {
   display: flex;
   min-width: 0;
   flex: 1;
@@ -52,15 +52,15 @@
   padding: 0.5rem 0.625rem;
 }
 
-.ferry-memo .ferry-link-preview-title {
+.artisan-memo .artisan-link-preview-title {
   font-weight: 600;
   color: inherit;
   text-decoration: none;
   overflow-wrap: anywhere;
 }
 
-.ferry-memo .ferry-link-preview-site,
-.ferry-memo .ferry-link-preview-url {
+.artisan-memo .artisan-link-preview-site,
+.artisan-memo .artisan-link-preview-url {
   color: var(--muted-foreground);
   font-size: 0.75rem;
   overflow: hidden;
@@ -68,19 +68,19 @@
   white-space: nowrap;
 }
 
-.ferry-memo .ferry-link-preview-remove {
+.artisan-memo .artisan-link-preview-remove {
   display: flex;
   align-items: flex-start;
   padding: 0.5rem;
   color: var(--muted-foreground);
 }
 
-.ferry-memo .ferry-link-preview-remove svg {
+.artisan-memo .artisan-link-preview-remove svg {
   width: 1rem;
   height: 1rem;
 }
 
-.ferry-memo .tiptap > img {
+.artisan-memo .tiptap > img {
   display: block;
   max-width: 100%;
   height: auto;
@@ -88,12 +88,12 @@
   border-radius: var(--radius);
 }
 
-.ferry-memo .tiptap > img.ProseMirror-selectednode {
+.artisan-memo .tiptap > img.ProseMirror-selectednode {
   outline: 2px solid var(--ring);
   outline-offset: 2px;
 }
 
-.ferry-memo .ferry-image-uploading {
+.artisan-memo .artisan-image-uploading {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -104,10 +104,10 @@
   background: var(--muted);
   color: var(--muted-foreground);
   font-size: 0.875rem;
-  animation: ferry-image-uploading 1.2s ease-in-out infinite alternate;
+  animation: artisan-image-uploading 1.2s ease-in-out infinite alternate;
 }
 
-@keyframes ferry-image-uploading {
+@keyframes artisan-image-uploading {
   from {
     opacity: 1;
   }

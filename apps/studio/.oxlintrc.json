@@ -1,10 +1,11 @@
 {
   "$schema": "./node_modules/oxlint/configuration_schema.json",
   "plugins": ["import"],
+  "options": { "respectEslintDisableDirectives": false },
   "categories": { "correctness": "off" },
-  "jsPlugins": ["@ferry/lint"],
+  "jsPlugins": ["@artisan/lint"],
   "rules": {
-    "ferry/no-comments": "error",
+    "artisan/no-comments": "error",
     "import/no-cycle": ["error", { "ignoreTypes": false }]
   },
   "ignorePatterns": ["src/shared/api/types/**"]

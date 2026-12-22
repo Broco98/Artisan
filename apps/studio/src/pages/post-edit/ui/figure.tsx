@@ -89,11 +89,11 @@ function FigureView({ node, editor, getPos, updateAttributes }: ReactNodeViewPro
   }
 
   return (
-    <NodeViewWrapper as="figure" className="ferry-figure">
+    <NodeViewWrapper as="figure" className="artisan-figure">
       <img src={src ?? undefined} width={width ?? undefined} height={height ?? undefined} alt="" draggable={false} />
       <input
         type="text"
-        className="ferry-figure-caption"
+        className="artisan-figure-caption"
         aria-label={t('postEdit.figure.caption')}
         placeholder={t('postEdit.figure.captionPlaceholder')}
         value={caption}
