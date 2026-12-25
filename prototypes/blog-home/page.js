@@ -5,10 +5,8 @@ const BATCH = 40
 const RECENT_POSTS = 5
 
 const carried = () => ({ amount: form.elements.amount.value })
-const start = { all: '', topic: '', year: '', oldest: false, shown: BATCH }
+const start = { all: '', topic: '', oldest: false, shown: BATCH }
 const place = { ...start }
-
-const tally = (list, key) => list.reduce((counts, item) => counts.set(key(item), (counts.get(key(item)) ?? 0) + 1), new Map())
 
 function addressOf(post) {
   const state = new URLSearchParams({ ...Object.fromEntries(new FormData(form)), ...frame(), post: post.place })
@@ -62,25 +60,29 @@ function layoutSwitch() {
   return `<div class="layouts" role="group" aria-label="보기 방식">${choice('list', '리스트', 'list')}${choice('cards', '카드', 'grid')}</div>`
 }
 
-function yearNav(posts) {
-  const counts = [...tally(posts, yearOf)]
-  if (counts.length < 2) return ''
-  const link = (year, name, count) => `<a href="#" data-year="${year}"${place.year === year ? ' aria-current="true"' : ''}>${name}${count ? `<span class="count">${count}</span>` : ''}</a>`
-  return `<nav class="chips years" aria-label="연도">${link('', '모든 해', 0)}${each(counts, ([year, count]) => link(year, year, count))}</nav>`
+function topicChips(posts) {
+  const count = (id) => posts.filter((post) => within(post, id)).length
+  const alive = (list) => list.filter((topic) => count(topic.id))
+  const parent = place.topic && parentOf(place.topic)
+  const children = parent ? alive(parent.children) : []
+  const shown = children.length ? children : alive(topics)
+  if (!children.length && shown.length < 2) return ''
+  const chip = (id, name) => `<a href="${homeAddress(id ? { topic: id } : { all: true })}" ${id ? `data-topic="${id}"` : 'data-all'} title="${safe(name)}"${place.topic === id ? ' aria-current="page"' : ''}><span class="name">${safe(name)}</span><span class="count">${count(id)}</span></a>`
+  return `<nav class="chips" aria-label="${children.length ? '하위 카테고리' : '카테고리 고르기'}">${chip(children.length ? parent.id : '', '전체')}${each(shown, (topic) => chip(topic.id, topic.name))}</nav>`
 }
 
-function list(posts) {
-  const inYear = place.year ? posts.filter((post) => yearOf(post) === place.year) : posts
-  const ordered = place.oldest ? inYear.toReversed() : inYear
+function list(posts, everyPost) {
+  const ordered = place.oldest ? posts.toReversed() : posts
   if (!ordered.length) return ''
   const left = ordered.length - place.shown
   const topic = place.topic ? topicOf(place.topic).name : '전체 글'
   const parent = place.topic && parentOf(place.topic)
+  const above = !place.topic ? '' : parent.id === place.topic ? `<a class="name" href="${homeAddress({ all: true })}" data-all>전체 글</a>` : `<a class="name" href="${homeAddress({ topic: parent.id })}" data-topic="${parent.id}">${safe(parent.name)}</a>`
   const order = place.oldest ? '오래된순' : '최신순'
   return `<section class="past" aria-labelledby="past-title">
-    ${parent && parent.id !== place.topic ? `<p class="path"><a class="name" href="${homeAddress({ topic: parent.id })}" data-topic="${parent.id}">${safe(parent.name)}</a></p>` : ''}
+    ${above ? `<p class="path">${above}</p>` : ''}
     <div class="past-head"><h1 id="past-title"><span class="name">${safe(topic)}</span><span class="count">${ordered.length}</span></h1><div class="tools"><button type="button" class="sort" data-sort aria-label="정렬: ${order}">${icon('sort')}<span>${order}</span></button>${layoutSwitch()}</div></div>
-    ${yearNav(posts)}
+    ${topicChips(everyPost)}
     ${years(ordered.slice(0, place.shown))}
     ${left > 0 ? `<a class="next" href="#" data-next>${Math.min(left, BATCH)}편 더 보기<span class="count">${left}편 남음</span></a>` : ''}
   </section>`
@@ -94,9 +96,12 @@ function show() {
   const atHome = !place.topic && !place.all
   drawNav(posts, { page: place.topic, view: atHome ? 'home' : place.all ? 'all' : '' })
   stage.innerHTML = `<div class="page">
-    <main>${atHome ? dashboard(posts) : list(inTopic)}</main>
+    <main>${atHome ? dashboard(posts) : list(inTopic, posts)}</main>
     <footer>Artisan으로 만든 블로그</footer></div>`
   stage.querySelector('.record-scroll')?.scrollTo(1e6, 0)
+  const chips = stage.querySelector('.chips')
+  const chosenChip = chips?.querySelector('[aria-current]')
+  if (chosenChip) chips.scrollLeft = chosenChip.offsetLeft - (chips.clientWidth - chosenChip.offsetWidth) / 2
   const state = new URLSearchParams({ ...chosen, ...frame() })
   for (const [name, value] of Object.entries(place)) if (value && value !== start[name]) state.set(name, value)
   history.replaceState(null, '', `?${state}`)
@@ -105,9 +110,8 @@ function show() {
 restore(form)
 root.dataset.tone = form.elements.tone.value
 Object.assign(place, {
-  all: asked.has('all') || asked.has('year') || asked.has('oldest'),
+  all: asked.has('all') || (asked.has('oldest') && !asked.has('topic')),
   topic: asked.get('topic') ?? '',
-  year: asked.get('year') ?? '',
   oldest: asked.has('oldest'),
   shown: Number(asked.get('shown')) || BATCH,
 })
@@ -122,11 +126,10 @@ form.addEventListener('change', (event) => {
 
 const actions = {
   home: () => Object.assign(place, start),
-  all: () => Object.assign(place, start, { all: true }),
+  all: () => Object.assign(place, start, { all: true, oldest: place.oldest }),
   view: (view) => (recordView = view),
   show: (layout) => (root.dataset.layout = layout),
-  topic: (topic) => Object.assign(place, start, { topic }),
-  year: (year) => Object.assign(place, { year, shown: BATCH }),
+  topic: (topic) => Object.assign(place, start, { topic, oldest: place.oldest }),
   sort: () => Object.assign(place, { oldest: !place.oldest, shown: BATCH }),
   next: () => Object.assign(place, { shown: place.shown + BATCH }),
 }
@@ -137,9 +140,10 @@ document.addEventListener('click', (event) => {
   if (!actions[action]) return
   event.preventDefault()
   const before = place.shown
+  const area = stage.contains(target) ? stage : document
   actions[action](value)
   show()
-  const again = action === 'next' ? stage.querySelectorAll('.year a')[before] : document.querySelector(`[data-${action}${value ? `="${value}"` : ''}]`)
+  const again = action === 'next' ? stage.querySelectorAll('.year a')[before] : area.querySelector(`.chips [data-${action}${value ? `="${value}"` : ''}]`) ?? area.querySelector(`[data-${action}${value ? `="${value}"` : ''}]`)
   again?.focus({ preventScroll: true })
   if (!['home', 'all', 'topic'].includes(action)) return
   if (root.hasAttribute('data-drawer')) toggleMenu()
