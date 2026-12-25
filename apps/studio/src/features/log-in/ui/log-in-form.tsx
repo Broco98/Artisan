@@ -1,11 +1,10 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { useId, useState, type FormEvent } from 'react'
+import { useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { logIn, resumeSession } from '@/entities/owner'
 import { errorMessage } from '@/shared/lib/error-message'
 import { Button } from '@/shared/ui/button'
-import { Input } from '@/shared/ui/input'
-import { Label } from '@/shared/ui/label'
+import { PasswordField } from '@/shared/ui/password-field'
 
 export function LogInForm({
   autoFocus = false,
@@ -16,7 +15,6 @@ export function LogInForm({
 }) {
   const { t } = useTranslation()
   const queryClient = useQueryClient()
-  const id = useId()
   const [password, setPassword] = useState('')
 
   const login = useMutation({
@@ -36,25 +34,20 @@ export function LogInForm({
 
   return (
     <form className="flex flex-col gap-4" onSubmit={submit}>
-      <div className="flex flex-col gap-2">
-        <Label htmlFor={id}>{t('login.password')}</Label>
-        <Input
-          id={id}
-          type="password"
-          autoComplete="current-password"
-          autoFocus={autoFocus}
-          required
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-          aria-invalid={message !== null}
-        />
-      </div>
+      <PasswordField
+        label={t('login.password')}
+        autoComplete="current-password"
+        autoFocus={autoFocus}
+        value={password}
+        onChange={setPassword}
+        invalid={message !== null}
+      />
       {message && (
         <p role="alert" className="text-sm break-keep text-destructive">
           {message}
         </p>
       )}
-      <Button type="submit" size="lg" disabled={login.isPending}>
+      <Button type="submit" size="xl" disabled={login.isPending}>
         {login.isPending ? t('login.submitting') : t('login.submit')}
       </Button>
       <details className="text-sm text-muted-foreground">

@@ -1,15 +1,13 @@
 import { useMutation } from '@tanstack/react-query'
-import { useId, useState, type FormEvent } from 'react'
+import { useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { NewPasswordFields, changePassword, useNewPassword } from '@/entities/owner'
 import { errorMessage } from '@/shared/lib/error-message'
 import { Button } from '@/shared/ui/button'
-import { Input } from '@/shared/ui/input'
-import { Label } from '@/shared/ui/label'
+import { PasswordField } from '@/shared/ui/password-field'
 
 export function ChangePassword() {
   const { t } = useTranslation()
-  const id = useId()
   const [current, setCurrent] = useState('')
   const fields = useNewPassword()
 
@@ -29,21 +27,16 @@ export function ChangePassword() {
   }
 
   return (
-    <section className="flex flex-col gap-3">
-      <h2 className="font-medium">{t('settings.password.title')}</h2>
+    <section className="flex flex-col gap-4 border-t border-[#e7ebea] pt-7">
+      <h2 className="text-lg font-bold tracking-tight">{t('settings.password.title')}</h2>
       <p className="text-sm break-keep text-muted-foreground">{t('settings.password.help')}</p>
-      <form className="flex max-w-sm flex-col gap-4" onSubmit={submit}>
-        <div className="flex flex-col gap-2">
-          <Label htmlFor={id}>{t('settings.password.current')}</Label>
-          <Input
-            id={id}
-            type="password"
-            autoComplete="current-password"
-            required
-            value={current}
-            onChange={(event) => setCurrent(event.target.value)}
-          />
-        </div>
+      <form className="flex max-w-md flex-col gap-4" onSubmit={submit}>
+        <PasswordField
+          label={t('settings.password.current')}
+          autoComplete="current-password"
+          value={current}
+          onChange={setCurrent}
+        />
         <NewPasswordFields fields={fields} />
         {change.error && (
           <p role="alert" className="text-sm break-keep text-destructive">
@@ -55,7 +48,7 @@ export function ChangePassword() {
             {t('settings.password.changed')}
           </p>
         )}
-        <Button type="submit" className="self-start" disabled={change.isPending}>
+        <Button type="submit" size="xl" className="self-start" disabled={change.isPending}>
           {t(change.isPending ? 'settings.password.submitting' : 'settings.password.submit')}
         </Button>
       </form>

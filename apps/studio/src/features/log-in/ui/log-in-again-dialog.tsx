@@ -18,6 +18,7 @@ export function LogInAgainDialog({ open }: { open: boolean }) {
     <AlertDialog open={open}>
       <AlertDialogContent
         tabIndex={-1}
+        className="gap-5 p-6 data-[size=default]:max-w-sm"
         onOpenAutoFocus={(event) => {
           focusedBefore.current = document.activeElement
           event.preventDefault()
@@ -29,7 +30,7 @@ export function LogInAgainDialog({ open }: { open: boolean }) {
         }}
       >
         <AlertDialogHeader>
-          <AlertDialogTitle>{t('login.againTitle')}</AlertDialogTitle>
+          <AlertDialogTitle className="text-xl font-bold tracking-tight">{t('login.againTitle')}</AlertDialogTitle>
           <AlertDialogDescription className="break-keep">{t('login.againHelp')}</AlertDialogDescription>
         </AlertDialogHeader>
         <LogInForm />

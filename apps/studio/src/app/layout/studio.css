@@ -46,7 +46,7 @@
     font-size: 14px;
     white-space: nowrap;
   }
-  button:hover {
+  button:hover:where(:not([data-slot])) {
     background: #2b3f2e0d;
   }
   button:focus-visible,

@@ -1,5 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate } from '@tanstack/react-router'
+import { ArrowLeft } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { logOutEverywhere } from '@/entities/owner'
 import { errorMessage } from '@/shared/lib/error-message'
@@ -33,22 +34,23 @@ export function SettingsPage() {
   const message = logout.error ? errorMessage(logout.error) : null
 
   return (
-    <main className="mx-auto flex min-h-dvh w-full max-w-2xl flex-col gap-6 p-6">
+    <main className="mx-auto flex min-h-dvh w-full max-w-2xl flex-col gap-8 p-6 md:py-10">
       <header className="flex flex-col gap-2">
-        <Link to="/" className="text-sm text-muted-foreground hover:text-foreground">
+        <Link to="/" className="flex items-center gap-1.5 self-start text-sm text-muted-foreground hover:text-foreground">
+          <ArrowLeft className="size-4" />
           {t('settings.back')}
         </Link>
-        <h1 className="text-xl font-semibold">{t('settings.title')}</h1>
+        <h1 className="text-[27px] font-extrabold tracking-tight min-[1051px]:text-[34px]">{t('settings.title')}</h1>
       </header>
 
       <ChangePassword />
 
-      <section className="flex flex-col gap-3">
-        <h2 className="font-medium">{t('settings.devices')}</h2>
+      <section className="flex flex-col gap-4 border-t border-[#e7ebea] pt-7">
+        <h2 className="text-lg font-bold tracking-tight">{t('settings.devices')}</h2>
         <p className="text-sm break-keep text-muted-foreground">{t('settings.devicesHelp')}</p>
         <AlertDialog>
           <AlertDialogTrigger asChild>
-            <Button variant="destructive" className="self-start" disabled={logout.isPending}>
+            <Button variant="destructive" size="xl" className="self-start" disabled={logout.isPending}>
               {t('settings.logOutEverywhere')}
             </Button>
           </AlertDialogTrigger>

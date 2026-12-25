@@ -1,11 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useLocation, useNavigate } from '@tanstack/react-router'
-import type { FormEvent, ReactNode } from 'react'
+import type { FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { NewPasswordFields, passwordSetupQuery, registerPassword, resumeSession, useNewPassword } from '@/entities/owner'
 import { ApiError } from '@/shared/api'
 import { errorMessage } from '@/shared/lib/error-message'
 import { Button } from '@/shared/ui/button'
+import { EntryPage } from '@/shared/ui/entry-page'
 
 export function SetupPage() {
   const { t } = useTranslation()
@@ -15,33 +16,24 @@ export function SetupPage() {
   if (setup.isPending) return null
   if (setup.isError) {
     return (
-      <Page title={t('setup.title')}>
+      <EntryPage title={t('setup.title')}>
         <p role="alert" className="text-sm break-keep text-destructive">
           {errorMessage(setup.error)}
         </p>
         <Button variant="outline" onClick={() => void setup.refetch()}>
           {t('common.reload')}
         </Button>
-      </Page>
+      </EntryPage>
     )
   }
 
   const { registered, link } = setup.data
   if (link === 'usable') return <RegisterPassword key={code} code={code} registered={registered} />
   return (
-    <Page title={link === 'unusable' ? t('setup.unusableTitle') : t(registered ? 'setup.doneTitle' : 'setup.title')}>
+    <EntryPage title={link === 'unusable' ? t('setup.unusableTitle') : t(registered ? 'setup.doneTitle' : 'setup.title')}>
       {link === 'unusable' && <p className="text-sm break-keep">{t('setup.unusableHelp')}</p>}
       {registered ? <LoginInstead /> : <FindLink />}
-    </Page>
-  )
-}
-
-function Page({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <main className="mx-auto flex min-h-dvh w-full max-w-sm flex-col justify-center gap-6 p-6">
-      <h1 className="text-2xl font-semibold">{title}</h1>
-      {children}
-    </main>
+    </EntryPage>
   )
 }
 
@@ -66,7 +58,7 @@ function LoginInstead() {
   return (
     <div className="flex flex-col gap-3">
       <p className="text-sm break-keep text-muted-foreground">{t('setup.done')}</p>
-      <Button size="lg" asChild>
+      <Button size="xl" asChild>
         <Link to="/login">{t('login.submit')}</Link>
       </Button>
     </div>
@@ -99,7 +91,7 @@ function RegisterPassword({ code, registered }: { code: string; registered: bool
   }
 
   return (
-    <Page title={t(registered ? 'setup.resetTitle' : 'setup.title')}>
+    <EntryPage title={t(registered ? 'setup.resetTitle' : 'setup.title')}>
       <p className="text-sm break-keep text-muted-foreground">{t(registered ? 'setup.resetHelp' : 'setup.help')}</p>
       <form className="flex flex-col gap-4" onSubmit={submit}>
         <NewPasswordFields fields={fields} autoFocus />
@@ -108,10 +100,10 @@ function RegisterPassword({ code, registered }: { code: string; registered: bool
             {errorMessage(register.error)}
           </p>
         )}
-        <Button type="submit" size="lg" disabled={register.isPending}>
+        <Button type="submit" size="xl" disabled={register.isPending}>
           {t(register.isPending ? 'setup.submitting' : registered ? 'setup.resetSubmit' : 'setup.submit')}
         </Button>
       </form>
-    </Page>
+    </EntryPage>
   )
 }

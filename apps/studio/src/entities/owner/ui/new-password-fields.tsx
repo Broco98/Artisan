@@ -1,7 +1,6 @@
-import { useId, useState } from 'react'
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Input } from '@/shared/ui/input'
-import { Label } from '@/shared/ui/label'
+import { PasswordField } from '@/shared/ui/password-field'
 
 const MIN_PASSWORD_CHARACTERS = 15
 
@@ -39,38 +38,24 @@ export function NewPasswordFields({
   autoFocus?: boolean
 }) {
   const { t } = useTranslation()
-  const id = useId()
   return (
     <>
-      <div className="flex flex-col gap-2">
-        <Label htmlFor={`${id}-new`}>{t('newPassword.password')}</Label>
-        <Input
-          id={`${id}-new`}
-          type="password"
-          autoComplete="new-password"
-          autoFocus={autoFocus}
-          required
-          value={fields.password}
-          onChange={(event) => fields.setPassword(event.target.value)}
-          aria-invalid={fields.problem === 'tooShort'}
-          aria-describedby={`${id}-help`}
-        />
-        <p id={`${id}-help`} className="text-sm break-keep text-muted-foreground">
-          {t('newPassword.help', { count: MIN_PASSWORD_CHARACTERS })}
-        </p>
-      </div>
-      <div className="flex flex-col gap-2">
-        <Label htmlFor={`${id}-again`}>{t('newPassword.again')}</Label>
-        <Input
-          id={`${id}-again`}
-          type="password"
-          autoComplete="new-password"
-          required
-          value={fields.again}
-          onChange={(event) => fields.setAgain(event.target.value)}
-          aria-invalid={fields.problem === 'mismatch'}
-        />
-      </div>
+      <PasswordField
+        label={t('newPassword.password')}
+        help={t('newPassword.help', { count: MIN_PASSWORD_CHARACTERS })}
+        autoComplete="new-password"
+        autoFocus={autoFocus}
+        value={fields.password}
+        onChange={fields.setPassword}
+        invalid={fields.problem === 'tooShort'}
+      />
+      <PasswordField
+        label={t('newPassword.again')}
+        autoComplete="new-password"
+        value={fields.again}
+        onChange={fields.setAgain}
+        invalid={fields.problem === 'mismatch'}
+      />
       {fields.problem && (
         <p role="alert" className="text-sm break-keep text-destructive">
           {t(`newPassword.${fields.problem}`, { count: MIN_PASSWORD_CHARACTERS })}

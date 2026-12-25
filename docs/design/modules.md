@@ -62,6 +62,8 @@ apps/studio/src/
 | [PostEditPage](../../apps/studio/src/pages/post-edit/ui/post-edit-page.tsx) | [usePostEditing](../../apps/studio/src/pages/post-edit/model/use-post-editing.ts)이 자동 저장, 버전 충돌, 이동 전 저장, 발행과 비공개 전환을 관리한다. 미리보기와 편집기는 한 편집 세션을 쓴다. |
 | [CoverPicker](../../apps/studio/src/pages/post-edit/ui/cover-picker.tsx) | 본문 그림을 참조하거나 `GET /api/posts/covers`에서 받은 기본 표지를 선택한다. 새 파일은 본문과 같은 `image-upload`의 `uploadImage`로 보낸다. |
 
+관리 화면의 기본색은 [index.css](../../apps/studio/src/app/index.css)에서 `--primary`로 정한다. 공용 부품의 단추와 확인 창이 모두 이 색을 쓴다. `packages/styles/theme.css`는 공개 페이지도 쓰므로 거기서 바꾸지 않는다. 사이드바가 없는 로그인과 비밀번호 화면은 `shared/ui/entry-page.tsx`의 틀을 같이 쓴다. `studio.css`의 `button` 규칙은 공용 단추(`data-slot`)를 건드리지 않게 `:where(:not([data-slot]))`로 좁힌다. `:where`를 빼면 우선순위가 올라가 `.primary:hover`를 덮는다.
+
 ## 서버와 공개 블로그
 
 [서버 구조 테스트](../../apps/server/tests/architecture.rs)가 허용하는 주요 의존이다. 화살표는 호출하는 쪽에서 제공하는 쪽을 향한다.
