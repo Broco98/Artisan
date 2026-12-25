@@ -117,6 +117,10 @@ ArchUnitRust 0.0.9를 쓸 때의 함정:
 - 다른 기능의 함수를 부르면 그 기능의 `mod.rs`(`pub use`)에 기대는 것으로 센다. 그래서 순환 검사는 `mod`와 `pub use` 간선을 그대로 두고, 파일은 자기 기능의 `mod.rs`를 거쳐 import하지 않는다.
 - 매크로가 펼친 코드와 askama 템플릿은 보지 않는다. 주석을 쓰지 않으므로 ArchUnitRust의 `// archunit: ignore`도 쓰지 않는다.
 
+## 검사가 보지 못하는 것
+
+블로그 경계, 트랜잭션, async 안의 블로킹처럼 위 검사로 잡지 못하는 Rust 문제는 Claude Code의 `rust-reviewer` 에이전트(`.claude/agents/rust-reviewer.md`)가 본다. 항목을 고른 까닭과 출처는 [rust-reviewer.md](rust-reviewer.md)에 있다.
+
 ## 검사 더하기
 
 `scripts/check.sh`에 `check_<이름>` 함수를 더하고, `all`에 이름을 넣는다(빠르면 `quick`에도). 커밋 전 훅과 CI는 `check.sh`를 부르므로 따로 고치지 않는다. Rust로 짜는 저장소 검사는 `xtask`의 하위 명령으로, 서버 짜임의 규칙은 `apps/server/tests/architecture.rs`에, 주석 금지 같은 JS 규칙은 `packages/lint/artisan.js`에 더한다.
