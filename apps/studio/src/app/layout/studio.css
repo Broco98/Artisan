@@ -1384,6 +1384,9 @@
     .stage.closed .collectionTools {
       padding-left: 27px;
     }
+    .stage.closed > main:not(.listing, .editing) {
+      padding-top: 56px;
+    }
     .expand {
       top: 17px !important;
       left: 6px !important;

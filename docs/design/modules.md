@@ -56,7 +56,7 @@ apps/studio/src/
 
 | 호출하는 곳 | 사용하는 모듈과 이유 |
 | --- | --- |
-| [OwnerLayout](../../apps/studio/src/app/layout/owner-layout.tsx) | 사이드바에 `manage-categories`와 `new-post`를 배치한다. 로그인한 모든 화면에서 `⌘ K`나 `Ctrl K`로 검색 창을 연다. |
+| [OwnerLayout](../../apps/studio/src/app/layout/owner-layout.tsx) | 사이드바에 `manage-categories`와 `new-post`를 배치한다. 로그인한 모든 화면에서 `⌘ K`나 `Ctrl K`로 검색 창을 연다. 좁은 화면에서 사이드바를 여는 단추는 본문 위에 떠 있으므로, `studio.css`가 본문 위쪽을 비운다. 자기 위쪽 막대에 자리를 둔 목록(`listing`)과 편집(`editing`)만 뺀다. |
 | [PostsPage](../../apps/studio/src/pages/posts/ui/posts-page.tsx)와 [PostSearch](../../apps/studio/src/app/layout/post-search.tsx) | `entities/post`의 `postsQuery`로 같은 `GET /api/posts`를 사용한다. 목록은 주소의 범위와 정렬을 유지하고 검색 창은 별도의 검색어로 전체 글을 조회한다. |
 | [CategoryTree](../../apps/studio/src/features/manage-categories/ui/category-tree.tsx) | `useCategories`가 생성·변경·삭제 및 이동 후 트리와 목록을 갱신한다. 발행 창의 새 카테고리 단축 동작도 이 모듈을 쓴다. 경로 표시는 목록, 전역 검색, 편집기가 `entities/category`의 `categoryPath`를 함께 쓴다. 두 엔티티는 서로를 가져오지 않는다. |
 | [PostEditPage](../../apps/studio/src/pages/post-edit/ui/post-edit-page.tsx) | [usePostEditing](../../apps/studio/src/pages/post-edit/model/use-post-editing.ts)이 자동 저장, 버전 충돌, 이동 전 저장, 발행과 비공개 전환을 관리한다. 미리보기와 편집기는 한 편집 세션을 쓴다. |
