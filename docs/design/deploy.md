@@ -1,0 +1,43 @@
+# 배포
+
+설치하는 사람이 받는 것은 `deploy/` 폴더의 파일과 이미지 `ghcr.io/broco98/artisan` 하나다. 설치 순서는 README의 "설치"에 있다.
+
+## 이미지
+
+- 서버 바이너리 하나에 공개 페이지의 CSS·자바스크립트(`include_str!`), 글꼴(`build.rs`), askama 템플릿, 마이그레이션(`sqlx::migrate!`)이 들어 있다. 디스크에서 읽는 것은 관리 화면 빌드(`ARTISAN_ADMIN_DIR`)와 그림 폴더(`ARTISAN_MEDIA_DIR`)뿐이다. 그래서 이미지는 바이너리와 `apps/studio/dist`를 담고, 이 둘의 기본값을 이미지 안 경로로 바꿔 둔다.
+- 관리 화면은 pnpm 워크스페이스의 `@artisan/styles`를 가져다 쓰므로, 루트의 lockfile과 워크스페이스 설정, 각 패키지의 `package.json`을 먼저 넣고 `@artisan/studio...`(관리 화면과 그것이 쓰는 패키지)만 설치한다. `packages/`는 통째로 넣으므로, `apps/`에 pnpm 앱을 더할 때만 `Dockerfile`에 그 `package.json`을 더한다.
+- 관리 화면은 `vite build`만 돌린다. 타입 검사와 공개 페이지 CSS가 최신인지는 CI의 `scripts/check.sh`가 본다. 서버 빌드는 커밋한 `.sqlx` 캐시로 쿼리를 검사하므로(`SQLX_OFFLINE=true`, ADR 0019) DB가 필요 없다. `e2e` 기능은 켜지 않는다.
+- `.dockerignore`는 넣을 것만 적는다. 저장소 폴더에는 `.env`(주인 비밀번호)와 `.claude/worktrees/`(다른 워크트리와 그 `target/`)가 있어서, 뺄 것을 적는 방식은 하나만 놓쳐도 비밀번호가 이미지에 들어가거나 빌드 문맥이 커진다.
+- 서버는 uid 10001의 `artisan` 사용자로 돈다. `/data/media`를 이미지 안에서 이 사용자 것으로 만들어 두므로, 이름 있는 볼륨을 처음 붙이면 Docker가 소유자를 그대로 옮긴다. 호스트 폴더를 붙이려면(bind mount) 그 폴더를 uid 10001 소유로 바꿔야 한다.
+- 컨테이너의 1번 프로세스가 서버다. 서버가 SIGTERM을 받아 하던 요청을 마치고 내려가므로 init이 따로 필요 없다.
+- 링크 미리보기가 https 페이지를 가져올 때 시스템 인증서를 쓰므로 런타임 이미지에 `ca-certificates`를 넣는다.
+
+## compose
+
+- `deploy/compose.yml`의 프로젝트 이름은 `artisan-server`다. 폴더 이름을 따르게 두면 `artisan` 폴더에 설치할 때 개발 DB(`docker compose -p artisan`)와 프로젝트 이름이 같아져, 개발하는 컴퓨터에서 `artisan-db-1` 컨테이너를 다시 만든다. DB 볼륨 이름도 개발용(`db-data`)과 다른 `postgres`로 둔다. 한 서버에 둘을 띄우려면 `.env`에 `COMPOSE_PROJECT_NAME`을 달리 적는다.
+- Caddy가 앞에 서서 `ARTISAN_DOMAIN`의 인증서를 받는다. `ARTISAN_PUBLIC_URL`이 `https://`로 시작하므로 서버가 세션 쿠키에 `Secure`를 붙인다.
+- Artisan과 DB에는 `ports`를 두지 않는다. 바깥에서 들어오는 길은 Caddy 하나다. 아래 "믿는 프록시"가 이것에 기대고 있다.
+- DB 비밀번호는 `DATABASE_URL` 안에 그대로 들어가므로 영문과 숫자만 쓴다. PostgreSQL은 데이터 폴더를 처음 만들 때만 `POSTGRES_PASSWORD`를 쓰므로, 그 뒤에 `.env`만 바꾸면 서버가 DB에 붙지 못한다.
+
+## 믿는 프록시
+
+- 로그인 시도 제한은 독자 IP마다 센다(`login-and-sessions.md`). 프록시 뒤에서는 연결한 쪽이 늘 프록시라서, `ARTISAN_TRUSTED_PROXIES`에 적은 IP·범위에서 온 요청만 `X-Forwarded-For`로 독자 IP를 읽는다. 비워 두면 헤더를 보지 않는다.
+- `X-Forwarded-For`는 오른쪽부터 읽는다. 연결한 쪽이 믿는 프록시면 맨 오른쪽 값을 독자 IP로 삼고, 그 값도 믿는 프록시면 하나 더 왼쪽으로 간다. 왼쪽 값은 독자가 보낸 헤더에서 온 것이라 꾸밀 수 있고, 맨 오른쪽 값만 프록시가 직접 덧붙인다. 값이 IP가 아니면 거기서 멈추고 마지막으로 읽은 IP를 쓴다.
+- Caddy는 `trusted_proxies`를 두지 않으면 독자가 보낸 `X-Forwarded-For`를 버리고 연결한 IP 하나만 적는다. 그래서 compose에서 Artisan이 받는 값은 Caddy가 적은 것 하나뿐이다.
+- compose는 사설 IP 범위 셋(`172.16.0.0/12`, `10.0.0.0/8`, `192.168.0.0/16`)을 믿는다. Docker 네트워크의 주소는 띄울 때마다 정해지므로 Caddy의 IP 하나를 적을 수 없다. Artisan에 `ports`를 열면 바깥 요청이 Docker 게이트웨이(사설 IP)를 거쳐 들어와 헤더를 꾸밀 수 있게 되므로 열지 않는다.
+- 호스트의 nginx 같은 다른 프록시 뒤에 둘 때는 Caddy를 빼고 Artisan을 `127.0.0.1:3000:3000`으로만 열고, 프록시가 `X-Forwarded-For`에 독자 IP를 덧붙이게 한다. 이때 연결한 쪽은 Docker 게이트웨이라 compose의 사설 IP 범위에 든다.
+- 독자가 IPv6로 들어오는데 Docker 네트워크가 IPv4뿐이면, Docker가 연결을 대신 받아 넘기므로 Caddy가 보는 독자 IP가 Docker 게이트웨이 하나가 된다. 그러면 그 독자들은 로그인 시도를 함께 센다. 헤더를 꾸밀 길이 열리는 것은 아니다.
+
+## 백업과 복원
+
+- `backup.sh`는 DB를 먼저(`pg_dump` 사용자 지정 형식), 그림 폴더를 나중에(`tar`) 뜬다. 사이에 올라온 그림은 DB가 모르는 파일로 남을 뿐이고, DB가 가리키는데 백업에 없는 그림은 생기지 않는다. 그림 파일은 다 쓴 뒤 이름을 바꿔 넣으므로(`images/store/files.rs`) 반쯤 쓴 파일이 담기지 않는다.
+- 다 뜨기 전에 실패하면 `.partial` 폴더를 지운다. 이름에 `.partial`이 없는 폴더는 끝까지 뜬 백업이다.
+- `.env`는 담지 않는다. 주인 비밀번호와 DB 비밀번호가 평문으로 있어 백업 파일이 그만큼 위험해진다.
+- `restore.sh`는 서버를 멈추고 DB를 지웠다 새로 만든 뒤 되살리고(`pg_restore --no-owner`), 그림 볼륨을 비우고 푼 다음 다시 띄운다. 서버가 뜨면서 백업 뒤에 생긴 마이그레이션을 마저 돌리고, 블로그 이름과 주인 비밀번호를 `.env`에 맞춘다.
+- `pg_dump`의 사용자 지정 형식은 같거나 새 버전의 `pg_restore`만 읽는다. DB 이미지의 주 버전(지금 18)을 내리면 예전 백업을 되살리지 못한다.
+
+## 이미지 올리기
+
+- `.github/workflows/image.yml`이 `main`에 합칠 때 `:edge`를, `v*` 태그를 올릴 때 `:<버전>`, `:<주>.<부>`, `:latest`를 `ghcr.io/broco98/artisan`에 올린다. `deploy/compose.yml`의 기본은 `:latest`다.
+- 지금은 `linux/amd64`만 만든다. 첫 서버가 x86인 Lightsail이고, GitHub Actions에서 QEMU로 Rust를 ARM용으로 빌드하면 오래 걸린다. ARM 서버는 직접 빌드한다.
+- GHCR에 처음 올린 패키지는 비공개다. 남이 받게 하려면 패키지 설정에서 한 번 공개로 바꾼다.
