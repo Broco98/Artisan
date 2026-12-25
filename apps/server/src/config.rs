@@ -1,5 +1,6 @@
-use std::{fmt, path::PathBuf, str::FromStr, sync::Arc};
+use std::{fmt, net::IpAddr, path::PathBuf, str::FromStr, sync::Arc};
 
+use ipnet::IpNet;
 use sqlx::PgPool;
 use url::Url;
 
@@ -18,6 +19,7 @@ pub struct Config {
     pub media_dir: PathBuf,
     pub admin_dir: PathBuf,
     pub link_preview: LinkPreviewConfig,
+    pub trusted_proxies: TrustedProxies,
 }
 
 #[derive(Debug, Clone, Default)]
@@ -54,5 +56,50 @@ impl FromStr for WebAddress {
 impl fmt::Display for WebAddress {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(self.as_str())
+    }
+}
+
+#[derive(Debug, Clone, Default)]
+pub struct TrustedProxies(Vec<IpNet>);
+
+#[derive(Debug, thiserror::Error)]
+#[error("{0}는 IP나 172.16.0.0/12 같은 IP 범위가 아니다")]
+pub struct NotProxyAddress(String);
+
+impl TrustedProxies {
+    pub fn client_ip(&self, peer: IpAddr, forwarded_for: &str) -> IpAddr {
+        let mut client = peer.to_canonical();
+        for hop in forwarded_for.rsplit(',') {
+            if !self.trusts(client) {
+                break;
+            }
+            match hop.trim().parse::<IpAddr>() {
+                Ok(ip) => client = ip.to_canonical(),
+                Err(_) => break,
+            }
+        }
+        client
+    }
+
+    fn trusts(&self, ip: IpAddr) -> bool {
+        self.0.iter().any(|range| range.contains(&ip))
+    }
+}
+
+impl FromStr for TrustedProxies {
+    type Err = NotProxyAddress;
+
+    fn from_str(text: &str) -> Result<Self, Self::Err> {
+        text.split(',')
+            .map(str::trim)
+            .filter(|entry| !entry.is_empty())
+            .map(|entry| {
+                entry
+                    .parse::<IpNet>()
+                    .or_else(|_| entry.parse::<IpAddr>().map(IpNet::from))
+                    .map_err(|_| NotProxyAddress(entry.to_owned()))
+            })
+            .collect::<Result<_, _>>()
+            .map(Self)
     }
 }

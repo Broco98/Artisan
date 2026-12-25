@@ -44,6 +44,7 @@ pub(crate) struct AppState {
     pub secure_cookies: bool,
     pub public_url: url::Url,
     pub login_attempts: Arc<owner::LoginAttempts>,
+    pub trusted_proxies: Arc<config::TrustedProxies>,
     pub storage: images::Storage,
     pub link_previews: Arc<link_previews::LinkPreviewer>,
 }
@@ -71,6 +72,7 @@ pub async fn app(config: Config) -> anyhow::Result<Router> {
         secure_cookies: config.public_url.scheme() == "https",
         public_url: config.public_url,
         login_attempts: Default::default(),
+        trusted_proxies: Arc::new(config.trusted_proxies),
         storage: images::Storage::on_disk(config.media_dir),
         link_previews: Arc::new(link_previews::LinkPreviewer::new(&config.link_preview)?),
     };

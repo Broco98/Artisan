@@ -1,7 +1,5 @@
-use std::net::SocketAddr;
-
 use axum::{
-    extract::{ConnectInfo, Request, State},
+    extract::{Request, State},
     http::{HeaderMap, StatusCode, header::SET_COOKIE},
     middleware::Next,
     response::{IntoResponse, Response},
@@ -17,7 +15,7 @@ use super::{
 use crate::{
     AppState, blog,
     error::{ApiError, ErrorCode},
-    web::{Json, Owner, RequestBlog},
+    web::{ClientIp, Json, Owner, RequestBlog},
 };
 
 const SESSION_COOKIE: &str = "artisan_session";
@@ -109,7 +107,7 @@ pub async fn log_out_everywhere(
 
 pub async fn log_in(
     State(state): State<AppState>,
-    ConnectInfo(peer): ConnectInfo<SocketAddr>,
+    ClientIp(client): ClientIp,
     RequestBlog(blog): RequestBlog,
     jar: CookieJar,
     Json(req): Json<LoginRequest>,
@@ -118,7 +116,7 @@ pub async fn log_in(
         &state.pool,
         state.clock.as_ref(),
         &state.login_attempts,
-        peer.ip(),
+        client,
         blog,
         &req.password,
     )

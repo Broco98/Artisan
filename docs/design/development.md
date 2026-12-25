@@ -23,6 +23,7 @@
 | `ARTISAN_MEDIA_DIR` | 업로드한 그림을 보관할 폴더. 기본값은 `media`다. |
 | `ARTISAN_PUBLIC_URL` | 독자가 사용하는 주소. HTTPS면 세션 쿠키에 `Secure`를 붙인다. |
 | `ARTISAN_LISTEN` | 서버가 연결을 받을 IP와 포트. 기본값은 `127.0.0.1:3000`이다. |
+| `ARTISAN_TRUSTED_PROXIES` | 리버스 프록시의 IP나 IP 범위. 쉼표로 나눈다. 여기서 온 요청만 `X-Forwarded-For`로 독자 IP를 읽어 [로그인 시도](login-and-sessions.md#로그인-시도-제한)를 센다. 비우면 연결한 쪽 IP로 센다. |
 | `ARTISAN_ADMIN_DIR` | 서버가 `/admin/`에서 제공할 관리 화면의 빌드 결과. 기본값은 `apps/studio/dist`다. |
 
 ## DB와 테스트

@@ -53,6 +53,7 @@ pub struct Setup {
     pub github_url: Option<&'static str>,
     pub public_url: String,
     pub fake_pages: Vec<SocketAddr>,
+    pub trusted_proxies: &'static str,
 }
 
 impl Default for Setup {
@@ -66,6 +67,7 @@ impl Default for Setup {
             github_url: None,
             public_url: "http://localhost:3000".into(),
             fake_pages: Vec::new(),
+            trusted_proxies: "",
         }
     }
 }
@@ -74,6 +76,13 @@ impl Setup {
     pub fn with_fake_pages(pages: &[&wiremock::MockServer]) -> Self {
         Self {
             fake_pages: pages.iter().map(|page| *page.address()).collect(),
+            ..Self::default()
+        }
+    }
+
+    pub fn behind_proxy(trusted_proxies: &'static str) -> Self {
+        Self {
+            trusted_proxies,
             ..Self::default()
         }
     }
@@ -218,6 +227,12 @@ impl Call {
         self
     }
 
+    pub fn appended_header(mut self, name: &'static str, value: &[u8]) -> Self {
+        self.headers
+            .append(name, HeaderValue::from_bytes(value).unwrap());
+        self
+    }
+
     pub fn session(self, session: &Session) -> Self {
         let cookie = session.cookie.clone();
         self.header("cookie", &cookie)
@@ -358,6 +373,7 @@ async fn start(
         link_preview: artisan::config::LinkPreviewConfig {
             allowed_private_literal_addrs: setup.fake_pages.clone(),
         },
+        trusted_proxies: setup.trusted_proxies.parse().expect("믿는 프록시"),
     })
     .await
     .expect("서버를 띄운다")

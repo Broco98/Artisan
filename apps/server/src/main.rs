@@ -42,6 +42,9 @@ async fn main() -> anyhow::Result<()> {
         media_dir,
         admin_dir: PathBuf::from(optional("ARTISAN_ADMIN_DIR", "apps/studio/dist")),
         link_preview,
+        trusted_proxies: optional("ARTISAN_TRUSTED_PROXIES", "")
+            .parse()
+            .context("ARTISAN_TRUSTED_PROXIES는 쉼표로 나눈 IP나 IP 범위여야 한다")?,
     };
     let listen: SocketAddr = optional("ARTISAN_LISTEN", "127.0.0.1:3000")
         .parse()
