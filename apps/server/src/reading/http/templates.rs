@@ -3,7 +3,8 @@ use chrono::{Datelike, NaiveDate};
 
 use crate::{
     config::WebAddress,
-    reading::domain::{BlogInfo, WritingRecordYear},
+    content::{html::Section, ir::HeadingLevel},
+    reading::domain::{BlogInfo, DAYS_IN_WEEK, PostCard, RecordWeek, WritingRecordYear},
 };
 
 pub const PUBLIC_CSS: &str = include_str!("../../../static/public.css");
@@ -39,24 +40,19 @@ pub fn script_href() -> String {
 
 pub struct Frame {
     pub blog_name: String,
-    pub tagline: String,
-    pub threads_url: Option<WebAddress>,
-    pub github_url: Option<WebAddress>,
     pub at_home: bool,
     pub at_all_posts: bool,
     pub total_posts: i64,
     pub categories: Vec<CategoryNavItem>,
-    pub recent_posts: Vec<RecentPost>,
-    pub crumbs: Vec<Crumb>,
 }
 
 impl Frame {
     pub fn blog_initial(&self) -> String {
-        self.blog_name.chars().take(1).collect()
-    }
-
-    pub fn has_links(&self) -> bool {
-        self.threads_url.is_some() || self.github_url.is_some()
+        self.blog_name
+            .chars()
+            .take(1)
+            .flat_map(char::to_uppercase)
+            .collect()
     }
 }
 
@@ -77,19 +73,31 @@ pub struct RecentPost {
     pub published_on_text: String,
 }
 
-pub struct Crumb {
-    pub name: String,
-    pub href: Option<String>,
-}
-
 #[derive(Template)]
 #[template(path = "home.html")]
 pub struct HomePage<'a> {
     pub frame: Frame,
+    pub tagline: &'a str,
     pub blog_description: &'a str,
+    pub github_url: Option<&'a WebAddress>,
+    pub threads_url: Option<&'a WebAddress>,
     pub blog_info: Vec<BlogInfoItem>,
     pub writing_record: WritingRecordView,
-    pub list: PostListView,
+    pub recent_posts: Vec<HomePost>,
+}
+
+impl HomePage<'_> {
+    pub fn has_more_posts(&self) -> bool {
+        usize::try_from(self.frame.total_posts).is_ok_and(|total| total > self.recent_posts.len())
+    }
+}
+
+pub struct HomePost {
+    pub number: i64,
+    pub title: String,
+    pub category_name: String,
+    pub published_on: NaiveDate,
+    pub published_on_text: String,
 }
 
 pub struct BlogInfoItem {
@@ -128,11 +136,33 @@ pub fn reading_time(minutes: u32) -> String {
 }
 
 pub struct WritingRecordView {
-    pub weeks: usize,
+    pub weeks: Vec<WeekBar>,
+    pub most_in_a_week: usize,
+    pub total_posts: usize,
     pub months: Vec<MonthLabel>,
     pub cells: Vec<RecordCell>,
     pub writing_days: usize,
     pub published_posts: usize,
+}
+
+pub struct WeekBar {
+    pub published: Bar,
+    pub total: Bar,
+}
+
+pub struct Bar {
+    pub height_percent: String,
+    pub title: String,
+}
+
+impl Bar {
+    fn new(value: usize, highest: usize, title: String) -> Self {
+        let share = value as f64 / highest.max(1) as f64;
+        Self {
+            height_percent: format!("{:.1}", share * 100.0),
+            title,
+        }
+    }
 }
 
 pub struct MonthLabel {
@@ -142,11 +172,9 @@ pub struct MonthLabel {
 
 pub struct RecordCell {
     pub level: u8,
-    pub published: bool,
     pub title: String,
 }
 
-const DAYS_IN_WEEK: usize = 7;
 const MONTH_LABEL_MIN_COLUMNS: usize = 3;
 
 impl WritingRecordView {
@@ -188,13 +216,40 @@ impl WritingRecordView {
                 };
                 RecordCell {
                     level: day.level(),
-                    published: day.published_posts > 0,
                     title: format!("{} · {what}", list_date(day.date, today)),
                 }
             })
             .collect();
+        let most_in_a_week = highest(&record.weeks, |week| week.published_posts);
+        let total_posts = highest(&record.weeks, |week| week.total_posts);
+        let weeks = record
+            .weeks
+            .iter()
+            .map(|week| WeekBar {
+                published: Bar::new(
+                    week.published_posts,
+                    most_in_a_week,
+                    format!(
+                        "{}부터 한 주 · {}편 발행",
+                        list_date(week.first_day, today),
+                        week.published_posts
+                    ),
+                ),
+                total: Bar::new(
+                    week.total_posts,
+                    total_posts,
+                    format!(
+                        "{}까지 · 모두 {}편",
+                        list_date(week.last_day, today),
+                        week.total_posts
+                    ),
+                ),
+            })
+            .collect();
         Self {
             weeks,
+            most_in_a_week,
+            total_posts,
             months,
             cells,
             writing_days: record.writing_days,
@@ -203,21 +258,83 @@ impl WritingRecordView {
     }
 }
 
-pub struct PostCardView {
+fn highest(weeks: &[RecordWeek], count: impl Fn(&RecordWeek) -> usize) -> usize {
+    weeks.iter().map(count).max().unwrap_or(0)
+}
+
+pub struct PostYear {
+    pub year: i32,
+    pub posts: Vec<PostItem>,
+}
+
+pub struct PostItem {
     pub number: i64,
     pub title: String,
     pub excerpt: String,
     pub category_name: String,
     pub published_on: NaiveDate,
-    pub published_on_text: String,
-    pub reading_minutes: u32,
+    pub starts_month: bool,
+    pub starts_day: bool,
     pub cover_image_url: Option<String>,
-    pub cover_color: usize,
+}
+
+impl PostItem {
+    pub fn month(&self) -> u32 {
+        self.published_on.month()
+    }
+
+    pub fn day(&self) -> u32 {
+        self.published_on.day()
+    }
+}
+
+pub fn post_years(cards: Vec<PostCard>) -> Vec<PostYear> {
+    let mut years: Vec<PostYear> = Vec::new();
+    for card in cards {
+        let date = card.published_on;
+        if years.last().is_none_or(|group| group.year != date.year()) {
+            years.push(PostYear {
+                year: date.year(),
+                posts: Vec::new(),
+            });
+        }
+        let Some(group) = years.last_mut() else {
+            continue;
+        };
+        let before = group.posts.last().map(|post| post.published_on);
+        group.posts.push(PostItem {
+            number: card.number,
+            title: post_title(&card.title).to_owned(),
+            excerpt: card.excerpt,
+            category_name: card.category_name,
+            published_on: date,
+            starts_month: before.is_none_or(|before| before.month() != date.month()),
+            starts_day: before != Some(date),
+            cover_image_url: card.cover,
+        });
+    }
+    years
+}
+
+pub struct ListLink {
+    pub name: String,
+    pub href: String,
+}
+
+pub struct CategoryChoice {
+    pub name: String,
+    pub post_count: i64,
+    pub href: String,
+    pub current: bool,
 }
 
 pub struct PostListView {
-    pub items: Vec<PostCardView>,
-    pub as_list: bool,
+    pub name: String,
+    pub above: Option<ListLink>,
+    pub choices: Vec<CategoryChoice>,
+    pub years: Vec<PostYear>,
+    pub shows_category: bool,
+    pub as_cards: bool,
     pub oldest_first: bool,
     pub total: i64,
     pub first_page: u32,
@@ -225,12 +342,13 @@ pub struct PostListView {
     pub more_href: Option<String>,
     pub show_end: bool,
     pub sort_href: String,
-    pub view_href: String,
+    pub list_href: String,
+    pub cards_href: String,
 }
 
 impl PostListView {
     pub fn view_name(&self) -> &'static str {
-        if self.as_list { "list" } else { "card" }
+        if self.as_cards { "card" } else { "list" }
     }
 
     pub fn sort_name(&self) -> &'static str {
@@ -238,15 +356,9 @@ impl PostListView {
     }
 }
 
-pub struct SubCategory {
-    pub number: i64,
-    pub name: String,
-    pub post_count: i64,
-}
-
 #[derive(Template)]
-#[template(path = "all_posts.html")]
-pub struct AllPostsPage {
+#[template(path = "posts.html")]
+pub struct PostListPage {
     pub frame: Frame,
     pub list: PostListView,
 }
@@ -260,17 +372,24 @@ pub struct PostPage<'a> {
     pub category_path: Vec<CategoryLink>,
     pub published_on: NaiveDate,
     pub published_on_text: String,
-    pub reading_minutes: u32,
+    pub reading_time: String,
     pub republished: Option<DateText>,
     pub safe_body_html: &'a str,
-    pub sections: Vec<TocItem>,
+    pub contents: Option<Contents>,
     pub link_to_copy: String,
     pub other_posts: Option<OtherPosts>,
     pub previous: Option<PostLink>,
     pub next: Option<PostLink>,
 }
 
-#[derive(Clone)]
+const MOST_SHORT_TITLE_CHARS: usize = 40;
+
+impl PostPage<'_> {
+    pub fn has_long_title(&self) -> bool {
+        self.title.chars().count() > MOST_SHORT_TITLE_CHARS
+    }
+}
+
 pub struct CategoryLink {
     pub number: i64,
     pub name: String,
@@ -281,10 +400,55 @@ pub struct DateText {
     pub text: String,
 }
 
-pub struct TocItem {
+pub struct Contents {
+    pub sections: Vec<ContentsItem>,
+    pub folded: Vec<ContentsItem>,
+}
+
+#[derive(Clone)]
+pub struct ContentsItem {
     pub id: String,
     pub title: String,
     pub indented: bool,
+}
+
+const LEAST_SECTIONS: usize = 2;
+const MOST_FOLDED_SECTIONS: usize = 12;
+
+impl Contents {
+    pub fn new(sections: &[Section]) -> Option<Self> {
+        if sections.len() < LEAST_SECTIONS {
+            return None;
+        }
+        let first_top = sections
+            .iter()
+            .position(|section| section.level == HeadingLevel::One)
+            .unwrap_or(sections.len());
+        let items: Vec<ContentsItem> = sections
+            .iter()
+            .enumerate()
+            .map(|(index, section)| ContentsItem {
+                id: section.id.clone(),
+                title: section.title.clone(),
+                indented: section.level != HeadingLevel::One && index > first_top,
+            })
+            .collect();
+        let tops: Vec<ContentsItem> = sections
+            .iter()
+            .zip(&items)
+            .filter(|(section, _)| section.level == HeadingLevel::One)
+            .map(|(_, item)| item.clone())
+            .collect();
+        let folded = if items.len() > MOST_FOLDED_SECTIONS && tops.len() >= LEAST_SECTIONS {
+            tops
+        } else {
+            items.clone()
+        };
+        Some(Self {
+            sections: items,
+            folded,
+        })
+    }
 }
 
 pub struct PostLink {
@@ -295,25 +459,16 @@ pub struct PostLink {
 }
 
 pub struct OtherPosts {
-    pub parents: Vec<CategoryLink>,
     pub category: CategoryLink,
     pub posts: Vec<PostLink>,
     pub all_count: Option<i64>,
 }
 
 #[derive(Template)]
-#[template(path = "category.html")]
-pub struct CategoryPage<'a> {
-    pub frame: Frame,
-    pub category_name: &'a str,
-    pub sub_categories: Vec<SubCategory>,
-    pub list: PostListView,
-}
-
-#[derive(Template)]
 #[template(path = "not_found.html")]
 pub struct NotFoundPage {
     pub frame: Frame,
+    pub recent_posts: Vec<RecentPost>,
 }
 
 pub fn korean_date(date: NaiveDate) -> String {

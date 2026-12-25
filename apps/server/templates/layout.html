@@ -1,6 +1,6 @@
 {% import "icons.html" as icons -%}
 <!doctype html>
-<html lang="ko">
+<html lang="ko"{% block html_attributes %}{% endblock %}>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -13,23 +13,19 @@
 <body>
 <div class="shell">
 {% include "sidebar.html" %}
-<div class="main">
-<header class="top" data-top-bar>
-<div class="top-start">
-<a class="ibtn only-mobile" href="#sidebar" role="button" aria-label="메뉴" title="메뉴" aria-controls="sidebar" aria-expanded="false" data-drawer-open>{% call icons::icon("menu", 18) %}{% endcall %}</a>
-{% if !frame.crumbs.is_empty() %}
-<nav class="crumb" aria-label="경로" data-crumb>
-{% for crumb in frame.crumbs %}{% if !loop.first %}{% call icons::icon("chevron-right", 14) %}{% endcall %}{% endif %}{% if let Some(href) = crumb.href %}<a class="hover-fill" href="{{ href }}">{{ crumb.name }}</a>{% else %}<span class="crumb-here" aria-current="page">{{ crumb.name }}</span>{% endif %}{% endfor %}
-</nav>
-{% endif %}
-</div>
-<div class="top-end">{% block top_bar_end %}{% endblock %}</div>
+<div class="main" data-main>
+<header class="bar" data-top-bar>
+<a class="icon-button bar-menu" href="#sidebar" role="button" aria-label="메뉴" title="메뉴" aria-controls="sidebar" aria-expanded="false" data-drawer-open>{% call icons::icon("menu", 18) %}{% endcall %}</a>
+<button type="button" class="icon-button bar-panel needs-js" aria-label="사이드바 펼치기" title="사이드바 펼치기 (⌘\)" aria-keyshortcuts="Meta+Backslash Control+Backslash" aria-controls="sidebar" data-sidebar-toggle>{% call icons::icon("panel", 18) %}{% endcall %}</button>
+<a class="bar-name name" href="/">{{ frame.blog_name }}</a>
 </header>
-<main id="content" class="content">
+<main id="content" class="page {% block page_class %}{% endblock %}">
 {% block content %}{% endblock %}
 </main>
+<footer class="made"><a href="{{ crate::reading::http::templates::ARTISAN_REPOSITORY }}">Artisan으로 만든 블로그</a></footer>
 </div>
-<a id="menu-close" class="scrim" href="#menu-close" tabindex="-1" aria-hidden="true" data-drawer-close></a>
+<a id="menu-close" class="veil" href="#menu-close" tabindex="-1" aria-hidden="true" data-drawer-close></a>
 </div>
+{% block overlay %}{% endblock %}
 </body>
 </html>

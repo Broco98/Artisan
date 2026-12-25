@@ -59,7 +59,7 @@ async fn 공개_글(h: &Harness, owner: &Session, title: &str, category: &str) -
 }
 
 fn 머리_정보(page: &Page) -> Vec<String> {
-    page.texts("main .v-meta > :not(.dot)")
+    page.texts("main .post-meta > :not(.post-path)")
 }
 
 #[sqlx::test]
@@ -76,22 +76,19 @@ async fn 글_머리에는_카테고리_경로와_제목과_발행일과_읽는_�
     let page = h.get("/posts/1").await.page();
     let top = h.get("/posts/2").await.page();
 
-    assert_eq!(page.texts("main .v-cat a"), ["개발", "Rust"]);
+    assert_eq!(page.texts("main .post-path a"), ["개발", "Rust"]);
     assert_eq!(
-        page.attrs("main .v-cat a", "href"),
+        page.attrs("main .post-path a", "href"),
         ["/categories/1", "/categories/2"]
     );
     assert_eq!(page.texts("main h1"), ["Rust 소유권 정리"]);
+    assert_eq!(머리_정보(&page), ["2026년 12월 4일", "3분 읽기"]);
     assert_eq!(
-        머리_정보(&page),
-        ["broco의 블로그", "2026년 12월 4일", "3분 읽기"]
+        page.attrs("main .post-meta time", "datetime"),
+        ["2026-12-04"]
     );
-    assert_eq!(page.attrs("main .v-meta time", "datetime"), ["2026-12-04"]);
-    assert_eq!(top.texts("main .v-cat a"), ["개발"]);
-    assert_eq!(
-        머리_정보(&top),
-        ["broco의 블로그", "2026년 12월 4일", "1분 읽기"]
-    );
+    assert_eq!(top.texts("main .post-path a"), ["개발"]);
+    assert_eq!(머리_정보(&top), ["2026년 12월 4일", "1분 읽기"]);
 }
 
 #[sqlx::test]
@@ -112,29 +109,18 @@ async fn 발행일보다_뒤의_날에_다시_발행한_글만_마지막으로_�
     let again_same_day = h.get("/posts/2").await.page();
     let again_later = h.get("/posts/3").await.page();
 
-    assert_eq!(
-        머리_정보(&once),
-        ["broco의 블로그", "2026년 12월 4일", "1분 읽기"]
-    );
-    assert_eq!(
-        머리_정보(&again_same_day),
-        ["broco의 블로그", "2026년 12월 4일", "1분 읽기"]
-    );
+    assert_eq!(머리_정보(&once), ["2026년 12월 4일", "1분 읽기"]);
+    assert_eq!(머리_정보(&again_same_day), ["2026년 12월 4일", "1분 읽기"]);
     assert_eq!(
         머리_정보(&again_later),
-        [
-            "broco의 블로그",
-            "2026년 12월 4일",
-            "1분 읽기",
-            "12월 6일 고침"
-        ]
+        ["2026년 12월 4일", "1분 읽기", "12월 6일 고침"]
     );
     assert_eq!(
-        again_later.attrs("main .v-meta [title]", "title"),
+        again_later.attrs("main .post-meta > [title]", "title"),
         ["발행한 뒤 고쳐서 다시 발행한 날"]
     );
     assert_eq!(
-        again_later.attrs("main .v-meta time", "datetime"),
+        again_later.attrs("main .post-meta time", "datetime"),
         ["2026-12-04", "2026-12-06"]
     );
 }
@@ -153,12 +139,7 @@ async fn 고친_날이_올해가_아니면_연도를_붙인다(pool: PgPool) {
 
     assert_eq!(
         머리_정보(&page),
-        [
-            "broco의 블로그",
-            "2026년 12월 4일",
-            "1분 읽기",
-            "2026년 12월 7일 고침"
-        ]
+        ["2026년 12월 4일", "1분 읽기", "2026년 12월 7일 고침"]
     );
 }
 
@@ -167,8 +148,8 @@ fn 본문_제목_id(page: &Page) -> Vec<String> {
 }
 
 fn 차례(page: &Page) -> Vec<(String, String)> {
-    let texts = page.texts("nav[aria-label='차례'] a");
-    let hrefs = page.attrs("nav[aria-label='차례'] a", "href");
+    let texts = page.texts("aside nav[aria-label='차례'] a");
+    let hrefs = page.attrs("aside nav[aria-label='차례'] a", "href");
     texts.into_iter().zip(hrefs).collect()
 }
 
@@ -223,7 +204,7 @@ async fn 본문_제목_1단계와_2단계에_겹치지_않는_id와_고리를_�
         ]
     );
     assert_eq!(
-        page.texts("nav[aria-label='차례'] a.toc-sub"),
+        page.texts("aside nav[aria-label='차례'] a.deep"),
         ["준비할 것"],
         "2단계 제목은 들여 쓴다"
     );
@@ -234,10 +215,9 @@ async fn 본문_제목의_id는_화면_틀의_id와_겹치지_않는다(pool: Pg
     let h = Harness::new(pool).await;
     let owner = h.log_in().await;
     let category = 카테고리(&h, &owner, "개발").await;
-    공개_글(&h, &owner, "사이드바 최근 글이 보이게 하는 글", &category).await;
+    공개_글(&h, &owner, "먼저 낸 글", &category).await;
     let body = 문서(vec![
         제목(1, "Sidebar"),
-        제목(1, "side recent title"),
         제목(1, "content"),
         제목(2, "menu close"),
     ]);
@@ -252,41 +232,65 @@ async fn 본문_제목의_id는_화면_틀의_id와_겹치지_않는다(pool: Pg
     assert_eq!(ids.len(), all, "{}", page.source);
     assert_eq!(
         본문_제목_id(&page),
-        [
-            "sidebar-2",
-            "side-recent-title-2",
-            "content-2",
-            "menu-close-2"
-        ]
+        ["sidebar-2", "content-2", "menu-close-2"]
     );
 }
 
 #[sqlx::test]
-async fn 본문에_제목이_없으면_차례도_없다(pool: PgPool) {
+async fn 본문_제목이_둘보다_적으면_차례가_없고_글자가_없는_제목은_세지_않는다(
+    pool: PgPool,
+) {
     let h = Harness::new(pool).await;
     let owner = h.log_in().await;
     let category = 카테고리(&h, &owner, "개발").await;
-    본문이_있는_공개_글(
-        &h,
-        &owner,
-        "제목 없는 본문",
-        문서(vec![문단("문단만"), 제목(3, "3단계 제목만")]),
-        &category,
-    )
-    .await;
+    let blank = || json!({ "type": "heading", "attrs": { "level": 1 } });
+    let bodies = [
+        vec![문단("문단만"), 제목(3, "3단계 제목만")],
+        vec![제목(1, "하나뿐인 제목"), 문단("본문")],
+        vec![제목(1, "하나뿐인 제목"), blank(), 제목(1, "  ")],
+    ];
+    for (index, blocks) in bodies.into_iter().enumerate() {
+        본문이_있는_공개_글(&h, &owner, "글", 문서(blocks), &category).await;
 
-    let page = h.get("/posts/1").await.page();
+        let page = h.get(&format!("/posts/{}", index + 1)).await.page();
 
-    assert!(
-        page.texts("nav[aria-label='차례']").is_empty(),
-        "{}",
-        page.source
+        assert!(
+            page.texts("nav[aria-label='차례']").is_empty(),
+            "{}",
+            page.source
+        );
+        assert!(본문_제목_id(&page).len() <= 1, "{}", page.source);
+    }
+}
+
+#[sqlx::test]
+async fn 접는_차례는_제목이_12개를_넘으면_1단계_제목만_보인다(pool: PgPool) {
+    let h = Harness::new(pool).await;
+    let owner = h.log_in().await;
+    let category = 카테고리(&h, &owner, "개발").await;
+    let sections = |count: usize| {
+        (1..=count)
+            .map(|n| 제목(if n % 4 == 1 { 1 } else { 2 }, &format!("제목 {n}")))
+            .collect()
+    };
+    본문이_있는_공개_글(&h, &owner, "열둘", 문서(sections(12)), &category).await;
+    본문이_있는_공개_글(&h, &owner, "열셋", 문서(sections(13)), &category).await;
+
+    let twelve = h.get("/posts/1").await.page();
+    let thirteen = h.get("/posts/2").await.page();
+
+    let folded = "main details nav[aria-label='차례'] a";
+    assert_eq!(twelve.texts(folded).len(), 12);
+    assert_eq!(
+        thirteen.texts(folded),
+        ["제목 1", "제목 5", "제목 9", "제목 13"]
     );
+    assert_eq!(차례(&thirteen).len(), 13);
 }
 
 fn 다른_글(page: &Page) -> Vec<(String, String)> {
-    let titles = page.texts("main .post-end .rel-list a b");
-    let dates = page.texts("main .post-end .rel-list a time");
+    let titles = page.texts("main .post-end li a b");
+    let dates = page.texts("main .post-end li a time");
     titles.into_iter().zip(dates).collect()
 }
 
@@ -318,19 +322,14 @@ async fn 글_끝에는_같은_카테고리의_다른_공개_글_가운데_최근
         ]
     );
     assert_eq!(
-        page.attrs("main .post-end .rel-list a", "href"),
+        page.attrs("main .post-end li a", "href"),
         ["/posts/6", "/posts/5", "/posts/4", "/posts/2"]
-    );
-    assert_eq!(page.texts("main .post-end .rel-kicker a"), ["개발"]);
-    assert_eq!(
-        page.attrs("main .post-end .rel-kicker a", "href"),
-        ["/categories/1"]
     );
     assert_eq!(page.texts("main .post-end h2"), ["Rust의 다른 글"]);
     assert_eq!(page.attrs("main .post-end h2 a", "href"), ["/categories/2"]);
-    assert_eq!(page.texts("main .post-end a.rel-all"), ["6편 모두 보기"]);
+    assert_eq!(page.texts("main .post-end a.quiet"), ["6편 모두 보기"]);
     assert_eq!(
-        page.attrs("main .post-end a.rel-all", "href"),
+        page.attrs("main .post-end a.quiet", "href"),
         ["/categories/2"]
     );
 }
@@ -347,11 +346,11 @@ async fn 다른_글이_4편뿐이면_모두_보기_단추가_없다(pool: PgPool
     let page = h.get("/posts/1").await.page();
 
     assert_eq!(다른_글(&page).len(), 4);
-    assert!(page.texts("main .post-end a.rel-all").is_empty());
+    assert!(page.texts("main .post-end a.quiet").is_empty());
 }
 
 #[sqlx::test]
-async fn 상위_카테고리가_없는_글의_다른_글에는_경로_줄이_없고_하위_카테고리의_글도_든다(
+async fn 상위_카테고리에_든_글의_다른_글에는_하위_카테고리의_글도_든다(
     pool: PgPool,
 ) {
     let h = Harness::new(pool).await;
@@ -365,9 +364,8 @@ async fn 상위_카테고리가_없는_글의_다른_글에는_경로_줄이_없
     let page = h.get("/posts/1").await.page();
 
     assert_eq!(다른_글(&page), [줄("소유권", "12월 5일")]);
-    assert!(page.texts("main .post-end .rel-kicker").is_empty());
     assert_eq!(page.texts("main .post-end h2"), ["개발의 다른 글"]);
-    assert!(page.texts("main .post-end a.rel-all").is_empty());
+    assert!(page.texts("main .post-end a.quiet").is_empty());
 }
 
 #[sqlx::test]
@@ -393,8 +391,8 @@ async fn 같은_카테고리에_다른_공개_글이_없으면_다른_글_구역
 
 fn 이전_다음(page: &Page) -> (Vec<String>, Vec<String>) {
     (
-        page.attrs("main .pn a[rel='prev']", "href"),
-        page.attrs("main .pn a[rel='next']", "href"),
+        page.attrs("main .steps a[rel='prev']", "href"),
+        page.attrs("main .steps a[rel='next']", "href"),
     )
 }
 
@@ -427,8 +425,8 @@ async fn 이전_글과_다음_글은_모든_공개_글을_발행일_순으로_�
         (vec!["/posts/2".to_owned()], vec!["/posts/5".to_owned()])
     );
     assert_eq!(이전_다음(&newest), (vec!["/posts/4".to_owned()], vec![]));
-    assert_eq!(middle.texts("main .pn a[rel='prev'] b"), ["둘째 글"]);
-    assert_eq!(middle.texts("main .pn a[rel='next'] b"), ["넷째 글"]);
+    assert_eq!(middle.texts("main .steps a[rel='prev'] b"), ["둘째 글"]);
+    assert_eq!(middle.texts("main .steps a[rel='next'] b"), ["넷째 글"]);
 }
 
 #[sqlx::test]
@@ -446,10 +444,10 @@ async fn 링크_복사_단추는_자바스크립트가_있을_때만_보이고_�
 
     let page = h.get("/posts/1").await.page();
 
-    let button = "header[data-top-bar] .top-end button.needs-js[data-copy-link]";
+    let button = "main article button.needs-js[data-copy-link]";
     assert_eq!(
         page.attrs(button, "data-copy-link"),
         ["https://blog.example.com/posts/1"]
     );
-    assert_eq!(page.texts(button), ["링크 복사"]);
+    assert_eq!(page.attrs(button, "aria-label"), ["링크 복사"]);
 }

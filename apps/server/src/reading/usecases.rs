@@ -5,9 +5,9 @@ use sqlx::PgPool;
 
 use super::{
     domain::{
-        self, BlogInfo, OTHER_POSTS_IN_CATEGORY, Order, PageRange, PostCardPage, PostEnd,
-        PublishedPost, PublishedSummary, RECENT_POSTS, ReaderCategory, UnreadablePublicBody,
-        UnreadablePublishedBody, WritingRecordYear,
+        self, BlogInfo, HOME_POSTS, OTHER_POSTS_IN_CATEGORY, Order, PageRange, PostCardPage,
+        PostEnd, PublishedCard, PublishedPost, PublishedSummary, RECENT_POSTS, ReaderCategory,
+        UnreadablePublicBody, UnreadablePublishedBody, WritingRecordYear,
     },
     store,
 };
@@ -35,19 +35,17 @@ pub async fn categories(pool: &PgPool, blog: BlogId) -> sqlx::Result<Vec<ReaderC
 pub async fn all_posts(
     pool: &PgPool,
     blog: BlogId,
-    categories: &[ReaderCategory],
     order: Order,
     range: &PageRange,
 ) -> Result<PostCardPage, ReadingError> {
     let (limit, offset) = range.limit_and_offset();
     let cards = store::published_cards(pool, blog, order.newest_first(), limit, offset).await?;
-    Ok(domain::card_page(cards, categories, range)?)
+    Ok(domain::card_page(cards, range)?)
 }
 
 pub async fn category_posts(
     pool: &PgPool,
     blog: BlogId,
-    categories: &[ReaderCategory],
     category: &ReaderCategory,
     order: Order,
     range: &PageRange,
@@ -62,7 +60,11 @@ pub async fn category_posts(
         offset,
     )
     .await?;
-    Ok(domain::card_page(cards, categories, range)?)
+    Ok(domain::card_page(cards, range)?)
+}
+
+pub async fn home_posts(pool: &PgPool, blog: BlogId) -> sqlx::Result<Vec<PublishedCard>> {
+    store::published_cards(pool, blog, true, HOME_POSTS, 0).await
 }
 
 pub async fn recent_posts(pool: &PgPool, blog: BlogId) -> sqlx::Result<Vec<PublishedSummary>> {

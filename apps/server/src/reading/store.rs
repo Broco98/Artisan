@@ -144,7 +144,7 @@ pub async fn published_cards(
     sqlx::query_as!(
         PublishedCard,
         r#"SELECT p.number AS "number!", p.published_title AS "title!", p.published_body AS "body!", p.published_cover AS cover,
-                  p.published_on AS "published_on!", c.name AS category_name, c.number AS category_number
+                  p.published_on AS "published_on!", c.name AS category_name
            FROM posts p
            JOIN categories c ON c.blog_id = p.blog_id AND c.id = p.published_category_id
            WHERE p.blog_id = $1 AND p.state = 'public'
@@ -171,7 +171,7 @@ pub async fn published_cards_in_category(
     sqlx::query_as!(
         PublishedCard,
         r#"SELECT p.number AS "number!", p.published_title AS "title!", p.published_body AS "body!", p.published_cover AS cover,
-                  p.published_on AS "published_on!", c.name AS category_name, c.number AS category_number
+                  p.published_on AS "published_on!", c.name AS category_name
            FROM posts p
            JOIN categories c ON c.blog_id = p.blog_id AND c.id = p.published_category_id
            WHERE p.blog_id = $1 AND p.state = 'public' AND (c.id = $2 OR c.parent_id = $2)

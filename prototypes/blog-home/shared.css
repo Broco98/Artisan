@@ -17,10 +17,8 @@ button, select { font: inherit; letter-spacing: inherit; color: inherit; cursor:
 svg { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
 :focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; border-radius: var(--radius-small); }
 
-[data-tone="indigo"] { --point: #4f6f9b; }
-[data-tone="indigo"][data-theme="dark"] { --point: #9bb5dc; }
-[data-tone="clay"] { --point: #97663f; }
-[data-tone="clay"][data-theme="dark"] { --point: #d4a884; }
+[data-tone="indigo"] { --point: light-dark(#4f6f9b, #9bb5dc); }
+[data-tone="clay"] { --point: light-dark(#97663f, #d4a884); }
 
 .unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 

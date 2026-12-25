@@ -46,8 +46,14 @@ fn 본문(text: &str) -> Value {
 }
 
 fn 글_목록(page: &Page) -> Vec<(String, String)> {
-    let texts = page.texts("main .card .cv-title, main .card h3");
-    let hrefs = page.attrs("main .card", "href");
+    let texts = page.texts("main .post-item h3");
+    let hrefs = page.attrs("main .post-item a", "href");
+    texts.into_iter().zip(hrefs).collect()
+}
+
+fn 최근_글(page: &Page) -> Vec<(String, String)> {
+    let texts = page.texts("main .home-recent li b");
+    let hrefs = page.attrs("main .home-recent li a", "href");
     texts.into_iter().zip(hrefs).collect()
 }
 
@@ -70,47 +76,53 @@ async fn 홈에는_블로그_이름과_블로그_소개와_공개_글이_최근_
     assert_eq!(page.texts("h1"), [BLOG_NAME]);
     assert!(page.text().contains(BLOG_DESCRIPTION), "{}", page.source);
     assert_eq!(
-        글_목록(&page),
+        최근_글(&page),
         [
             ("둘째 글".to_owned(), "/posts/2".to_owned()),
             ("첫 글".to_owned(), "/posts/1".to_owned()),
         ]
     );
     assert_eq!(
-        page.attrs("main .card time", "datetime"),
+        page.attrs("main .home-recent time", "datetime"),
         ["2026-12-05", "2026-12-04"]
     );
     assert!(!page.text().contains("쓰는 중인 글"));
 }
 
 #[sqlx::test]
-async fn 홈에서도_전체_글과_같이_일곱_번째_글까지_볼_수_있다(pool: PgPool) {
+async fn 홈에는_최근_글이_5편까지_카테고리와_함께_있고_더_있을_때만_전체_글로_가는_링크가_있다(
+    pool: PgPool,
+) {
     let h = Harness::new(pool).await;
     let owner = h.log_in().await;
     let category = 카테고리(&h, &owner, "개발").await;
-    for n in 1..=8 {
+    for n in 1..=5 {
         공개_글(&h, &owner, &format!("글 {n}"), 본문("본문"), &category).await;
     }
 
-    let page = h.get("/").await.page();
+    let five = h.get("/").await.page();
+    공개_글(&h, &owner, "글 6", 본문("본문"), &category).await;
+    let six = h.get("/").await.page();
 
-    let titles: Vec<String> = 글_목록(&page).into_iter().map(|(t, _)| t).collect();
-    let expected: Vec<String> = (1..=8).rev().map(|n| format!("글 {n}")).collect();
-    assert_eq!(titles, expected);
-    assert_eq!(글_목록(&page), 글_목록(&h.get("/posts").await.page()));
-    assert_eq!(h.get("/?page=2").await.status, StatusCode::NOT_FOUND);
+    let titles =
+        |page: &Page| -> Vec<String> { 최근_글(page).into_iter().map(|(t, _)| t).collect() };
+    assert_eq!(titles(&five), ["글 5", "글 4", "글 3", "글 2", "글 1"]);
+    assert!(five.texts("main a[href='/posts']").is_empty());
+    assert_eq!(titles(&six), ["글 6", "글 5", "글 4", "글 3", "글 2"]);
+    assert_eq!(six.texts("main a[href='/posts']"), ["전체 글 6편 보기"]);
+    assert_eq!(six.texts("main .home-recent li .name"), ["개발"; 5]);
 }
 
 #[sqlx::test]
-async fn 공개_글이_없으면_홈은_빈_상자만_보이고_전체_글_링크가_없다(
+async fn 공개_글이_없으면_홈의_최근_글_자리에_없다고_알리고_전체_글_링크가_없다(
     pool: PgPool,
 ) {
     let h = Harness::new(pool).await;
 
     let page = h.get("/").await.page();
 
-    assert_eq!(page.texts("main .empty-box"), ["아직 공개한 글이 없어요."]);
-    assert!(page.texts("main a.more-link").is_empty());
+    assert_eq!(page.texts("main .empty"), ["아직 공개한 글이 없어요."]);
+    assert!(page.texts("main a[href='/posts']").is_empty());
 }
 
 #[sqlx::test]
@@ -136,20 +148,23 @@ async fn 전체_글은_공개_글을_최신순으로_보이고_정렬로_오래�
     assert_eq!(titles(&newest), ["셋째 글", "둘째 글", "첫 글"]);
     assert_eq!(titles(&oldest), ["첫 글", "둘째 글", "셋째 글"]);
     assert_eq!(newest.texts("h1"), ["전체 글"]);
-    assert_eq!(newest.texts("main .sec-h .n"), ["3"]);
-    assert_eq!(newest.texts("main a.sortb"), ["최신순"]);
-    assert_eq!(oldest.texts("main a.sortb"), ["오래된순"]);
-    assert_eq!(newest.attrs("main a.sortb", "href"), ["/posts?sort=old"]);
-    assert_eq!(oldest.attrs("main a.sortb", "href"), ["/posts"]);
-    assert_eq!(newest.attrs("main a.vt", "href"), ["/posts?view=list"]);
+    assert_eq!(newest.texts("main .list-head .count"), ["3"]);
+    assert_eq!(newest.texts("main a.sort"), ["최신순"]);
+    assert_eq!(oldest.texts("main a.sort"), ["오래된순"]);
+    assert_eq!(newest.attrs("main a.sort", "href"), ["/posts?sort=old"]);
+    assert_eq!(oldest.attrs("main a.sort", "href"), ["/posts"]);
     assert_eq!(
-        oldest.attrs("main a.vt", "href"),
-        ["/posts?sort=old&view=list"]
+        newest.attrs("main .view-switch a", "href"),
+        ["/posts", "/posts?view=card"]
+    );
+    assert_eq!(
+        oldest.attrs("main .view-switch a", "href"),
+        ["/posts?sort=old", "/posts?sort=old&view=card"]
     );
 }
 
 #[sqlx::test]
-async fn 전체_글의_보기는_목록이_되고_정렬_링크가_보기를_이어_간다(
+async fn 전체_글은_리스트로_보이고_카드로_바꾸면_정렬_링크가_보기를_이어_간다(
     pool: PgPool,
 ) {
     let h = Harness::new(pool).await;
@@ -157,15 +172,18 @@ async fn 전체_글의_보기는_목록이_되고_정렬_링크가_보기를_이
     let category = 카테고리(&h, &owner, "개발").await;
     공개_글(&h, &owner, "글", 본문("본문"), &category).await;
 
-    let page = h.get("/posts?view=list").await.page();
+    let list = h.get("/posts").await.page();
+    let cards = h.get("/posts?view=card").await.page();
 
-    assert_eq!(page.attrs("main [data-post-list]", "data-view"), ["list"]);
+    let chosen = "main .view-switch a[aria-current='true']";
+    assert_eq!(list.attrs("html", "data-post-view"), ["list"]);
+    assert_eq!(list.attrs(chosen, "aria-label"), ["리스트로 보기"]);
+    assert_eq!(cards.attrs("html", "data-post-view"), ["card"]);
+    assert_eq!(cards.attrs(chosen, "aria-label"), ["카드로 보기"]);
     assert_eq!(
-        page.attrs("main a.sortb", "href"),
-        ["/posts?sort=old&view=list"]
+        cards.attrs("main a.sort", "href"),
+        ["/posts?sort=old&view=card"]
     );
-    assert_eq!(page.attrs("main a.vt", "href"), ["/posts"]);
-    assert_eq!(page.attrs("main a.vt", "aria-checked"), ["true"]);
 }
 
 #[sqlx::test]
@@ -181,9 +199,9 @@ async fn 전체_글은_20편씩_이어_붙고_더_보기_링크가_정렬과_보
     let titles =
         |page: &Page| -> Vec<String> { 글_목록(page).into_iter().map(|(t, _)| t).collect() };
 
-    let first = h.get("/posts?sort=old&view=list").await.page();
-    let second = h.get("/posts?page=2&sort=old&view=list").await.page();
-    let last = h.get("/posts?page=3&sort=old&view=list").await.page();
+    let first = h.get("/posts?sort=old&view=card").await.page();
+    let second = h.get("/posts?page=2&sort=old&view=card").await.page();
+    let last = h.get("/posts?page=3&sort=old&view=card").await.page();
 
     assert_eq!(
         titles(&first),
@@ -191,7 +209,7 @@ async fn 전체_글은_20편씩_이어_붙고_더_보기_링크가_정렬과_보
     );
     assert_eq!(
         first.attrs("a[data-more-link]", "href"),
-        ["/posts?page=2&sort=old&view=list"]
+        ["/posts?page=2&sort=old&view=card"]
     );
     assert!(first.texts(".end-mark").is_empty());
     assert_eq!(
@@ -200,12 +218,17 @@ async fn 전체_글은_20편씩_이어_붙고_더_보기_링크가_정렬과_보
     );
     assert_eq!(
         second.attrs("a[data-more-link]", "href"),
-        ["/posts?page=3&sort=old&view=list"]
+        ["/posts?page=3&sort=old&view=card"]
     );
     assert_eq!(titles(&last), ["글 41"]);
     assert!(last.attrs("a[data-more-link]", "href").is_empty());
     assert_eq!(last.texts(".end-mark"), ["41편을 모두 봤어요"]);
-    for missing in ["/posts?page=4", "/posts?page=0", "/posts?page=abc"] {
+    for missing in [
+        "/posts?page=4",
+        "/posts?page=0",
+        "/posts?page=abc",
+        "/posts?page=4294967295",
+    ] {
         assert_eq!(
             h.get(missing).await.status,
             StatusCode::NOT_FOUND,
@@ -227,13 +250,13 @@ async fn 전체_글은_받은_묶음_수를_주소로_받으면_그만큼을_한
 
     let page = h.get("/posts?loaded=2").await.page();
 
-    assert_eq!(page.attrs("main .card", "href").len(), 40);
+    assert_eq!(page.attrs("main .post-item a", "href").len(), 40);
     assert_eq!(page.attrs("[data-post-list]", "data-loaded"), ["2"]);
     assert_eq!(page.attrs("a[data-more-link]", "href"), ["/posts?page=3"]);
 }
 
 #[sqlx::test]
-async fn 공개_글이_없으면_전체_글은_빈_상자만_보이고_정렬과_보기가_없다(
+async fn 공개_글이_없으면_전체_글은_없다고_알리고_정렬과_보기가_없다(
     pool: PgPool,
 ) {
     let h = Harness::new(pool).await;
@@ -242,10 +265,10 @@ async fn 공개_글이_없으면_전체_글은_빈_상자만_보이고_정렬과
 
     assert_eq!(reply.status, StatusCode::OK);
     let page = reply.page();
-    assert_eq!(page.texts("main .sec-h .n"), ["0"]);
-    assert_eq!(page.texts("main .empty-box"), ["아직 공개한 글이 없어요."]);
-    assert!(page.texts("main a.sortb").is_empty());
-    assert!(page.attrs("main a.vt", "href").is_empty());
+    assert_eq!(page.texts("main .list-head .count"), ["0"]);
+    assert_eq!(page.texts("main .empty"), ["아직 공개한 글이 없어요."]);
+    assert!(page.texts("main a.sort").is_empty());
+    assert!(page.attrs("main .view-switch a", "href").is_empty());
 }
 
 #[sqlx::test]
@@ -263,12 +286,8 @@ async fn 사이드바에_전체_글과_공개_글_수가_있고_없는_페이지
     let missing = h.get("/없는-곳").await.page();
 
     assert_eq!(
-        home.texts("nav[aria-label='블로그'] a.nav-item")[1],
-        "전체 글1"
-    );
-    assert_eq!(
-        home.attrs("a.ibtn[href='/posts']", "aria-label"),
-        ["전체 글 1편"]
+        home.texts("nav[aria-label='블로그'] a"),
+        ["홈", "전체 글 1"]
     );
     assert_eq!(
         missing.attrs(".not-found-actions a", "href"),
@@ -276,10 +295,9 @@ async fn 사이드바에_전체_글과_공개_글_수가_있고_없는_페이지
     );
     assert_eq!(empty_missing.attrs(".not-found-actions a", "href"), ["/"]);
     let on_all = h.get("/posts").await.page();
-    assert_eq!(on_all.texts("a.nav-item.on"), ["전체 글1"]);
     assert_eq!(
-        on_all.texts("nav[data-crumb] [aria-current='page']"),
-        ["전체 글"]
+        on_all.texts("nav[aria-label='블로그'] a[aria-current='page']"),
+        ["전체 글 1"]
     );
 }
 
@@ -412,8 +430,16 @@ async fn 공개_페이지의_글자는_모두_이스케이프한다(pool: PgPool
     for path in ["/", "/posts/1", "/categories/1"] {
         let page = h.get(path).await.page();
         assert!(!page.source.contains("<script>"), "{path}: {}", page.source);
-        assert!(!page.source.contains("<b>"), "{path}: {}", page.source);
-        assert!(!page.source.contains("<i>"), "{path}: {}", page.source);
+        assert!(
+            !page.source.contains("<b>블로그"),
+            "{path}: {}",
+            page.source
+        );
+        assert!(
+            !page.source.contains("<i>카테고리"),
+            "{path}: {}",
+            page.source
+        );
         assert!(!page.source.contains("<img"), "{path}: {}", page.source);
     }
     let page = h.get("/posts/1").await.page();

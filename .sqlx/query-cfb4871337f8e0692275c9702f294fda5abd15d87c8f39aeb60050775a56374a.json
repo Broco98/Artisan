@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT p.number AS \"number!\", p.published_title AS \"title!\", p.published_body AS \"body!\", p.published_cover AS cover,\n                  p.published_on AS \"published_on!\", c.name AS category_name, c.number AS category_number\n           FROM posts p\n           JOIN categories c ON c.blog_id = p.blog_id AND c.id = p.published_category_id\n           WHERE p.blog_id = $1 AND p.state = 'public'\n           ORDER BY (CASE WHEN $2 THEN 1 ELSE -1 END) * (p.published_on - DATE '1970-01-01') DESC,\n                    (CASE WHEN $2 THEN 1 ELSE -1 END) * p.number DESC\n           LIMIT $3 OFFSET $4",
+  "query": "SELECT p.number AS \"number!\", p.published_title AS \"title!\", p.published_body AS \"body!\", p.published_cover AS cover,\n                  p.published_on AS \"published_on!\", c.name AS category_name\n           FROM posts p\n           JOIN categories c ON c.blog_id = p.blog_id AND c.id = p.published_category_id\n           WHERE p.blog_id = $1 AND p.state = 'public'\n           ORDER BY (CASE WHEN $2 THEN 1 ELSE -1 END) * (p.published_on - DATE '1970-01-01') DESC,\n                    (CASE WHEN $2 THEN 1 ELSE -1 END) * p.number DESC\n           LIMIT $3 OFFSET $4",
   "describe": {
     "columns": [
       {
@@ -68,17 +68,6 @@
             "name": "name"
           }
         }
-      },
-      {
-        "ordinal": 6,
-        "name": "category_number",
-        "type_info": "Int8",
-        "origin": {
-          "Table": {
-            "table": "categories",
-            "name": "number"
-          }
-        }
       }
     ],
     "parameters": {
@@ -95,9 +84,8 @@
       true,
       true,
       true,
-      false,
       false
     ]
   },
-  "hash": "5791595d5808443729b989dd61b11e057384ff0cfda9712ba4adc6897380dc00"
+  "hash": "cfb4871337f8e0692275c9702f294fda5abd15d87c8f39aeb60050775a56374a"
 }

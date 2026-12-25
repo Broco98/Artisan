@@ -1,32 +1,37 @@
 {% extends "layout.html" %}
 {% import "icons.html" as icons %}
 {% block title %}{{ title }} · {{ frame.blog_name }}{% endblock %}
-{% block top_bar_end %}<button type="button" class="btn needs-js copy-link" aria-label="링크 복사" title="링크 복사" data-copy-link="{{ link_to_copy }}">{% call icons::icon("link", 16) %}{% endcall %}<span class="copy-link-text">링크 복사</span></button>{% endblock %}
+{% block page_class %}reading{% endblock %}
 {% block content %}
-<div class="reading-bar needs-js" aria-hidden="true"><i data-reading-bar></i></div>
-<div class="post-wrap">
 <article class="post">
 <header>
-{% if let Some(url) = cover %}<img class="article-cover" src="{{ url }}" alt="">{% endif %}
-<p class="v-cat">{% for category in category_path %}{% if !loop.first %}<span aria-hidden="true">›</span>{% endif %}<a class="hover-inline" href="/categories/{{ category.number }}">{{ category.name }}</a>{% endfor %}</p>
-<h1 class="v-title">{{ title }}</h1>
-<p class="v-meta"><span>{{ frame.blog_name }}</span><i class="dot" aria-hidden="true"></i><time datetime="{{ published_on }}">{{ published_on_text }}</time><i class="dot" aria-hidden="true"></i><span>{{ reading_minutes }}분 읽기</span>{% if let Some(republished) = republished %}<i class="dot" aria-hidden="true"></i><span title="발행한 뒤 고쳐서 다시 발행한 날"><time datetime="{{ republished.date }}">{{ republished.text }}</time> 고침</span>{% endif %}</p>
+<div class="headline">
+<p class="post-meta"><span class="post-path">{% for category in category_path %}<a class="name" href="/categories/{{ category.number }}" title="{{ category.name }}">{{ category.name }}</a>{% if !loop.last %} <span aria-hidden="true">›</span> {% endif %}{% endfor %}</span> <time datetime="{{ published_on }}">{{ published_on_text }}</time> <span>{{ reading_time }} 읽기</span>{% if let Some(republished) = republished %} <span title="발행한 뒤 고쳐서 다시 발행한 날"><time datetime="{{ republished.date }}">{{ republished.text }}</time> 고침</span>{% endif %}</p>
+<button type="button" class="icon-button needs-js" aria-label="링크 복사" title="링크 복사" data-copy-link="{{ link_to_copy }}">{% call icons::icon("link", 18) %}{% endcall %}</button>
+</div>
+<h1 class="post-title{% if has_long_title() %} long{% endif %}">{{ title }}</h1>
+{% if let Some(url) = cover %}<img class="post-cover" src="{{ url }}" alt="">{% endif %}
 </header>
+{% if let Some(contents) = contents %}
+<details class="contents-fold" data-contents-fold>
+<summary>차례 <span class="count">{{ contents.folded.len() }}</span>{% call icons::icon("chevron-down", 18) %}{% endcall %}</summary>
+<nav aria-label="차례" data-contents>
+{% for section in contents.folded %}<a href="#{{ section.id }}"{% if section.indented %} class="deep"{% endif %}>{{ section.title }}</a>
+{% endfor %}</nav>
+</details>
+{% endif %}
 <div class="post-body">
 {{ safe_body_html|safe }}
 </div>
 {% if other_posts.is_some() || previous.is_some() || next.is_some() %}
 <footer class="post-end">
 {% if let Some(other) = other_posts %}
-<section class="rel">
-<div class="rel-head">
-<div class="rel-title">
-{% if !other.parents.is_empty() %}<p class="rel-kicker">{% for category in other.parents %}{% if !loop.first %}<span aria-hidden="true">›</span>{% endif %}<a href="/categories/{{ category.number }}">{{ category.name }}</a>{% endfor %}</p>{% endif %}
-<h2><a class="hover-inline" href="/categories/{{ other.category.number }}">{{ other.category.name }}</a>의 다른 글</h2>
+<section class="others">
+<div class="others-head">
+<h2><a class="name" href="/categories/{{ other.category.number }}" title="{{ other.category.name }}">{{ other.category.name }}</a><span class="rest">의 다른 글</span></h2>
+{% if let Some(count) = other.all_count %}<a class="quiet" href="/categories/{{ other.category.number }}">{{ count }}편 모두 보기</a>{% endif %}
 </div>
-{% if let Some(count) = other.all_count %}<a class="rel-all" href="/categories/{{ other.category.number }}">{{ count }}편 모두 보기{% call icons::icon("chevron-right", 14) %}{% endcall %}</a>{% endif %}
-</div>
-<ul class="rel-list">
+<ul>
 {% for post in other.posts %}
 <li><a href="/posts/{{ post.number }}"><b>{{ post.title }}</b><time datetime="{{ post.published_on }}">{{ post.published_on_text }}</time></a></li>
 {% endfor %}
@@ -34,24 +39,23 @@
 </section>
 {% endif %}
 {% if previous.is_some() || next.is_some() %}
-<nav class="pn" aria-label="이전 글과 다음 글">
-{% if let Some(post) = previous %}<a rel="prev" href="/posts/{{ post.number }}"><small>{% call icons::icon("chevron-left", 14) %}{% endcall %}이전 글</small><b>{{ post.title }}</b></a>{% else %}<span></span>{% endif %}
-{% if let Some(post) = next %}<a class="nx" rel="next" href="/posts/{{ post.number }}"><small>다음 글{% call icons::icon("chevron-right", 14) %}{% endcall %}</small><b>{{ post.title }}</b></a>{% else %}<span></span>{% endif %}
+<nav class="steps" aria-label="이전 글과 다음 글">
+{% if let Some(post) = previous %}<a rel="prev" href="/posts/{{ post.number }}"><small>이전 글</small><b>{{ post.title }}</b></a>{% endif %}
+{% if let Some(post) = next %}<a rel="next" href="/posts/{{ post.number }}"><small>다음 글</small><b>{{ post.title }}</b></a>{% endif %}
 </nav>
 {% endif %}
 </footer>
 {% endif %}
 </article>
-{% if !sections.is_empty() %}
-<aside class="toc">
-<nav class="toc-in" aria-label="차례" data-toc>
-<p class="toc-h" aria-hidden="true">차례</p>
-{% for section in sections %}
-<a href="#{{ section.id }}"{% if section.indented %} class="toc-sub"{% endif %}>{{ section.title }}</a>
-{% endfor %}
-</nav>
+{% if let Some(contents) = contents %}
+<aside class="contents">
+<nav aria-label="차례" data-contents>
+{% for section in contents.sections %}<a href="#{{ section.id }}"{% if section.indented %} class="deep"{% endif %} title="{{ section.title }}">{{ section.title }}</a>
+{% endfor %}</nav>
 </aside>
 {% endif %}
-</div>
+{% endblock %}
+{% block overlay %}
+<div class="reading-bar needs-js" aria-hidden="true"><i data-reading-bar></i></div>
 <div class="toast" role="status" aria-live="polite" data-toast></div>
 {% endblock %}

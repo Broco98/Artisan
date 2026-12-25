@@ -127,7 +127,7 @@ test('주인은 / 메뉴로 사진을 골라 글에 넣고 캡션을 달아 발�
   const reader = await browser.newContext({ ...devices['Pixel 7'], javaScriptEnabled: false })
   const readerPage = await reader.newPage()
   await readerPage.goto(new URL((await address.getAttribute('href')) ?? '', page.url()).toString())
-  await expect(readerPage.locator('img.article-cover')).toHaveAttribute('src', src)
+  await expect(readerPage.locator('img.post-cover')).toHaveAttribute('src', src)
   const published = readerPage.locator('article figure')
   await expect(published.locator('img')).toHaveAttribute('src', src)
   await expect(published.locator('img')).toHaveAttribute('width', '2560')

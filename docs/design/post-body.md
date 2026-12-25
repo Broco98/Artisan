@@ -20,25 +20,32 @@
 
 | 변수 | 쓰는 곳 | 공개 페이지(`public/theme.css`) | 글쓰기 화면(`pages/post-edit/ui/editor.css`) |
 | --- | --- | --- | --- |
-| `--body-text` | 인용 선, 표 머리 선의 바탕색 | `--fg` | `--foreground` |
-| `--body-muted` | 인용 글자, 표 머리 글자 | `--fg2` | `--muted-foreground` |
-| `--body-faint` | 목록 기호, 캡션, 코드 머리 | `--fg3` | `--muted-foreground` |
-| `--body-line` | 선, 테두리 | `--line` | `--border` |
-| `--body-soft` | 인라인 코드, 콜아웃 바탕 | `--soft` | `--muted` |
-| `--body-code-bg` | 코드 블록 바탕 | `--code` | `--muted` |
-| `--body-link` | 본문 링크 | `--accent-text` | `--primary` |
+| `--body-text` | 인용 선, 표 머리 선의 바탕색 | `--color-text` | `--foreground` |
+| `--body-muted` | 인용 글자, 표 머리 글자 | `--color-text-soft` | `--muted-foreground` |
+| `--body-faint` | 목록 기호, 캡션, 코드 머리 | `--color-text-soft` | `--muted-foreground` |
+| `--body-line` | 선, 테두리 | `--color-line` | `--border` |
+| `--body-soft` | 인라인 코드, 콜아웃 바탕 | `--color-hover` | `--muted` |
+| `--body-code-bg` | 코드 블록 바탕 | `--color-surface` | `--muted` |
+| `--body-link` | 본문 링크 | `--color-accent-text` | `--primary` |
 
 - 공개 페이지는 밝은·어두운 테마를 따르고, 관리 화면에는 밝은 테마만 있다. 관리 화면의 shadcn 변수 이름(`--accent`, `--muted`, `--border`)이 공개 페이지의 테마 변수와 이름이 겹치고 뜻이 달라서, 공개 테마 파일을 관리 화면에서 가져오지 않는다.
-- 그래서 본문 링크는 공개 페이지에서 강조색(초록), 글쓰기 화면에서 관리 화면의 기본색(거의 검정)이다. 모양(글꼴, 크기, 간격, 테두리, 둥글기)은 같다.
+- 그래서 본문 링크는 공개 페이지에서 포인트색(청자), 글쓰기 화면에서 관리 화면의 기본색(거의 검정)이다. 모양(글꼴, 크기, 간격, 테두리, 둥글기)은 같다.
 - 코드 색(`--hl-*`)은 두 화면이 같은 값이라 화면마다 나누지 않고 `packages/styles/code-highlight.css` 한 곳에 `light-dark()`로 둔다. 두 화면의 CSS가 이 파일도 같이 가져온다. 변수를 `:root`가 아니라 `.post-body`에 두는 까닭과 글쓰기 화면의 `color-scheme: light`는 [code-highlight.md](code-highlight.md)에 있다.
 
 ## 같지 않은 것
 
 - 에디터에만 있는 것(끌기 손잡이, `/` 메뉴, 고른 블록과 칸의 표시, 빈 문단의 안내, 그림 올리는 중 표시)은 `editor.css`에 둔다.
-- 공개 페이지에만 있는 것(제목 앞 `#` 고리, 코드 복사 단추)은 `public/post.css`에 둔다.
+- 공개 페이지에만 있는 것(제목 앞 `#` 고리, 코드 복사 단추, 읽는 폭, 옆으로 밀리는 표와 코드의 그늘, 표 칸 폭)은 `public/post.css`에 둔다.
 - 코드 블록의 색은 같은 변수를 쓰지만, 칠하는 도구가 서버(syntect)와 글쓰기 화면(lowlight)에서 달라 토큰을 나누는 방식이 조금 다르다([code-highlight.md](code-highlight.md)).
 - ProseMirror는 편집하려고 본문에 `white-space: break-spaces`를 건다. 그래서 같은 폭이어도 줄이 바뀌는 자리가 조금 다를 수 있다. 글꼴, 크기, 줄 간격이 같은지는 `e2e/post-page.spec.ts`가 본다.
 - 그림은 시안과 달리 넓히지 않는다(`width: 100%` 대신 `max-width: 100%`). 작은 그림이 본문 폭만큼 늘어나 흐려지지 않게 하려는 것이다([content.md](content.md)의 그림 크기 규칙).
+
+## 번호와 깊은 목록
+
+- 번호 목록의 왼쪽 여백은 번호의 자릿수(`--digits`)만큼 둔다. 여백이 고정이면 휴대폰에서 세 자리 번호의 앞이 화면 밖으로 나간다. 자릿수는 항목 수를 `:has(> li:nth-child(10))`처럼 세어 정한다. 1이 아닌 수에서 시작하는 목록은 시작 번호를 CSS로 셀 수 없어 세 자리로 본다. 2~9에서 시작하면 항목 수만 본다.
+- 네 단계보다 깊은 목록은 들여쓰기를 줄인다. 휴대폰에서 글자 자리가 남게 하려는 것이다.
+- 구분선이 이어지면 하나만 보인다.
+- 창이 720px 이하면 본문 제목을 22·19·17px로 줄인다.
 
 ## 본문 모양을 고칠 때
 

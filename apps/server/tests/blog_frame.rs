@@ -44,66 +44,26 @@ fn 사이드바(selector: &str) -> String {
 }
 
 #[sqlx::test]
-async fn 사이드바에는_어느_화면에서나_블로그_이름과_한_줄_소개와_링크가_있고_비운_것은_빠진다(
+async fn 어느_화면에서나_사이드바에는_블로그_이름이_있고_맨_아래에는_아티잔_링크가_있다(
     pool: PgPool,
 ) {
-    let mut h = Harness::with(
-        pool,
-        Setup {
-            threads_url: Some("https://www.threads.net/@broco"),
-            github_url: Some("https://github.com/broco"),
-            ..Setup::default()
-        },
-    )
-    .await;
+    let h = Harness::new(pool).await;
     let owner = h.log_in().await;
     let category = 카테고리(&h, &owner, "개발").await;
     공개_글(&h, &owner, "첫 글", &category).await;
-    let paths = ["/", "/posts/1", "/categories/1", "/posts/999"];
 
-    for path in paths {
+    for path in ["/", "/posts", "/posts/1", "/categories/1", "/posts/999"] {
         let page = h.get(path).await.page();
-        assert!(
-            page.texts(&사이드바("a[href='/']"))
-                .contains(&BLOG_NAME.to_owned()),
+        assert_eq!(
+            page.texts(&사이드바("a.who b")),
+            [BLOG_NAME],
             "{path}: {}",
             page.source
         );
-        assert_eq!(page.texts(&사이드바("p")), [BLOG_TAGLINE], "{path}");
+        assert_eq!(page.attrs(&사이드바("a.who"), "href"), ["/"], "{path}");
         assert_eq!(
-            page.attrs(&사이드바("a[aria-label='Threads']"), "href"),
-            ["https://www.threads.net/@broco"],
-            "{path}"
-        );
-        assert_eq!(
-            page.attrs(&사이드바("a[aria-label='GitHub']"), "href"),
-            ["https://github.com/broco"],
-            "{path}"
-        );
-        assert_eq!(
-            page.texts(&사이드바(
-                "a[href='https://github.com/Broco98/Artisan']"
-            )),
+            page.texts("footer a[href='https://github.com/Broco98/Artisan']"),
             ["Artisan으로 만든 블로그"],
-            "{path}"
-        );
-    }
-
-    h.restart(Setup {
-        blog_tagline: String::new(),
-        ..Setup::default()
-    })
-    .await;
-
-    for path in paths {
-        let page = h.get(path).await.page();
-        assert!(page.texts(&사이드바("p")).is_empty(), "{path}");
-        assert!(
-            page.attrs(
-                &사이드바("a[aria-label='Threads'], a[aria-label='GitHub']"),
-                "href"
-            )
-            .is_empty(),
             "{path}"
         );
     }
@@ -143,10 +103,16 @@ fn 표시(name: &str, mark: &str) -> (String, String) {
 }
 
 #[sqlx::test]
-async fn 홈_맨_위에는_휴대폰에서_보일_블로그_이름과_한_줄_소개가_있고_다른_화면에는_없다(
-    pool: PgPool,
-) {
-    let h = Harness::new(pool).await;
+async fn 한_줄_소개와_바깥_링크는_홈에만_있고_비운_것은_빠진다(pool: PgPool) {
+    let mut h = Harness::with(
+        pool,
+        Setup {
+            threads_url: Some("https://www.threads.net/@broco"),
+            github_url: Some("https://github.com/broco"),
+            ..Setup::default()
+        },
+    )
+    .await;
     let owner = h.log_in().await;
     let category = 카테고리(&h, &owner, "개발").await;
     공개_글(&h, &owner, "첫 글", &category).await;
@@ -155,11 +121,26 @@ async fn 홈_맨_위에는_휴대폰에서_보일_블로그_이름과_한_줄_�
 
     assert_eq!(home.texts("main h1"), [BLOG_NAME]);
     assert_eq!(home.texts("main h1 + p"), [BLOG_TAGLINE]);
-    for path in ["/posts/1", "/categories/1", "/posts/999"] {
+    assert_eq!(home.texts("main .links a"), ["GitHub", "Threads"]);
+    assert_eq!(
+        home.attrs("main .links a", "href"),
+        ["https://github.com/broco", "https://www.threads.net/@broco"]
+    );
+    for path in ["/posts", "/posts/1", "/categories/1", "/posts/999"] {
         let page = h.get(path).await.page();
-        let main = page.texts("main").join(" ");
-        assert!(!main.contains(BLOG_TAGLINE), "{path}: {main}");
+        assert!(!page.text().contains(BLOG_TAGLINE), "{path}");
+        assert!(page.texts(".links a").is_empty(), "{path}");
     }
+
+    h.restart(Setup {
+        blog_tagline: String::new(),
+        ..Setup::default()
+    })
+    .await;
+
+    let home = h.get("/").await.page();
+    assert!(home.texts("main .tagline").is_empty(), "{}", home.source);
+    assert!(home.texts("main .links").is_empty(), "{}", home.source);
 }
 
 #[sqlx::test]
@@ -223,18 +204,10 @@ async fn 카테고리_목록은_보고_있는_카테고리와_보고_있는_글�
 }
 
 #[sqlx::test]
-async fn 사이드바의_최근_글은_발행일_최신순_3편이고_공개_글이_없으면_그_구역이_없다(
+async fn 없는_페이지의_최근_글은_공개_글을_발행일_최신순으로_3편까지_보인다(
     pool: PgPool,
 ) {
     let h = Harness::new(pool).await;
-    for path in ["/", "/posts/1"] {
-        let page = h.get(path).await.page();
-        assert!(
-            page.texts("aside .side-recent").is_empty(),
-            "{path}: {}",
-            page.source
-        );
-    }
     let owner = h.log_in().await;
     let category = 카테고리(&h, &owner, "개발").await;
     공개_글(&h, &owner, "첫 글", &category).await;
@@ -253,20 +226,17 @@ async fn 사이드바의_최근_글은_발행일_최신순_3편이고_공개_글
         .await;
     assert_eq!(reply.status, StatusCode::OK, "{}", reply.text());
 
-    for path in ["/", "/posts/1", "/categories/1"] {
-        let page = h.get(path).await.page();
-        let recent = 사이드바("section a[href^='/posts/']");
-        assert_eq!(
-            page.texts(&recent),
-            ["같은 날 나중 낸 글", "같은 날 먼저 낸 글", "셋째 날 글"],
-            "{path}"
-        );
-        assert_eq!(
-            page.attrs(&recent, "href"),
-            ["/posts/5", "/posts/4", "/posts/3"],
-            "{path}"
-        );
-    }
+    let page = h.get("/posts/999").await.page();
+
+    let recent = "main a[href^='/posts/']";
+    assert_eq!(
+        page.texts(&format!("{recent} b")),
+        ["같은 날 나중 낸 글", "같은 날 먼저 낸 글", "셋째 날 글"]
+    );
+    assert_eq!(
+        page.attrs(recent, "href"),
+        ["/posts/5", "/posts/4", "/posts/3"]
+    );
 }
 
 #[sqlx::test]
@@ -316,59 +286,6 @@ async fn 없는_글_번호와_비공개_글은_홈으로_가는_단추와_최근
         ["/posts/3", "/posts/2"]
     );
     assert!(!page.text().contains("숨길 글"), "{}", page.source);
-}
-
-const CRUMBS: &str = "header nav[aria-label='경로']";
-
-fn 경로(page: &Page) -> (Vec<String>, Vec<String>) {
-    (
-        page.texts(&format!("{CRUMBS} a, {CRUMBS} [aria-current='page']")),
-        page.attrs(&format!("{CRUMBS} a"), "href"),
-    )
-}
-
-#[sqlx::test]
-async fn 위쪽_막대의_경로는_상위_카테고리와_하위_카테고리와_글_제목이고_카테고리는_링크다(
-    pool: PgPool,
-) {
-    let h = Harness::new(pool).await;
-    let owner = h.log_in().await;
-    let dev = 카테고리(&h, &owner, "개발").await;
-    let rust = 하위_카테고리(&h, &owner, "Rust", &dev).await;
-    공개_글(&h, &owner, "소유권 정리", &rust).await;
-    공개_글(&h, &owner, "개발 이야기", &dev).await;
-
-    assert_eq!(
-        경로(&h.get("/posts/1").await.page()),
-        (
-            vec!["개발".into(), "Rust".into(), "소유권 정리".into()],
-            vec!["/categories/1".into(), "/categories/2".into()]
-        )
-    );
-    assert_eq!(
-        경로(&h.get("/posts/2").await.page()),
-        (
-            vec!["개발".into(), "개발 이야기".into()],
-            vec!["/categories/1".into()]
-        )
-    );
-    assert_eq!(
-        경로(&h.get("/categories/2").await.page()),
-        (
-            vec!["개발".into(), "Rust".into()],
-            vec!["/categories/1".into()]
-        )
-    );
-    assert_eq!(
-        경로(&h.get("/categories/1").await.page()),
-        (vec!["개발".into()], vec![])
-    );
-    assert_eq!(
-        경로(&h.get("/posts/999").await.page()),
-        (vec!["없는 페이지".into()], vec![])
-    );
-    let home = h.get("/").await.page();
-    assert!(home.texts(CRUMBS).is_empty(), "{}", home.source);
 }
 
 fn 오래_캐시해도_된다(reply: &Reply) {

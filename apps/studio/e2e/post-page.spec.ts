@@ -122,26 +122,46 @@ test('차례에서 누른 제목은 맨 아래에서 다른 제목이 더 보여
   await wide.close()
 })
 
-test('넓은 화면에서 사이드바를 연 채로는 1360px부터, 접으면 1181px부터 차례가 보인다', async ({ page, browser, baseURL }) => {
+test('차례는 본문 칸이 넓으면(사이드바를 연 채 1264px, 접으면 1000px부터) 오른쪽에 있고, 좁으면 접혀 있다', async ({
+  page,
+  browser,
+  baseURL,
+}) => {
   const post = await publishedPost(page, '차례 폭', sectionedBody('차례 폭'))
-  const wide = await browser.newContext({ baseURL, viewport: { width: 1359, height: 900 } })
+  const wide = await browser.newContext({ baseURL, viewport: { width: 1263, height: 900 } })
   const reader = await wide.newPage()
   await reader.goto(`/posts/${post.number}`)
-  const toc = reader.getByRole('navigation', { name: '차례' })
-  await expect(toc).toBeHidden()
+  const beside = reader.locator('aside').getByRole('navigation', { name: '차례' })
+  const folded = reader.locator('[data-contents-fold]')
+  await expect(beside).toBeHidden()
+  await expect(folded).toBeVisible()
 
-  await reader.setViewportSize({ width: 1360, height: 900 })
-  await expect(toc).toBeVisible()
-  expect((await toc.boundingBox())?.width).toBeGreaterThanOrEqual(180)
+  await reader.setViewportSize({ width: 1264, height: 900 })
+  await expect(beside).toBeVisible()
+  await expect(folded).toBeHidden()
+  expect((await beside.boundingBox())?.width).toBeGreaterThanOrEqual(180)
 
-  await reader.setViewportSize({ width: 1181, height: 900 })
-  await expect(toc).toBeHidden()
+  await reader.setViewportSize({ width: 1000, height: 900 })
+  await expect(beside).toBeHidden()
   await reader.getByRole('button', { name: '사이드바 접기' }).click()
-  await expect(toc).toBeVisible()
+  await expect(beside).toBeVisible()
 
-  await reader.setViewportSize({ width: 1180, height: 900 })
-  await expect(toc).toBeHidden()
+  await reader.setViewportSize({ width: 999, height: 900 })
+  await expect(beside).toBeHidden()
   await wide.close()
+})
+
+test('휴대폰에서는 접힌 차례를 펴서 제목을 누르면 그 제목으로 가고 차례가 다시 접힌다', async ({ page }) => {
+  const post = await publishedPost(page, '접는 차례', sectionedBody('접는 차례'))
+  await page.goto(`/posts/${post.number}`)
+  const contents = page.getByRole('navigation', { name: '차례' })
+  await expect(contents).toBeHidden()
+
+  await page.locator('[data-contents-fold] summary').click()
+  await contents.getByRole('link', { name: '본론' }).click()
+
+  await expect(page.getByRole('heading', { level: 2, name: '본론' })).toBeInViewport()
+  await expect(contents).toBeHidden()
 })
 
 test('링크 복사 단추를 누르면 글 주소를 복사하고 복사했다고 알린다', async ({ page, browser, baseURL }) => {

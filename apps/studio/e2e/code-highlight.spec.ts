@@ -90,11 +90,11 @@ test('자바스크립트를 끈 브라우저에서도 Rust 코드 블록의 키�
 }) => {
   const post = await publishedPost(page, '스크립트 없는 색칠', [code('rust', RUST)])
   const expected = {
-    light: { keyword: 'rgb(207, 34, 46) normal', string: 'rgb(10, 48, 105) normal', comment: 'rgb(89, 99, 110) italic' },
+    light: { keyword: 'rgb(143, 70, 80) normal', string: 'rgb(56, 105, 90) normal', comment: 'rgb(105, 105, 100) italic' },
     dark: {
-      keyword: 'rgb(255, 123, 114) normal',
-      string: 'rgb(165, 214, 255) normal',
-      comment: 'rgb(139, 148, 158) italic',
+      keyword: 'rgb(221, 166, 171) normal',
+      string: 'rgb(163, 205, 189) normal',
+      comment: 'rgb(166, 166, 160) italic',
     },
   }
 
