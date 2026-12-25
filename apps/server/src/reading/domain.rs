@@ -19,6 +19,7 @@ pub const MAX_LOADED_PAGES: u32 = 20;
 pub const RECENT_POSTS: i64 = 3;
 pub const HOME_POSTS: i64 = 5;
 pub const OTHER_POSTS_IN_CATEGORY: i64 = 4;
+pub const MAX_SEARCH_CHARS: usize = 100;
 
 pub struct PublishedSummary {
     pub number: i64,
@@ -83,6 +84,34 @@ impl PageRange {
         let offset = i64::from(self.first - 1) * i64::from(PAGE_SIZE);
         (self.shown_posts() + 1, offset)
     }
+}
+
+pub struct SearchWords(Vec<String>);
+
+impl SearchWords {
+    pub fn new(typed: &str) -> Option<Self> {
+        let kept: String = typed
+            .trim()
+            .chars()
+            .map(|c| if c.is_control() { ' ' } else { c })
+            .take(MAX_SEARCH_CHARS)
+            .collect();
+        let words: Vec<String> = kept.split_whitespace().map(str::to_owned).collect();
+        (!words.is_empty()).then_some(Self(words))
+    }
+
+    pub fn as_slice(&self) -> &[String] {
+        &self.0
+    }
+
+    pub fn text(&self) -> String {
+        self.0.join(" ")
+    }
+}
+
+pub struct SearchResults {
+    pub page: PostCardPage,
+    pub total: i64,
 }
 
 pub struct ReaderCategory {

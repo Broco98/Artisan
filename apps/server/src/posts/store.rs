@@ -228,6 +228,7 @@ pub async fn publish(
                published_title = title,
                published_body = body,
                published_cover = cover,
+               published_search_text = search_text,
                published_category_id = category_id,
                published_at = $5
            WHERE blog_id = $1 AND id = $2

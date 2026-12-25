@@ -11,12 +11,13 @@ use axum::{
     routing::get,
 };
 use serde::Deserialize;
+use url::form_urlencoded;
 
 mod fonts;
 mod templates;
 
 use super::{
-    domain::{self, Order, PageRange, PostCardPage, PublishedSummary, ReaderCategory},
+    domain::{self, Order, PageRange, PostCardPage, PublishedSummary, ReaderCategory, SearchWords},
     usecases::{self, ReadingError},
 };
 use crate::{
@@ -28,7 +29,7 @@ use crate::{
 use templates::{
     CategoryChoice, CategoryLink, CategoryNavItem, Contents, DateText, Frame, HomePage, HomePost,
     ListLink, NotFoundPage, OtherPosts, PostLink, PostListPage, PostListView, PostPage, RecentPost,
-    WritingRecordView,
+    SearchBox, WritingRecordView,
 };
 
 pub fn router() -> Router<AppState> {
@@ -121,6 +122,7 @@ struct ListQuery {
     loaded: Option<String>,
     sort: Option<String>,
     view: Option<String>,
+    q: Option<String>,
 }
 
 struct ListParams {
@@ -128,6 +130,7 @@ struct ListParams {
     loaded: Option<u32>,
     order: Order,
     as_cards: bool,
+    search: Option<SearchWords>,
 }
 
 fn list_params(query: Result<Query<ListQuery>, QueryRejection>) -> Option<ListParams> {
@@ -149,44 +152,73 @@ fn list_params(query: Result<Query<ListQuery>, QueryRejection>) -> Option<ListPa
             Order::Newest
         },
         as_cards: query.view.as_deref() == Some("card"),
+        search: query.q.as_deref().and_then(SearchWords::new),
     })
 }
 
-fn list_href(base: &str, page: u32, order: Order, as_cards: bool) -> String {
-    let mut pairs = Vec::new();
+fn list_href(base: &str, search: Option<&str>, page: u32, order: Order, as_cards: bool) -> String {
+    let mut query = form_urlencoded::Serializer::new(String::new());
+    if let Some(search) = search {
+        query.append_pair("q", search);
+    }
     if page > 1 {
-        pairs.push(format!("page={page}"));
+        query.append_pair("page", &page.to_string());
     }
     if order == Order::Oldest {
-        pairs.push("sort=old".to_owned());
+        query.append_pair("sort", "old");
     }
     if as_cards {
-        pairs.push("view=card".to_owned());
+        query.append_pair("view", "card");
     }
-    if pairs.is_empty() {
+    let query = query.finish();
+    if query.is_empty() {
         base.to_owned()
     } else {
-        format!("{base}?{}", pairs.join("&"))
+        format!("{base}?{query}")
     }
 }
 
-struct ListScope<'a> {
-    category: Option<&'a ReaderCategory>,
-    base: String,
+enum ListScope<'a> {
+    All,
+    Category(&'a ReaderCategory),
+    Search { text: String, total: i64 },
 }
 
 impl<'a> ListScope<'a> {
-    fn all() -> Self {
-        Self {
-            category: None,
-            base: ALL_POSTS.to_owned(),
+    fn category(&self) -> Option<&'a ReaderCategory> {
+        match self {
+            Self::Category(category) => Some(category),
+            Self::All | Self::Search { .. } => None,
         }
     }
 
-    fn category(category: &'a ReaderCategory) -> Self {
-        Self {
-            category: Some(category),
-            base: category_href(category),
+    fn search(&self) -> Option<&str> {
+        match self {
+            Self::Search { text, .. } => Some(text),
+            Self::All | Self::Category(_) => None,
+        }
+    }
+
+    fn name(&self) -> &str {
+        match self {
+            Self::All => "전체 글",
+            Self::Category(category) => &category.name,
+            Self::Search { .. } => "검색 결과",
+        }
+    }
+
+    fn base(&self) -> String {
+        match self {
+            Self::Category(category) => category_href(category),
+            Self::All | Self::Search { .. } => ALL_POSTS.to_owned(),
+        }
+    }
+
+    fn total(&self, categories: &[ReaderCategory]) -> i64 {
+        match self {
+            Self::All => domain::total_posts(categories),
+            Self::Category(category) => category.post_count,
+            Self::Search { total, .. } => *total,
         }
     }
 }
@@ -204,23 +236,20 @@ fn list_view(
     range: &PageRange,
     page: PostCardPage,
 ) -> PostListView {
-    let href = |page, order, as_cards| list_href(&scope.base, page, order, as_cards);
+    let base = scope.base();
+    let href = |page, order, as_cards| list_href(&base, scope.search(), page, order, as_cards);
     PostListView {
-        name: scope
-            .category
-            .map_or("전체 글", |category| &category.name)
-            .to_owned(),
+        name: scope.name().to_owned(),
+        search_box: search_box(scope, categories, params),
         above: list_above(scope, categories, params),
         choices: category_choices(scope, categories, params),
         years: templates::post_years(page.cards),
         shows_category: scope
-            .category
+            .category()
             .is_none_or(|category| !category.children.is_empty()),
         as_cards: params.as_cards,
         oldest_first: params.order == Order::Oldest,
-        total: scope
-            .category
-            .map_or_else(|| domain::total_posts(categories), |c| c.post_count),
+        total: scope.total(categories),
         first_page: range.first,
         last_page: range.last,
         more_href: page
@@ -233,19 +262,37 @@ fn list_view(
     }
 }
 
+fn search_box(
+    scope: &ListScope<'_>,
+    categories: &[ReaderCategory],
+    params: &ListParams,
+) -> Option<SearchBox> {
+    if scope.category().is_some() || domain::total_posts(categories) == 0 {
+        return None;
+    }
+    Some(SearchBox {
+        action: ALL_POSTS,
+        text: scope.search().unwrap_or_default().to_owned(),
+        max_chars: domain::MAX_SEARCH_CHARS,
+        clear_href: scope
+            .search()
+            .map(|_| list_href(ALL_POSTS, None, 1, params.order, params.as_cards)),
+    })
+}
+
 fn list_above(
     scope: &ListScope<'_>,
     categories: &[ReaderCategory],
     params: &ListParams,
 ) -> Option<ListLink> {
-    let path = domain::category_path(categories, scope.category?.number);
+    let path = domain::category_path(categories, scope.category()?.number);
     let (name, base) = match path.split_last()?.1.last() {
         Some(parent) => (parent.name.clone(), category_href(parent)),
         None => ("전체 글".to_owned(), ALL_POSTS.to_owned()),
     };
     Some(ListLink {
         name,
-        href: list_href(&base, 1, params.order, params.as_cards),
+        href: list_href(&base, None, 1, params.order, params.as_cards),
     })
 }
 
@@ -254,7 +301,10 @@ fn category_choices(
     categories: &[ReaderCategory],
     params: &ListParams,
 ) -> Vec<CategoryChoice> {
-    let current = scope.category.map(|category| category.number);
+    if scope.search().is_some() {
+        return Vec::new();
+    }
+    let current = scope.category().map(|category| category.number);
     let top = current.and_then(|number| {
         domain::category_path(categories, number)
             .first()
@@ -268,7 +318,7 @@ fn category_choices(
     let choice = |name: &str, post_count, base: &str, current| CategoryChoice {
         name: name.to_owned(),
         post_count,
-        href: list_href(base, 1, params.order, params.as_cards),
+        href: list_href(base, None, 1, params.order, params.as_cards),
         current,
     };
     let everything = match top {
@@ -414,13 +464,27 @@ async fn all_posts(
         let params = list_params(query).ok_or(PageError::NotFound)?;
         let range = PageRange::new(params.page, params.loaded);
         let categories = usecases::categories(&state.pool, blog).await?;
-        let found = usecases::all_posts(&state.pool, blog, params.order, &range).await?;
+        let (scope, found) = match &params.search {
+            Some(words) => {
+                let results =
+                    usecases::search_posts(&state.pool, blog, words, params.order, &range).await?;
+                let scope = ListScope::Search {
+                    text: words.text(),
+                    total: results.total,
+                };
+                (scope, results.page)
+            }
+            None => (
+                ListScope::All,
+                usecases::all_posts(&state.pool, blog, params.order, &range).await?,
+            ),
+        };
         if found.cards.is_empty() && params.page > 1 {
             return Err(PageError::NotFound);
         }
         Ok(PostListPage {
             frame: frame(&state, blog, &categories, Place::AllPosts).await?,
-            list: list_view(&ListScope::all(), &categories, &params, &range, found),
+            list: list_view(&scope, &categories, &params, &range, found),
         }
         .render()?)
     }
@@ -543,7 +607,7 @@ async fn category(
         if found.cards.is_empty() {
             return Err(PageError::NotFound);
         }
-        let scope = ListScope::category(category);
+        let scope = ListScope::Category(category);
         Ok(PostListPage {
             frame: frame(&state, blog, &categories, Place::Category { number }).await?,
             list: list_view(&scope, &categories, &params, &range, found),

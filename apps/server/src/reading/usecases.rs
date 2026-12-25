@@ -7,7 +7,8 @@ use super::{
     domain::{
         self, BlogInfo, HOME_POSTS, OTHER_POSTS_IN_CATEGORY, Order, PageRange, PostCardPage,
         PostEnd, PublishedCard, PublishedPost, PublishedSummary, RECENT_POSTS, ReaderCategory,
-        UnreadablePublicBody, UnreadablePublishedBody, WritingRecordYear,
+        SearchResults, SearchWords, UnreadablePublicBody, UnreadablePublishedBody,
+        WritingRecordYear,
     },
     store,
 };
@@ -61,6 +62,30 @@ pub async fn category_posts(
     )
     .await?;
     Ok(domain::card_page(cards, range)?)
+}
+
+pub async fn search_posts(
+    pool: &PgPool,
+    blog: BlogId,
+    words: &SearchWords,
+    order: Order,
+    range: &PageRange,
+) -> Result<SearchResults, ReadingError> {
+    let (limit, offset) = range.limit_and_offset();
+    let total = store::public_count_with_words(pool, blog, words.as_slice()).await?;
+    let cards = store::published_cards_with_words(
+        pool,
+        blog,
+        words.as_slice(),
+        order.newest_first(),
+        limit,
+        offset,
+    )
+    .await?;
+    Ok(SearchResults {
+        page: domain::card_page(cards, range)?,
+        total,
+    })
 }
 
 pub async fn home_posts(pool: &PgPool, blog: BlogId) -> sqlx::Result<Vec<PublishedCard>> {

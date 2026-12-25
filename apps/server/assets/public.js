@@ -195,6 +195,7 @@
         else url.searchParams.delete('view')
         link.href = `${url.pathname}${url.search}`
       }
+      for (const field of document.querySelectorAll('[data-view-field]')) field.disabled = view !== 'card'
     },
     ready() {
       const links = document.querySelectorAll('[data-view-link]')
@@ -222,16 +223,18 @@
     busy: false,
     observer: null,
     state() {
-      const { sort, first, loaded } = postList.list.dataset
-      return { sort, first: Number(first), loaded: Number(loaded) }
+      const { searchText, sort, first, loaded } = postList.list.dataset
+      return { searchText, sort, first: Number(first), loaded: Number(loaded) }
     },
-    address(page, { sort, loaded }) {
-      const pairs = []
-      if (page > 1) pairs.push(`page=${page}`)
-      if (sort === 'old') pairs.push('sort=old')
-      if (postView.current() === 'card') pairs.push('view=card')
-      if (loaded > page) pairs.push(`loaded=${loaded}`)
-      return pairs.length ? `${window.location.pathname}?${pairs.join('&')}` : window.location.pathname
+    address(page, { searchText, sort, loaded }) {
+      const query = new URLSearchParams()
+      if (searchText) query.set('q', searchText)
+      if (page > 1) query.set('page', page)
+      if (sort === 'old') query.set('sort', 'old')
+      if (postView.current() === 'card') query.set('view', 'card')
+      if (loaded > page) query.set('loaded', loaded)
+      const pairs = query.toString()
+      return pairs ? `${window.location.pathname}?${pairs}` : window.location.pathname
     },
     remember() {
       const state = postList.state()

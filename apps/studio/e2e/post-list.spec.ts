@@ -178,3 +178,52 @@ test('자바스크립트를 끈 브라우저에서는 더 보기로 다음 20편
   await expect(reader.locator('html')).toHaveAttribute('data-post-view', 'card')
   await noScript.close()
 })
+
+test('검색한 글도 스크롤하면 이어 붙고, 카드 보기와 정렬을 바꾸거나 다시 검색해도 이어진다', async ({ page }) => {
+  await publishMany(page, '찾을 낱말', 25)
+  await publishMany(page, '다른 것', 1)
+  await page.goto('/posts')
+  const search = page.getByRole('searchbox', { name: '글 검색' })
+  await search.fill('찾을 본문')
+  await search.press('Enter')
+
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('검색 결과')
+  await expect(search).toHaveValue('찾을 본문')
+  expect(await total(page)).toBe(25)
+  await scrollToEnd(page)
+  await expect(items(page)).toHaveCount(25)
+  await expect(page.getByText('25편을 모두 봤어요')).toBeVisible()
+  expect(new URL(page.url()).searchParams.get('q')).toBe('찾을 본문')
+  await page.reload()
+  await expect(items(page)).toHaveCount(25)
+
+  await page.getByRole('link', { name: '카드로 보기' }).click()
+  await page.getByRole('link', { name: '최신순' }).click()
+  await expect(items(page).first().getByRole('heading')).toHaveText('찾을 낱말 1')
+  await search.fill('찾을 낱말 25')
+  await search.press('Enter')
+  await expect(items(page).first().getByRole('heading')).toHaveText('찾을 낱말 25')
+  await expect(page).toHaveURL(/sort=old&view=card/)
+
+  await page.getByRole('link', { name: '검색 지우기' }).click()
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('전체 글')
+  await expect(search).toHaveValue('')
+  await expect(page).toHaveURL(/\/posts\?sort=old&view=card$/)
+})
+
+test('자바스크립트를 끈 휴대폰에서도 검색하고, 맞는 글이 없으면 없다고 알린다', async ({ page, browser, baseURL }) => {
+  await publishMany(page, '스크립트 없이 검색', 1)
+  const noScript = await browser.newContext({ ...devices['Pixel 7'], baseURL, javaScriptEnabled: false })
+  const reader = await noScript.newPage()
+  await reader.goto('/posts')
+  const search = reader.getByRole('searchbox', { name: '글 검색' })
+
+  await search.fill('스크립트 없이 검색')
+  await search.press('Enter')
+  await expect(items(reader)).toHaveCount(1)
+  await search.fill('어디에도 없는 낱말')
+  await search.press('Enter')
+
+  await expect(reader.getByText('‘어디에도 없는 낱말’에 맞는 글이 없어요.')).toBeVisible()
+  await noScript.close()
+})

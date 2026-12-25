@@ -328,8 +328,16 @@ pub struct CategoryChoice {
     pub current: bool,
 }
 
+pub struct SearchBox {
+    pub action: &'static str,
+    pub text: String,
+    pub max_chars: usize,
+    pub clear_href: Option<String>,
+}
+
 pub struct PostListView {
     pub name: String,
+    pub search_box: Option<SearchBox>,
     pub above: Option<ListLink>,
     pub choices: Vec<CategoryChoice>,
     pub years: Vec<PostYear>,
@@ -349,6 +357,13 @@ pub struct PostListView {
 impl PostListView {
     pub fn view_name(&self) -> &'static str {
         if self.as_cards { "card" } else { "list" }
+    }
+
+    pub fn searched_text(&self) -> Option<&str> {
+        self.search_box
+            .as_ref()
+            .filter(|search| search.clear_href.is_some())
+            .map(|search| search.text.as_str())
     }
 
     pub fn sort_name(&self) -> &'static str {
