@@ -1,6 +1,6 @@
-import { MutationCache, QueryCache, QueryClient } from '@tanstack/react-query'
+import { QueryCache, QueryClient } from '@tanstack/react-query'
 import { Outlet, createRootRouteWithContext, createRoute, createRouter, redirect } from '@tanstack/react-router'
-import { meQuery } from '@/entities/owner'
+import { meQuery, passwordSetupStatus, resumeSession } from '@/entities/owner'
 import { CardEditPage } from '@/pages/card-edit'
 import { CardsPage, cardsSearch } from '@/pages/cards'
 import { OwnerLayout } from './layout/owner-layout'
@@ -9,22 +9,19 @@ import { LoginPage } from '@/pages/login'
 import { PostEditPage } from '@/pages/post-edit'
 import { PostsPage } from '@/pages/posts'
 import { SettingsPage } from '@/pages/settings'
-import { isUnauthorized } from '@/shared/api'
+import { SetupPage } from '@/pages/setup'
+import { isUnauthorized, type Me } from '@/shared/api'
 
 export interface RouterContext {
   queryClient: QueryClient
 }
 
-function recheckLoginWhenSessionEnds(error: unknown, queryKey?: readonly unknown[]) {
-  const isLoginCheckItself = queryKey?.[0] === meQuery.queryKey[0]
-  if (!isUnauthorized(error) || isLoginCheckItself) return
-  queryClient.removeQueries({ queryKey: meQuery.queryKey })
-  void router.invalidate()
-}
-
 export const queryClient = new QueryClient({
-  queryCache: new QueryCache({ onError: (error, query) => recheckLoginWhenSessionEnds(error, query.queryKey) }),
-  mutationCache: new MutationCache({ onError: (error) => recheckLoginWhenSessionEnds(error) }),
+  queryCache: new QueryCache({
+    onSuccess: (data, query) => {
+      if (query.queryKey[0] === meQuery.queryKey[0]) resumeSession(queryClient, data as Me)
+    },
+  }),
 })
 
 const rootRoute = createRootRouteWithContext<RouterContext>()({
@@ -34,7 +31,17 @@ const rootRoute = createRootRouteWithContext<RouterContext>()({
 export const loginRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: 'login',
+  beforeLoad: async () => {
+    const setup = await passwordSetupStatus().catch(() => null)
+    if (setup?.registered === false) throw redirect({ to: '/setup' })
+  },
   component: LoginPage,
+})
+
+export const setupRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: 'setup',
+  component: SetupPage,
 })
 
 export const ownerRoute = createRoute({
@@ -108,6 +115,7 @@ export const postEditRoute = createRoute({
 
 const routeTree = rootRoute.addChildren([
   loginRoute,
+  setupRoute,
   ownerRoute.addChildren([
     menuRoute,
     settingsRoute,

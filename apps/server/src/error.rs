@@ -19,6 +19,8 @@ pub enum ErrorCode {
     ImageTooLarge,
     ImageTypeNotAllowed,
     TooManyAttempts,
+    WrongPassword,
+    SetupLinkInvalid,
     Internal,
 }
 

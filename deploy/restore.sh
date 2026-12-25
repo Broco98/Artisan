@@ -29,8 +29,15 @@ docker compose exec -T db dropdb --username artisan --if-exists --force artisan
 docker compose exec -T db createdb --username artisan artisan
 docker compose exec -T db pg_restore --username artisan --dbname artisan --no-owner --exit-on-error <"$src/db.dump"
 
+docker compose exec -T db psql --username artisan --dbname artisan --quiet --set ON_ERROR_STOP=1 <<'SQL'
+DELETE FROM sessions;
+SELECT 'DELETE FROM password_setups' WHERE to_regclass('password_setups') IS NOT NULL \gexec
+SQL
+
 docker compose run --rm --no-deps -T artisan \
     sh -c 'find /data/media -mindepth 1 -delete && tar -C /data/media -xf -' <"$src/media.tar"
 
 docker compose up -d
 echo "되살렸다: $src"
+echo "비밀번호는 백업할 때의 것으로 돌아갔고, 모든 기기가 로그아웃됐다."
+echo "그 비밀번호를 모르면: docker compose exec artisan artisan reset-password"

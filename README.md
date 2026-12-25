@@ -21,7 +21,7 @@ mkdir artisan && cd artisan
 for f in compose.yml Caddyfile .env.example backup.sh restore.sh; do curl -fsSLO "https://raw.githubusercontent.com/Broco98/Artisan/main/deploy/$f"; done && chmod +x backup.sh restore.sh
 ```
 
-설정 파일을 만들고 [아래 표](#설정)를 보며 `ARTISAN_DOMAIN`, `ARTISAN_PASSWORD`, `POSTGRES_PASSWORD`를 채운다. 비밀번호가 들어가므로 나만 읽게 둔다.
+설정 파일을 만들고 [아래 표](#설정)를 보며 `ARTISAN_DOMAIN`과 `POSTGRES_PASSWORD`를 채운다. DB 비밀번호가 들어가므로 나만 읽게 둔다.
 
 ```bash
 cp .env.example .env && chmod 600 .env
@@ -33,7 +33,13 @@ cp .env.example .env && chmod 600 .env
 docker compose up -d
 ```
 
-`https://<도메인>/admin`에서 `ARTISAN_PASSWORD`로 로그인해 글을 쓴다.
+서버 기록에서 비밀번호를 정하는 링크를 찾는다.
+
+```bash
+docker compose logs artisan
+```
+
+`https://<도메인>/admin/setup#code=…` 모양의 링크를 열어 비밀번호를 정하면 바로 글을 쓸 수 있다. 링크는 한 번만, 24시간 동안 쓸 수 있다. 시간이 지났으면 `docker compose restart artisan`으로 새 링크를 받는다. 서버를 다시 띄웠다면 가장 마지막 링크를 연다. 링크가 열리지 않으면 도메인의 A 레코드가 이 서버를 가리키는지, 80·443 포트가 열려 있는지 본다.
 
 서버에 올리기 전에 내 컴퓨터에서 써 보려면 `ARTISAN_DOMAIN=localhost`로 두고 `https://localhost`를 연다. 인증서가 Caddy 자체 인증서라 브라우저가 경고를 띄운다.
 
@@ -44,7 +50,6 @@ docker compose up -d
 | 설정 | 용도와 주의할 점 |
 | --- | --- |
 | `ARTISAN_DOMAIN` | 블로그의 도메인. DNS의 A 레코드가 이 서버를 가리켜야 Caddy가 인증서를 받는다. |
-| `ARTISAN_PASSWORD` | 주인 비밀번호. 바꾸고 다시 띄우면 모든 기기가 로그아웃된다. |
 | `POSTGRES_PASSWORD` | DB 비밀번호. DB 주소 안에 들어가므로 영문과 숫자만 쓴다. `openssl rand -hex 24`로 만든다. DB는 처음 만들 때의 비밀번호를 계속 쓰므로, 처음 띄운 뒤에는 바꾸지 않는다. |
 | `ARTISAN_BLOG_NAME`, `ARTISAN_BLOG_DESCRIPTION` | 블로그 이름과 소개. 서버가 뜰 때마다 블로그에 다시 맞춘다. |
 | `ARTISAN_BLOG_TAGLINE`, `ARTISAN_THREADS_URL`, `ARTISAN_GITHUB_URL` | 한 줄 소개와 링크. 비우면 숨긴다. 링크는 `http://`나 `https://`로 시작한다. |
@@ -57,6 +62,16 @@ docker compose up -d
 | `ARTISAN_HTTP_PORT`, `ARTISAN_HTTPS_PORT` | `80`, `443` | 이 서버의 80, 443을 다른 것이 쓸 때 바꾼다. 인증서를 받으려면 바깥에서는 80, 443으로 들어와야 한다. |
 | `RUST_LOG` | `artisan=info,tower_http=info` | 서버 기록의 자세함. |
 
+## 비밀번호
+
+관리 화면의 설정에서 바꾼다. 바꾼 기기만 남고 다른 기기는 모두 로그아웃된다.
+
+잊었으면 서버의 설치 폴더에서 아래 명령을 실행하고, 나온 링크를 열어 새로 정한다. 새로 정할 때까지는 기존 비밀번호를 그대로 쓴다.
+
+```bash
+docker compose exec artisan artisan reset-password
+```
+
 ## 업데이트
 
 먼저 백업하고, 새 이미지를 받아 다시 띄운다. 서버가 뜨면서 DB 마이그레이션을 알아서 돌린다.
@@ -67,13 +82,15 @@ docker compose up -d
 
 ## 백업과 복원
 
-`./backup.sh`가 DB(`db.dump`)와 그림(`media.tar`)을 `backups/artisan-<시각>/`에 남긴다. 서버가 떠 있을 때 부른다. 다른 디스크에 두려면 폴더를 준다(`./backup.sh /mnt/backup`). `.env`에는 비밀번호가 있어 백업에 담지 않으므로 따로 안전한 곳에 둔다.
+`./backup.sh`가 DB(`db.dump`)와 그림(`media.tar`)을 `backups/artisan-<시각>/`에 남긴다. 서버가 떠 있을 때 부른다. 다른 디스크에 두려면 폴더를 준다(`./backup.sh /mnt/backup`). `.env`에는 DB 비밀번호가 있어 백업에 담지 않으므로 따로 안전한 곳에 둔다.
 
 되살릴 때는 백업 폴더를 준다. 지금의 DB와 그림을 지우고 바꾸므로 `yes`를 쳐야 진행한다.
 
 ```bash
 ./restore.sh backups/artisan-20261216-040000
 ```
+
+로그인 비밀번호도 백업할 때의 것으로 돌아가고, 모든 기기가 로그아웃된다.
 
 새 서버로 옮길 때는 새 서버에 위 설치를 마친 뒤(같은 `.env`를 쓴다) 백업 폴더를 복사해 `./restore.sh`를 부른다.
 

@@ -2,11 +2,12 @@
 
 ## 로컬에서 실행하기
 
-저장소 루트에서 [.env.example](../../.env.example)을 `.env`로 복사하고 `ARTISAN_PASSWORD`를 바꾼다. 기존 `.env`가 있으면 필요한 값만 고친다. 비밀번호가 담긴 `.env`는 커밋하지 않는다.
+저장소 루트에서 [.env.example](../../.env.example)을 `.env`로 복사한다. 기존 `.env`가 있으면 필요한 값만 고친다. DB 비밀번호가 담기는 `.env`는 커밋하지 않는다.
 
 1. `docker compose -p artisan up -d --wait`로 PostgreSQL을 띄운다.
 2. `pnpm install --frozen-lockfile`로 의존성을 설치하고 `pnpm -C apps/studio build`로 관리 화면을 빌드한다.
 3. `cargo run -p artisan`으로 서버를 띄운다. 기본 주소는 [블로그](http://localhost:3000/)와 [관리 화면](http://localhost:3000/admin/)이다.
+4. 새 DB라면 터미널에 나온 `/admin/setup#code=…` 링크를 열어 비밀번호를 정한다. 잊었으면 `cargo run -p artisan -- reset-password`로 새 링크를 받는다. 이미 비밀번호가 있는 DB는 그 비밀번호를 계속 쓴다.
 
 관리 화면을 수정하는 동안에는 별도 터미널에서 `pnpm -C apps/studio dev`를 실행한다. 개발 서버가 API와 그림 요청을 전달하는 방식은 [API 설계](api.md)에 있다.
 
@@ -16,12 +17,11 @@
 
 | 설정 | 용도와 주의할 점 |
 | --- | --- |
-| `ARTISAN_PASSWORD` | 주인 비밀번호. DB에는 Argon2id 해시만 남긴다. 비밀번호를 바꾸고 서버를 다시 띄우면 기존 세션이 모두 끝난다. |
 | `ARTISAN_BLOG_NAME`, `ARTISAN_BLOG_DESCRIPTION` | 블로그 이름과 블로그 소개. 서버가 뜰 때마다 설정값을 블로그에 반영한다. |
 | `ARTISAN_BLOG_TAGLINE`, `ARTISAN_THREADS_URL`, `ARTISAN_GITHUB_URL` | 사이드바의 한 줄 소개와 링크. 비우면 숨긴다. 링크는 HTTP 또는 HTTPS 주소를 쓴다. |
 | `DATABASE_URL` | PostgreSQL 접속 주소. 예시의 사용자와 비밀번호는 로컬 개발 전용이다. |
 | `ARTISAN_MEDIA_DIR` | 업로드한 그림을 보관할 폴더. 기본값은 `media`다. |
-| `ARTISAN_PUBLIC_URL` | 독자가 사용하는 주소. HTTPS면 세션 쿠키에 `Secure`를 붙인다. |
+| `ARTISAN_PUBLIC_URL` | 독자가 사용하는 주소. 비밀번호를 정하는 링크도 이 주소로 만든다. HTTPS면 세션 쿠키에 `Secure`를 붙인다. |
 | `ARTISAN_LISTEN` | 서버가 연결을 받을 IP와 포트. 기본값은 `127.0.0.1:3000`이다. |
 | `ARTISAN_TRUSTED_PROXIES` | 리버스 프록시의 IP나 IP 범위. 쉼표로 나눈다. 여기서 온 요청만 `X-Forwarded-For`로 독자 IP를 읽어 [로그인 시도](login-and-sessions.md#로그인-시도-제한)를 센다. 비우면 연결한 쪽 IP로 센다. |
 | `ARTISAN_ADMIN_DIR` | 서버가 `/admin/`에서 제공할 관리 화면의 빌드 결과. 기본값은 `apps/studio/dist`다. |

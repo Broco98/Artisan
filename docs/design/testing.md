@@ -11,11 +11,14 @@
 - `apps/server/tests/fixtures/all-blocks.json`은 글쓰기 화면이 지원하는 모든 블록과 글자 서식을 Tiptap이 내놓는 모양 그대로 담는다. 블록을 더하면 이 파일에도 더한다.
 - `public_pages.rs`의 `ALL_BLOCKS_HTML`은 손으로 적은 기대값이다. 렌더 결과를 그대로 복사해 맞추지 않는다.
 - 그림 픽스처의 그림 주소 파일 이름은 그 파일 내용의 SHA-256(`shasum -a 256`)이다. 픽스처 그림을 바꾸면 `images.rs`의 `OWNERSHIP_PNG_SHA256_URL`, `all-blocks.json`, `ALL_BLOCKS_HTML`을 함께 고친다.
+- `Harness::new`는 서버가 준 링크로 비밀번호를 등록한 상태로 시작한다. 등록하기 전의 서버는 `Harness::before_password`로 띄운다.
 - `startup.rs`만 실행 파일을 띄운다. 테스트의 환경 변수를 물려주지 않고, `.env.example`을 복사한 뒤 DB 주소와 듣는 주소만 환경 변수로 덮는다. 서버는 환경 변수를 `.env`보다 먼저 본다.
 
 ## E2E
 
 - 모든 spec이 webServer 하나와 DB 하나를 같이 쓰므로 워커를 하나로 둔다. 다른 spec이 만든 카드와 글이 같은 DB에 남으므로, 개수를 세는 테스트는 실행마다 다른 표식을 제목과 태그에 붙이고(`thisRun`), 고정 시각도 다른 spec의 카드와 겹치지 않게 고른다.
+- `first-password` 프로젝트(`first-password.setup.ts`)가 서버 출력에서 링크를 읽어 비밀번호를 정하고, 나머지 spec은 이것에 기댄다. spec 하나만 골라 돌려도 먼저 돈다. `start-server.sh`가 서버 출력을 `ARTISAN_E2E_SERVER_OUTPUT` 파일에도 남긴다.
+- 비밀번호를 바꾸는 spec은 끝날 때 `restoreE2ePassword`로 되돌린다. 중간에 실패해도 다음 spec이 로그인할 수 있다. 모든 spec이 한 IP로 로그인하므로, 틀린 비밀번호는 전체를 합쳐 15분에 네 번까지만 보낸다.
 - Playwright는 설정 파일을 워커 프로세스마다 다시 읽는다. 그래서 무작위로 고른 포트와 DB 이름을 `process.env`에 넣어, 워커와 webServer(`start-server.sh`)와 globalTeardown이 같은 값을 물려받게 한다. 지역 상수로만 두면 워커마다 포트가 달라진다.
 - globalTeardown은 webServer를 멈추기 전에 돈다(Playwright 1.65). 그래서 E2E DB를 지울 때 서버가 아직 붙어 있어 `dropdb --force`로 끊고 지운다.
 - 링크 미리보기 E2E는 `link-previews.spec.ts`가 `ARTISAN_E2E_PAGES_PORT`(E2E 포트 + 8000)에 가짜 바깥 페이지를 띄운다. 서버는 `e2e` 기능으로 빌드해, `ARTISAN_LINK_PREVIEW_ALLOW_PRIVATE`에 적은 그 주소에서만 사설 주소의 페이지를 가져온다.

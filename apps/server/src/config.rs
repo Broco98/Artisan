@@ -9,7 +9,6 @@ use crate::clock::Clock;
 pub struct Config {
     pub pool: PgPool,
     pub clock: Arc<dyn Clock>,
-    pub owner_password: String,
     pub blog_name: String,
     pub blog_description: String,
     pub blog_tagline: String,

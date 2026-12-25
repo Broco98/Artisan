@@ -9,7 +9,6 @@ services:
         condition: service_healthy
     environment:
       DATABASE_URL: postgres://artisan:${POSTGRES_PASSWORD:?.env에 POSTGRES_PASSWORD를 적는다}@db:5432/artisan
-      ARTISAN_PASSWORD: ${ARTISAN_PASSWORD:?.env에 ARTISAN_PASSWORD를 적는다}
       ARTISAN_BLOG_NAME: ${ARTISAN_BLOG_NAME:?.env에 ARTISAN_BLOG_NAME을 적는다}
       ARTISAN_BLOG_DESCRIPTION: ${ARTISAN_BLOG_DESCRIPTION:-}
       ARTISAN_BLOG_TAGLINE: ${ARTISAN_BLOG_TAGLINE:-}

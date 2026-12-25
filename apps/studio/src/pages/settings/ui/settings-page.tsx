@@ -15,6 +15,7 @@ import {
   AlertDialogTrigger,
 } from '@/shared/ui/alert-dialog'
 import { Button } from '@/shared/ui/button'
+import { ChangePassword } from './change-password'
 
 export function SettingsPage() {
   const { t } = useTranslation()
@@ -24,8 +25,8 @@ export function SettingsPage() {
   const logout = useMutation({
     mutationFn: logOutEverywhere,
     onSuccess: async () => {
-      queryClient.clear()
       await navigate({ to: '/login' })
+      queryClient.clear()
     },
   })
 
@@ -39,6 +40,8 @@ export function SettingsPage() {
         </Link>
         <h1 className="text-xl font-semibold">{t('settings.title')}</h1>
       </header>
+
+      <ChangePassword />
 
       <section className="flex flex-col gap-3">
         <h2 className="font-medium">{t('settings.devices')}</h2>
@@ -69,7 +72,6 @@ export function SettingsPage() {
             {message}
           </p>
         )}
-        <p className="text-sm break-keep text-muted-foreground">{t('settings.passwordHelp')}</p>
       </section>
     </main>
   )

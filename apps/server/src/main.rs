@@ -2,8 +2,9 @@ use std::{env, net::SocketAddr, path::PathBuf, sync::Arc};
 
 use anyhow::Context;
 use artisan::{Config, clock::SystemClock, config::WebAddress};
-use sqlx::postgres::PgPoolOptions;
+use sqlx::{PgPool, postgres::PgPoolOptions};
 use tracing_subscriber::EnvFilter;
+use url::Url;
 
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
@@ -15,14 +16,41 @@ async fn main() -> anyhow::Result<()> {
         )
         .init();
 
-    let link_preview = link_preview_config()?;
-    let threads_url = optional_web_address("ARTISAN_THREADS_URL")?;
-    let github_url = optional_web_address("ARTISAN_GITHUB_URL")?;
-    let pool = PgPoolOptions::new()
+    match env::args().nth(1).as_deref() {
+        None => serve().await,
+        Some("reset-password") => reset_password().await,
+        Some(other) => {
+            anyhow::bail!("모르는 명령: {other}. 쓰는 법: artisan 또는 artisan reset-password")
+        }
+    }
+}
+
+async fn reset_password() -> anyhow::Result<()> {
+    let link = artisan::reset_password(&connect().await?, &SystemClock, &public_url()?).await?;
+    println!("24시간 안에 아래 링크를 열어 새 비밀번호를 정한다. 그때까지는 지금 비밀번호를 쓴다.");
+    println!("{link}");
+    Ok(())
+}
+
+async fn connect() -> anyhow::Result<PgPool> {
+    PgPoolOptions::new()
         .max_connections(10)
         .connect(&required("DATABASE_URL")?)
         .await
-        .context("DATABASE_URL의 DB에 붙지 못했다")?;
+        .context("DATABASE_URL의 DB에 붙지 못했다")
+}
+
+fn public_url() -> anyhow::Result<Url> {
+    optional("ARTISAN_PUBLIC_URL", "http://localhost:3000")
+        .parse()
+        .context("ARTISAN_PUBLIC_URL은 http(s) 주소여야 한다")
+}
+
+async fn serve() -> anyhow::Result<()> {
+    let link_preview = link_preview_config()?;
+    let threads_url = optional_web_address("ARTISAN_THREADS_URL")?;
+    let github_url = optional_web_address("ARTISAN_GITHUB_URL")?;
+    let pool = connect().await?;
     let media_dir = PathBuf::from(optional("ARTISAN_MEDIA_DIR", "media"));
     tokio::fs::create_dir_all(&media_dir)
         .await
@@ -30,15 +58,12 @@ async fn main() -> anyhow::Result<()> {
     let config = Config {
         pool,
         clock: Arc::new(SystemClock),
-        owner_password: required("ARTISAN_PASSWORD")?,
         blog_name: required("ARTISAN_BLOG_NAME")?,
         blog_description: optional("ARTISAN_BLOG_DESCRIPTION", ""),
         blog_tagline: optional("ARTISAN_BLOG_TAGLINE", ""),
         threads_url,
         github_url,
-        public_url: optional("ARTISAN_PUBLIC_URL", "http://localhost:3000")
-            .parse()
-            .context("ARTISAN_PUBLIC_URL은 http(s) 주소여야 한다")?,
+        public_url: public_url()?,
         media_dir,
         admin_dir: PathBuf::from(optional("ARTISAN_ADMIN_DIR", "apps/studio/dist")),
         link_preview,
@@ -55,9 +80,14 @@ async fn main() -> anyhow::Result<()> {
         .await
         .with_context(|| format!("{listen}에 붙지 못했다"))?;
     tracing::info!("Artisan이 http://{listen} 에서 돈다");
+    if let Some(link) = app.password_setup_link {
+        println!("아직 비밀번호가 없다. 24시간 안에 아래 링크를 열어 비밀번호를 정한다.");
+        println!("{link}");
+    }
     axum::serve(
         listener,
-        app.into_make_service_with_connect_info::<SocketAddr>(),
+        app.router
+            .into_make_service_with_connect_info::<SocketAddr>(),
     )
     .with_graceful_shutdown(shutdown())
     .await?;
