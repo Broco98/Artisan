@@ -24,16 +24,12 @@
 .side-top { flex: none; padding: 0 var(--space-2) var(--space-1); }
 .side-top .row { width: 100%; padding-right: var(--space-3); border: 0; background: none; text-align: left; }
 .side-top .row:hover { background: var(--color-hover); }
-.side-top [data-write] { font-weight: 620; }
-.side-top [data-write] svg { color: var(--color-accent-text); }
 kbd { flex: none; color: var(--color-text-soft); font: var(--type-caption); }
 .tree-head { display: flex; align-items: center; justify-content: space-between; margin-top: var(--space-4); }
 .tree-head .side-label { padding: 0 var(--space-3); }
 .tree-head .round { width: var(--row); height: var(--row); }
 .side .round svg { width: 17px; height: 17px; }
-.tree > li > .row, .tree ul .row { padding-right: calc(var(--row) + var(--space-1)); }
 .topic-more { position: absolute; top: 0; right: var(--row); display: grid; place-items: center; width: var(--row); height: var(--row); padding: 0; border: 0; border-radius: var(--radius); background: none; color: var(--color-text-soft); opacity: 0; }
-.tree ul .topic-more { right: 0; }
 .topic-more:hover { color: var(--color-text); }
 @media (hover: hover) {
   .tree .row:hover + .topic-more, .topic-more:is(:hover, :focus-visible) { opacity: 1; }
@@ -62,9 +58,7 @@ kbd { flex: none; color: var(--color-text-soft); font: var(--type-caption); }
 .blocks .letter { width: 17px; color: var(--color-text-soft); font: 650 12px/1 var(--font-sans); text-align: center; }
 
 .bar .round { margin: 0; }
-.bar > .round:last-child { margin-left: auto; }
 
-.past-head .button.primary { margin-left: var(--space-1); }
 .past-head h1 { flex: 1; }
 .what { display: flex; align-items: baseline; gap: var(--space-3); min-width: 0; }
 .what b { flex: 0 1 auto; min-width: 0; }
@@ -73,8 +67,7 @@ kbd { flex: none; color: var(--color-text-soft); font: var(--type-caption); }
 .access svg { width: 14px; height: 14px; }
 .rows .access { translate: 0 1px; }
 .cards .access { margin-top: 2px; }
-button.next { width: 100%; background: none; }
-.nothing { display: grid; justify-items: start; gap: var(--space-4); padding: var(--space-5) 0; color: var(--color-text-soft); }
+.nothing { padding: var(--space-5) 0; color: var(--color-text-soft); }
 
 [data-view="write"] { --bar: 56px; }
 [data-view="write"][data-nav="open"] { --bar: 56px; }
@@ -134,15 +127,10 @@ button.cover { position: relative; display: block; width: 100%; margin: var(--sp
   .pop { min-width: 220px; }
 }
 @container (max-width: 720px) {
-  .past-head h1 { flex: 1; width: auto; }
-  .past-head .tools { order: 3; }
-  .rows a { grid-template-columns: 64px auto minmax(0, 1fr); }
+  .past-head h1 { flex: 1 0 100%; }
   .what { display: contents; }
-  .what b { grid-column: 2 / -1; }
+  .what b { flex: 1 0 100%; }
   .excerpt { display: none; }
-  .rows .access { grid-column: 2; translate: none; }
-  .rows .where { grid-column: 2 / -1; }
-  .what:has(.access) + .where { grid-column: 3; }
   .back span, .bar .button:not(.primary) span { display: none; }
   .tooling { padding: var(--space-1) var(--space-3); }
   .tooling .insert { margin-left: 0; }

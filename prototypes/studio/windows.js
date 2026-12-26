@@ -70,7 +70,7 @@ function previewWindow(post) {
   if (!post.topic) seen.set('loose', 1)
   const width = (value, name, sign) => `<button type="button" data-width="${value}" aria-label="${name} 너비" aria-pressed="${phone === (value === 'phone')}">${icon(sign)}</button>`
   return `<div class="window-head"><h2 id="window-title" tabindex="-1">미리보기</h2><div class="layouts" role="group" aria-label="미리보기 너비">${width('wide', '컴퓨터', 'screen')}${width('phone', '휴대폰', 'phone')}</div>
-      <button type="button" class="button${post.access === 'public' ? '' : ' primary'}" data-window="publish">${access[post.access].publish}</button>${closeButton()}</div>
+      ${publishButton(post)}${closeButton()}</div>
     <div class="glass"><iframe title="독자가 볼 글" src="../blog-post/index.html?${seen}"></iframe></div>`
 }
 
@@ -115,23 +115,46 @@ const searchWindow = () => `<h2 class="unseen" id="window-title">내 글 검색<
 
 const windows = { publish: publishWindow, preview: previewWindow, search: searchWindow }
 
+const asker = document.createElement('dialog')
+asker.className = 'window ask'
+asker.setAttribute('role', 'alertdialog')
+asker.setAttribute('aria-labelledby', 'ask-title')
+document.body.append(asker)
+
+function ask({ title, lines, yes = '', danger = false, done }) {
+  asker.innerHTML = `<h2 id="ask-title">${safe(title)}</h2>${each(lines, (line) => `<p class="soft">${safe(line)}</p>`)}
+    <div class="window-foot"><button type="button" class="button strong" data-no>${yes ? '취소' : '알겠어요'}</button>${yes ? `<button type="button" class="button ${danger ? 'danger' : 'primary'}" data-yes>${yes}</button>` : ''}</div>`
+  asker.done = done
+  asker.showModal()
+  asker.querySelector('[data-no]').focus()
+}
+asker.addEventListener('click', (event) => {
+  const target = event.target.closest('button')
+  if (!target && event.target !== asker) return
+  asker.close()
+  if (target && 'yes' in target.dataset) asker.done()
+})
+
 function drawWindow() {
   const kind = pane.dataset.kind
+  const saying = toast.parentElement === pane
   pane.className = `window ${kind}`
   pane.innerHTML = windows[kind](current)
+  if (saying) pane.append(toast)
   if (kind === 'search') drawResults('')
 }
 
 function openWindow(kind) {
-  if (kind !== 'search' && !writing) return
+  if (['publish', 'preview'].includes(kind) && !writing) return
   if (root.hasAttribute('data-drawer')) toggleMenu()
   closePops()
   finished = ''
+  if (kind === 'categories') openCategories()
   pane.dataset.kind = kind
   pane.dataset.width = 'wide'
   drawWindow()
   if (!pane.open) pane.showModal()
-  pane.querySelector(kind === 'search' ? 'input' : 'h2').focus()
+  pane.querySelector(kind === 'search' || (kind === 'categories' && !topics.length) ? 'input' : 'h2').focus()
 }
 
 function move(step) {
@@ -203,7 +226,9 @@ pane.addEventListener('keydown', (event) => {
   if (event.key === 'Enter') pane.querySelector('[role="option"][aria-selected="true"]')?.click()
 })
 pane.addEventListener('close', () => {
-  if (!pane.open) pane.replaceChildren()
+  if (pane.open) return
+  document.body.append(toast)
+  pane.replaceChildren()
 })
 addEventListener('keydown', (event) => {
   if (!(event.metaKey || event.ctrlKey) || event.key.toLowerCase() !== 'k') return

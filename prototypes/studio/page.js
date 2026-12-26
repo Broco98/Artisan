@@ -6,7 +6,7 @@ const BATCH = 40
 const NONE = 'none'
 const SHORTCUT = /Mac|iPhone|iPad/.test(navigator.userAgent) ? '⌘ K' : 'Ctrl K'
 const TAIL = ['plain', 'messy', 'long', 'code']
-const start = { topic: '', oldest: '', shown: BATCH }
+const start = { home: '', topic: '', oldest: '', only: '', shown: BATCH }
 const place = { ...start }
 const writing = asked.has('post')
 let current
@@ -15,6 +15,7 @@ let picked
 Object.assign(icons, {
   pen: '<path d="M12 20h8M16.5 4.5a2.1 2.1 0 0 1 3 3L8 19l-4 1 1-4z"/>',
   search: '<circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/>',
+  folder: '<path d="M4 7a1.5 1.5 0 0 1 1.5-1.5h4l2 2.5h7A1.5 1.5 0 0 1 20 9.5v8a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 17.5z"/>',
   tray: '<path d="M4 13h4.5l1.5 3h4l1.5-3H20M6 5h12l2 8v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-5z"/>',
   lock: '<rect x="5.5" y="11" width="13" height="8.5" rx="2"/><path d="M8.5 11V8a3.5 3.5 0 0 1 7 0v3"/>',
   globe: '<circle cx="12" cy="12" r="8"/><path d="M4 12h16M12 4c2.6 2.4 3.6 5 3.6 8s-1 5.6-3.6 8c-2.6-2.4-3.6-5-3.6-8s1-5.6 3.6-8z"/>',
@@ -33,6 +34,8 @@ Object.assign(icons, {
   line: '<path d="M4 12h16"/>',
   numbers: '<path d="M10 7h10M10 12h10M10 17h10M4.5 5.5 6 5v4M4.5 15h2.2l-2.2 3.5h2.3"/>',
   text: '<path d="M6 6h12M12 6v13"/>',
+  grip: '<path d="M9 6h.01M9 12h.01M9 18h.01M15 6h.01M15 12h.01M15 18h.01" stroke-width="2.4"/>',
+  check: '<path d="m5 12.5 4.5 4.5L19 7.5"/>',
   close: '<path d="m7 7 10 10M17 7 7 17"/>',
   screen: '<rect x="3.5" y="5" width="17" height="11.5" rx="2"/><path d="M9 20h6"/>',
   phone: '<rect x="7" y="3.5" width="10" height="17" rx="2.5"/><path d="M11 17.5h2"/>',
@@ -52,39 +55,59 @@ const address = (more = {}) => `index.html?${new URLSearchParams({ ...carried(),
 function conditionOf(at) {
   if (at === 2) return { access: 'private', topic: '' }
   if (at === 4) return { access: 'private', title: '' }
-  if (at % 9 === 4) return { access: 'private' }
-  return { access: at === 1 || at % 31 === 7 ? 'changed' : 'public' }
+  if (at === 1 || at % 31 === 7) return { access: 'changed' }
+  return { access: at % 3 ? 'private' : 'public' }
 }
 
-const myPosts = () => postsOf(form.elements.amount.value, form.elements.lead.value).map((post) => ({ ...post, ...conditionOf(post.place) }))
+function myPosts() {
+  const { amount, lead, shelf } = carried()
+  const posts = postsOf(amount, lead).map((post) => ({ ...post, ...conditionOf(post.place), ...(decided.has(deciding(post.place)) && { access: decided.get(deciding(post.place)) }) }))
+  return shelve(posts, shelf, amount)
+}
 const inside = (post, topic) => !topic || (topic === NONE ? !post.topic : !!post.topic && within(post, topic))
 const nameOf = (topic) => (!topic ? '전체 글' : topic === NONE ? '미분류' : topicOf(topic).name)
 const countOf = (posts, topic) => posts.filter((post) => inside(post, topic)).length
 const accessOf = (post) => `<span class="access">${icon(access[post.access].sign)}${access[post.access].name}</span>`
-const writeButton = () => `<button type="button" class="button primary" data-write>${icon('pen')}글쓰기</button>`
+const publishButton = (post) => `<button type="button" class="button ${post.access === 'changed' ? 'primary' : 'strong'}" data-window="publish">${access[post.access].publish}</button>`
 
-function topicLink(topic, posts, at) {
-  const now = topic.id === at.page ? ' aria-current="page"' : topic.id === at.holds ? ' aria-current="true"' : ''
-  return `<a class="row" href="${address({ topic: topic.id })}" data-topic="${topic.id}" title="${safe(topic.name)}"${now}><span class="name">${safe(topic.name)}</span><span class="count">${countOf(posts, topic.id)}</span></a><button type="button" class="topic-more" data-later="카테고리 설정" aria-label="${safe(topic.name)} 설정">${icon('more')}</button>`
+const isRail = () => wide.matches && root.dataset.nav === 'closed' && root.dataset.closed === 'rail'
+const writeRound = () => `<button type="button" class="round" data-write aria-label="글쓰기">${icon('pen')}</button>`
+const homeHref = () => address({ home: 1 })
+
+function accountMenu() {
+  const dark = root.dataset.theme === 'dark'
+  return `<div class="pop account" id="account" hidden>
+        <button type="button" data-later="블로그 열기">${icon('out')}내 블로그 열기</button>
+        <button type="button" data-later="설정">${icon('gear')}설정</button>
+        <button type="button" data-flip>${icon(dark ? 'sun' : 'moon')}${dark ? '밝은' : '어두운'} 테마</button>
+        <button type="button" data-later="로그아웃">${icon('leave')}로그아웃</button>
+      </div>`
 }
 
-function tree(posts, at) {
-  return each(topics, (topic) => {
-    const row = topicLink(topic, posts, at)
-    if (!topic.children.length) return `<li>${row}</li>`
-    const open = unfolded.has(topic.id)
-    return `<li>${row}<button type="button" class="fold-topic" data-unfold="${topic.id}" aria-expanded="${open}" aria-label="${safe(topic.name)} 하위 카테고리">${icon('next')}</button>
-      <ul${open ? '' : ' hidden'}>${each(topic.children, (child) => `<li>${topicLink(child, posts, at)}</li>`)}</ul></li>`
-  })
+function drawRail(posts, at) {
+  const place = (attribute, name, sign, href, on) => `<span class="slot"><a class="round" href="${href}" ${attribute} aria-label="${name}"${on ? ' aria-current="page"' : ''}>${icon(sign)}</a></span>`
+  const shelf = (topic, child = '') => `<a href="${address({ topic: topic.id })}" data-topic="${topic.id}"${child}${[at.page, at.holds].includes(topic.id) ? ' aria-current="page"' : ''}><span class="name">${safe(topic.name)}</span><span class="count">${countOf(posts, topic.id)}</span></a>`
+  const inShelf = [at.page, at.holds].some((topic) => topic && topic !== NONE)
+  side.innerHTML = `<div class="rail">
+      <span class="slot"><button type="button" class="round" data-menu aria-label="메뉴 펼치기">${icon('panel')}</button></span>
+      <span class="slot">${writeRound()}</span>
+      <span class="slot"><button type="button" class="round" data-window="search" aria-label="내 글 검색">${icon('search')}</button></span>
+      <hr>
+      ${place('data-home', '홈', 'home', homeHref(), at.home)}${place('data-topic=""', '전체 글', 'posts', address(), at.page === '')}${place(`data-topic="${NONE}"`, '미분류', 'tray', address({ topic: NONE }), [at.page, at.holds].includes(NONE))}
+      <span class="slot"><button type="button" class="round" data-pop="shelves" aria-expanded="false" aria-controls="shelves" aria-label="카테고리"${inShelf ? ' data-holds' : ''}>${icon('folder')}</button>
+        <div class="pop shelves" id="shelves" hidden>${each(topics, (topic) => shelf(topic) + each(topic.children, (child) => shelf(child, ' class="child"')))}${topics.length ? '<hr>' : ''}<button type="button" data-window="categories">${icon('gear')}카테고리 편집</button></div></span>
+      <span class="space"></span>
+      <span class="slot">${accountMenu()}<button type="button" class="who" data-pop="account" aria-expanded="false" aria-controls="account" aria-label="${safe(blog.name)}"><span class="mark" aria-hidden="true">${safe([...blog.name][0].toUpperCase())}</span></button></span>
+    </div>`
 }
 
 function drawSide(posts, at) {
+  if (isRail()) return drawRail(posts, at)
   const chosen = [at.page, at.holds].find((topic) => topic && topic !== NONE)
   if (chosen && chosen !== marked) unfolded.add(parentOf(chosen).id)
   const moved = chosen !== marked
   marked = chosen
   const scrolled = side.querySelector('.side-scroll')?.scrollTop ?? 0
-  const dark = root.dataset.theme === 'dark'
   const shelf = (topic, sign) => `<a class="row" href="${address(topic ? { topic } : {})}" data-topic="${topic}"${at.page === topic ? ' aria-current="page"' : ''}>${icon(sign)}<span class="name">${nameOf(topic)}</span><span class="count">${countOf(posts, topic)}</span></a>`
   side.innerHTML = `<div class="side-head"><a class="who" href="${address()}" data-topic=""><span class="mark" aria-hidden="true">${icon('pen')}</span><b>Artisan</b></a><button type="button" class="round" data-menu aria-label="메뉴 닫기">${icon('panel')}</button></div>
     <div class="side-top">
@@ -92,17 +115,13 @@ function drawSide(posts, at) {
       <button type="button" class="row" data-window="search">${icon('search')}<span class="name">내 글 검색</span><kbd>${SHORTCUT}</kbd></button>
     </div>
     <div class="side-scroll">
+      <a class="row" href="${homeHref()}" data-home${at.home ? ' aria-current="page"' : ''}>${icon('home')}<span class="name">홈</span></a>
       ${shelf('', 'posts')}${shelf(NONE, 'tray')}
-      <div class="tree-head"><h2 class="side-label" id="topics-title">카테고리</h2><button type="button" class="round" data-later="새 카테고리" aria-label="새 카테고리">${icon('plus')}</button></div>
-      <ul class="tree" aria-labelledby="topics-title">${tree(posts, at)}</ul>
+      <div class="tree-head"><h2 class="side-label" id="topics-title">카테고리</h2><span class="tree-tools"><button type="button" class="round" data-window="categories" aria-label="카테고리 편집" title="카테고리 편집">${icon('gear')}</button></span></div>
+      <ul class="tree" aria-labelledby="topics-title">${sideTree(posts, at)}</ul>
     </div>
     <div class="side-foot">
-      <div class="pop account" id="account" hidden>
-        <button type="button" data-later="블로그 열기">${icon('out')}내 블로그 열기</button>
-        <button type="button" data-later="설정">${icon('gear')}설정</button>
-        <button type="button" data-flip>${icon(dark ? 'sun' : 'moon')}${dark ? '밝은' : '어두운'} 테마</button>
-        <button type="button" data-later="로그아웃">${icon('leave')}로그아웃</button>
-      </div>
+      ${accountMenu()}
       <button type="button" class="who" data-pop="account" aria-expanded="false" aria-controls="account"><span class="mark" aria-hidden="true">${safe([...blog.name][0].toUpperCase())}</span><b class="name">${safe(blog.name)}</b>${icon('more')}</button>
     </div>`
   const scroller = side.querySelector('.side-scroll')
@@ -112,41 +131,43 @@ function drawSide(posts, at) {
 
 const menuButton = () => `<button type="button" class="round" data-menu aria-label="메뉴 열기">${icon('menu')}</button>`
 
-function rows(posts, mixed) {
-  return `<ul class="rows">${each(posts, (post, index) => {
-    const before = index ? posts[index - 1].date : ''
-    const [, month, day] = post.date.split('-').map(Number)
-    const sameMonth = before.slice(0, 7) === post.date.slice(0, 7)
-    const same = (repeated) => (repeated ? ' class="same"' : '')
-    return `<li${sameMonth ? '' : ' class="turn"'}><a href="${address({ ...chosenPlace(), post: post.place })}"><time datetime="${post.date}"><span${same(sameMonth)}>${month}월</span> <span${same(before === post.date)}>${day}일</span></time><span class="what"><b>${titleOf(post)}</b>${post.access === 'public' ? '' : accessOf(post)}<span class="excerpt">${safe(post.text)}</span></span>${mixed ? `<span class="where">${safe(nameOf(post.topic || NONE))}</span>` : ''}</a></li>`
-  })}</ul>`
-}
+const rowItems = (posts, mixed) => each(posts, (post) => `<li>${pickBox(post)}<a href="${address({ ...chosenPlace(), post: post.place })}"><span class="what"><b>${titleOf(post)}</b>${signOf(post)}<span class="excerpt">${safe(post.text)}</span></span>${mixed ? `<span class="where">${safe(nameOf(post.topic || NONE))}</span>` : ''}${listDate(post)}</a></li>`)
 
-function cards(posts, mixed) {
-  return `<ul class="cards">${each(posts, (post) => {
-    const [, month, day] = post.date.split('-').map(Number)
-    const front = post.cover ? `<img src="${coverOf(post.cover)}" alt="" loading="lazy">` : post.text ? `<span class="glimpse">${safe(post.text)}</span>` : icon('posts')
-    return `<li><a href="${address({ ...chosenPlace(), post: post.place })}"><span class="front">${front}</span><b>${titleOf(post)}</b><span class="about">${mixed ? `<span class="name">${safe(nameOf(post.topic || NONE))}</span>` : ''}<time datetime="${post.date}">${month}월 ${day}일</time></span>${post.access === 'public' ? '' : accessOf(post)}</a></li>`
-  })}</ul>`
+const cardItems = (posts, mixed) => each(posts, (post) => {
+  const front = post.cover ? `<img src="${coverOf(post.cover)}" alt="" loading="lazy">` : post.text ? `<span class="glimpse">${safe(post.text)}</span>` : icon('posts')
+  return `<li>${pickBox(post)}<a href="${address({ ...chosenPlace(), post: post.place })}"><span class="front">${front}</span><b>${titleOf(post)}</b><span class="about">${mixed ? `<span class="name">${safe(nameOf(post.topic || NONE))}</span>` : ''}${listDate(post)}</span>${signOf(post)}</a></li>`
+})
+
+let listed = []
+let mixed = false
+const items = (from, to) => (root.dataset.layout === 'cards' ? cardItems : rowItems)(listed.slice(from, to), mixed)
+
+function loadMore() {
+  stage.querySelector('[data-posts]').insertAdjacentHTML('beforeend', items(place.shown, place.shown + BATCH))
+  place.shown += BATCH
+  history.replaceState(null, '', address(chosenPlace()))
+  if (place.shown >= listed.length) stage.querySelector('[data-end]').remove()
+  watchEnd(stage)
 }
 
 function list(everyPost) {
   const posts = everyPost.filter((post) => inside(post, place.topic))
-  const ordered = place.oldest ? posts.toReversed() : posts
-  const left = ordered.length - place.shown
+  const those = filtered(posts)
+  listed = place.oldest ? those.toReversed() : those
   const parent = place.topic && place.topic !== NONE ? parentOf(place.topic) : null
   const above = parent && parent.id !== place.topic ? parent.id : ''
-  const mixed = !place.topic || (parent?.id === place.topic && parent.children.length > 0)
+  mixed = !place.topic || (parent?.id === place.topic && parent.children.length > 0)
   const order = place.oldest ? '오래된순' : '최신순'
-  const draw = root.dataset.layout === 'cards' ? cards : rows
   const layout = (value, name, sign) => `<button type="button" data-show="${value}" aria-label="${name}로 보기" aria-pressed="${root.dataset.layout === value}">${icon(sign)}</button>`
+  const nothing = place.only === 'public' ? '아직 공개한 글이 없어요.' : place.only === 'private' ? '나만 보는 글이 없어요.' : '아직 이곳에 쓴 글이 없어요.'
   return `<div class="page"><main>
     ${above ? `<p class="path"><a class="name" href="${address({ topic: above })}" data-topic="${above}">${safe(nameOf(above))}</a></p>` : ''}
     <div class="past-head"><h1><span class="name">${safe(nameOf(place.topic))}</span><span class="count">${posts.length}</span></h1>
-      ${posts.length ? `<div class="tools"><button type="button" class="sort" data-sort aria-label="정렬: ${order}">${icon('sort')}<span>${order}</span></button><div class="layouts" role="group" aria-label="보기 방식">${layout('list', '리스트', 'list')}${layout('cards', '카드', 'grid')}</div></div>${writeButton()}` : ''}
+      ${posts.length ? `<div class="tools"><button type="button" class="sort" data-sort aria-label="정렬: ${order}">${icon('sort')}<span>${order}</span></button><div class="layouts" role="group" aria-label="보기 방식">${layout('list', '리스트', 'list')}${layout('cards', '카드', 'grid')}</div></div>` : ''}
     </div>
-    ${posts.length ? each([...Map.groupBy(ordered.slice(0, place.shown), yearOf)], ([year, those]) => `<section class="year"><h3>${year}<span class="unit">년</span></h3>${draw(those, mixed)}</section>`) : `<div class="nothing"><p>아직 이곳에 쓴 글이 없어요.</p>${writeButton()}</div>`}
-    ${left > 0 ? `<button type="button" class="next" data-next>${Math.min(left, BATCH)}편 더 보기<span class="count">${left}편 남음</span></button>` : ''}
+    ${posts.length ? filterRow(posts) : ''}
+    ${listed.length ? `<ul class="${root.dataset.layout === 'cards' ? 'cards' : 'rows'}" data-posts>${items(0, place.shown)}</ul>` : `<p class="nothing">${nothing}</p>`}
+    ${listed.length > place.shown ? '<p class="loading" data-end>더 불러오는 중…</p>' : ''}
   </main></div>`
 }
 
@@ -173,16 +194,6 @@ const kinds = [
 
 const kindSign = (sign) => (icons[sign] ? icon(sign) : `<span class="letter">H${sign}</span>`)
 
-function toolbar() {
-  const heading = (tag, name, level) => `<button type="button" data-kind="${tag}" aria-label="${name}" title="${name}">H${level}</button>`
-  return `<div class="tooling" role="toolbar" aria-label="글자 서식">
-    <button type="button" class="insert" data-blocks aria-expanded="false" aria-controls="blocks">${icon('plus')}블록</button><span class="gap"></span>
-    ${each(kinds.slice(1, 4), ([tag, name, level]) => heading(tag, name, level))}<span class="gap"></span>
-    ${each(styles, ([style, name, sign]) => `<button type="button" data-style="${style}" aria-label="${name}" title="${name}">${sign}</button>`)}
-    <button type="button" data-later="인라인 코드" aria-label="인라인 코드" title="인라인 코드">${icon('code')}</button><button type="button" data-later="링크 넣기" aria-label="링크" title="링크">${icon('link')}</button>
-  </div>`
-}
-
 function sheetHead(post) {
   const path = pathName(post.topic)
   return `<div class="sheet-head">
@@ -200,7 +211,7 @@ function pickTopic(topic) {
 function sheet(post) {
   const body = form.elements.body.value
   const { html } = render(bodies[body === 'auto' ? TAIL[post.place % TAIL.length] : body])
-  return `${toolbar()}<div class="page sheet"><main>
+  return `${lowTools()}<div class="page sheet"><main>
     <h1 class="unseen">글쓰기</h1>
     ${sheetHead(post)}
     <textarea class="title${isLong(post) ? ' long' : ''}" rows="1" aria-label="제목" placeholder="제목">${safe(post.title)}</textarea>
@@ -212,16 +223,16 @@ function sheet(post) {
 function drawWriteBar(post) {
   const save = form.elements.save.value
   const published = post.access !== 'private'
-  bar.innerHTML = `${menuButton()}<a class="back" href="${address(chosenPlace())}" aria-label="글 목록으로">${icon('back')}<span>${safe(nameOf(place.topic))}</span></a>
-    <span class="saving ${save}" role="status">${savings[save]}</span>
+  bar.innerHTML = `<div class="bar-left">${menuButton()}<a class="back" href="${address(chosenPlace())}" aria-label="글 목록으로">${icon('back')}<span>${safe(nameOf(place.topic))}</span></a>
+    <span class="saving ${save}" role="status">${savings[save]}</span></div><div class="bar-right">
     <button type="button" class="button" data-window="preview" aria-label="미리보기">${icon('eye')}<span>미리보기</span></button>
-    <button type="button" class="button${post.access === 'public' ? '' : ' primary'}" data-window="publish">${access[post.access].publish}</button>
+    ${publishButton(post)}
     <div class="holder"><button type="button" class="round" data-pop="extra" aria-expanded="false" aria-controls="extra" aria-label="더 보기">${icon('more')}</button>
       <div class="pop extra" id="extra" hidden>
         ${published ? `<button type="button" data-later="블로그에서 보기">${icon('out')}블로그에서 보기</button><button type="button" data-later="링크 복사">${icon('link')}링크 복사</button>` : ''}
         <button type="button" data-later="표지 고르기">${icon('photo')}${post.cover ? '표지 바꾸기' : '표지 추가'}</button>
-        <button type="button" class="danger" data-later="글 지우기">${icon('trash')}지우기</button>
-      </div></div>`
+        <button type="button" class="danger" data-delete-post>${icon('trash')}지우기</button>
+      </div></div></div>`
 }
 
 const grow = (title) => {
@@ -233,12 +244,13 @@ function show() {
   closePops()
   const posts = myPosts()
   root.dataset.view = writing ? 'write' : 'list'
+  root.dataset.closed = carried().closed
   if (writing) {
     const at = Math.min(Math.max(Number(asked.get('post')) || 0, 0), Math.max(posts.length - 1, 0))
     const found = posts[at] ?? { title: '', topic: '', text: '', date: '2026-12-26', access: 'private', place: 0, cover: '' }
     const wanted = form.elements.access.value
     const { title = found.title } = leads[form.elements.lead.value]
-    const post = { ...found, title, topic: picked ?? found.topic, access: wanted === 'auto' ? found.access : wanted }
+    const post = { ...found, title, topic: findIn(topics, picked ?? found.topic) ? picked ?? found.topic : '', access: wanted === 'auto' ? found.access : wanted }
     document.title = `${post.title.trim() || '제목 없음'} · Artisan`
     current = post
     drawSide(posts, { holds: post.topic || NONE })
@@ -257,14 +269,18 @@ function show() {
     grow(stage.querySelector('.title'))
     return
   }
-  document.title = `${nameOf(place.topic)} · Artisan`
-  drawSide(posts, { page: place.topic })
-  bar.innerHTML = `${menuButton()}<a class="name" href="${address()}" data-topic="">Artisan</a><button type="button" class="round" data-window="search" aria-label="내 글 검색">${icon('search')}</button>`
-  stage.innerHTML = list(posts)
+  document.title = `${place.home ? '홈' : nameOf(place.topic)} · Artisan`
+  drawSide(posts, place.home ? { home: true } : { page: place.topic })
+  bar.innerHTML = `${menuButton()}<a class="name" href="${address()}" data-topic="">Artisan</a><button type="button" class="round" data-window="search" aria-label="내 글 검색">${icon('search')}</button>${writeRound()}`
+  stage.innerHTML = place.home ? homePage(posts) : list(posts)
+  if (place.home) fitHome()
+  watchEnd(stage)
+  drawPicked()
   history.replaceState(null, '', address(chosenPlace()))
 }
 
 function closePops() {
+  releaseTopicMenu()
   for (const pop of document.querySelectorAll('.pop')) pop.hidden = true
   for (const opener of document.querySelectorAll('[data-pop], [data-blocks]')) opener.setAttribute('aria-expanded', 'false')
 }
@@ -295,10 +311,10 @@ function backToCaret() {
 }
 
 const actions = {
-  topic: (topic) => Object.assign(place, start, { topic, oldest: place.oldest }),
+  home: () => Object.assign(place, start, { home: 1 }),
+  topic: (topic) => Object.assign(place, start, { topic, oldest: place.oldest, only: place.only }),
   sort: () => Object.assign(place, { oldest: place.oldest ? '' : '1', shown: BATCH }),
   show: (layout) => (root.dataset.layout = layout),
-  next: () => Object.assign(place, { shown: place.shown + BATCH }),
 }
 
 function act(target) {
@@ -308,6 +324,10 @@ function act(target) {
     closePops()
     return say(`${later}: 이번 시안에는 없습니다.`)
   }
+  if ('deletePost' in target.dataset) {
+    closePops()
+    return ask({ title: '이 글을 지울까요?', lines: [`${quoted(current.title.trim() || '제목 없음')}${current.access === 'private' ? '' : ' 글은 블로그에서도 사라져요.'}`, '지운 글은 되돌릴 수 없어요.'], yes: '지우기', danger: true, done: () => say('글 지우기: 이번 시안에는 없습니다.') })
+  }
   if ('write' in target.dataset) return location.assign(address({ ...chosenPlace(), lead: 'blank', body: 'empty', access: 'private', post: 0 }))
   if (pop) {
     const menu = document.getElementById(pop)
@@ -315,7 +335,7 @@ function act(target) {
     closePops()
     menu.hidden = !opening
     target.setAttribute('aria-expanded', String(opening))
-    if (opening) menu.querySelector('button').focus()
+    if (opening) menu.querySelector('a, button').focus()
     return
   }
   if ('blocks' in target.dataset) {
@@ -346,13 +366,13 @@ document.addEventListener('click', (event) => {
   if (!action) return target.matches('button') ? act(target) : undefined
   if (writing) return
   event.preventDefault()
-  const before = place.shown
+  unpick()
   const area = stage.contains(target) ? stage : side.contains(target) ? side : bar
   actions[action](value)
   show()
-  const again = action === 'next' ? stage.querySelectorAll('.year a')[before] : area.querySelector(`[data-${action}${value ? `="${value}"` : ''}]`)
+  const again = area.querySelector(`[data-${action}${value ? `="${value}"` : ''}]`)
   again?.focus({ preventScroll: true })
-  if (action !== 'topic') return
+  if (!['topic', 'home'].includes(action)) return
   if (root.hasAttribute('data-drawer')) toggleMenu()
   scrollTo(0, 0)
 })
@@ -369,7 +389,7 @@ addEventListener('keydown', (event) => {
   const menu = event.target.closest?.('.pop')
   if (menu && ['ArrowDown', 'ArrowUp'].includes(event.key)) {
     event.preventDefault()
-    const choices = [...menu.querySelectorAll('button')]
+    const choices = [...menu.querySelectorAll('a, button')]
     const step = event.key === 'ArrowDown' ? 1 : -1
     choices.at((choices.indexOf(event.target) + step) % choices.length).focus()
   }
@@ -398,12 +418,14 @@ stage.addEventListener('change', (event) => {
   pickTopic(event.target.value)
   stage.querySelector('[data-topic-pick]').focus({ preventScroll: true })
 })
-form.addEventListener('change', () => {
-  if (!writing) Object.assign(place, start)
+form.addEventListener('change', (event) => {
+  if (event.target.name === 'closed') root.dataset.nav = 'closed'
+  else if (!writing) Object.assign(place, start, { home: place.home })
   show()
 })
 
 restore(form)
-Object.assign(place, { topic: asked.get('topic') ?? '', oldest: asked.get('oldest') ?? '', shown: Number(asked.get('shown')) || BATCH })
+wide.addEventListener('change', show)
+Object.assign(place, { home: asked.get('home') ?? '', only: asked.get('only') ?? '', topic: asked.get('topic') ?? '', oldest: asked.get('oldest') ?? '', shown: Number(asked.get('shown')) || BATCH })
 show()
 if (windows[asked.get('window')]) openWindow(asked.get('window'))

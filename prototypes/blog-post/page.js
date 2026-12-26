@@ -57,7 +57,7 @@ function show() {
       </article>
       ${contents(sections, 'rail')}
     </main>
-    <footer class="end">${ending(post, posts)}<p class="made">Artisan으로 만든 블로그</p></footer></div>`
+    <footer class="end">${ending(post, posts)}</footer>${madeLine()}</div>`
   for (const list of stage.querySelectorAll('.post-body ol')) list.style.setProperty('--digits', String(list.start + list.children.length - 1).length)
   history.replaceState(null, '', `?${state({ ...chosen, post: at })}${location.hash}`)
   follow()
@@ -109,6 +109,7 @@ addEventListener('scroll', follow, { passive: true })
 addEventListener('resize', follow)
 form.addEventListener('change', (event) => {
   root.dataset.tone = form.elements.tone.value
+  root.dataset.made = form.elements.made.value
   if (event.target.name === 'tone') return show()
   history.replaceState(null, '', location.search)
   show()

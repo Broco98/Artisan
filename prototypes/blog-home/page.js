@@ -31,28 +31,25 @@ function dashboard(posts) {
   return `${profile()}${facts(posts, days)}${record(posts, days)}${recent(posts)}`
 }
 
-function rows(inside, mixed) {
-  return `<ul class="rows">${each(inside, (post, index) => {
-    const before = index ? inside[index - 1].date : ''
-    const [, month, day] = post.date.split('-').map(Number)
-    const sameMonth = before.slice(0, 7) === post.date.slice(0, 7)
-    const sameDay = before === post.date
-    return `<li${sameMonth ? '' : ' class="turn"'}><a href="${addressOf(post)}"><time datetime="${post.date}"><span${sameMonth ? ' class="same"' : ''}>${month}월</span> <span${sameDay ? ' class="same"' : ''}>${day}일</span></time><b>${titleOf(post)}</b>${mixed ? `<span class="where">${safe(topicOf(post.topic).name)}</span>` : ''}</a></li>`
-  })}</ul>`
-}
+const rowItems = (inside, mixed) => each(inside, (post) => `<li><a href="${addressOf(post)}"><b>${titleOf(post)}</b>${mixed ? `<span class="where">${safe(topicOf(post.topic).name)}</span>` : ''}${listDate(post)}</a></li>`)
 
-function cards(inside, mixed) {
-  return `<ul class="cards">${each(inside, (post) => {
-    const [, month, day] = post.date.split('-').map(Number)
-    const front = post.cover ? `<img src="${coverOf(post.cover)}" alt="" loading="lazy">` : post.text ? `<span class="glimpse">${safe(post.text)}</span>` : icon('posts')
-    return `<li><a href="${addressOf(post)}"><span class="front">${front}</span><b>${titleOf(post)}</b><span class="about">${mixed ? `<span class="name">${safe(topicOf(post.topic).name)}</span>` : ''}<time datetime="${post.date}">${month}월 ${day}일</time></span></a></li>`
-  })}</ul>`
-}
+const cardItems = (inside, mixed) => each(inside, (post) => {
+  const front = post.cover ? `<img src="${coverOf(post.cover)}" alt="" loading="lazy">` : post.text ? `<span class="glimpse">${safe(post.text)}</span>` : icon('posts')
+  return `<li><a href="${addressOf(post)}"><span class="front">${front}</span><b>${titleOf(post)}</b><span class="about">${mixed ? `<span class="name">${safe(topicOf(post.topic).name)}</span>` : ''}${listDate(post)}</span></a></li>`
+})
 
-function years(posts) {
+let listed = []
+function items(from, to) {
   const mixed = !place.topic || topicOf(place.topic).children?.length
-  const draw = root.dataset.layout === 'cards' ? cards : rows
-  return each([...Map.groupBy(posts, yearOf)], ([year, inside]) => `<section class="year"><h3>${year}<span class="unit">년</span></h3>${draw(inside, mixed)}</section>`)
+  return (root.dataset.layout === 'cards' ? cardItems : rowItems)(listed.slice(from, to), mixed)
+}
+
+function loadMore() {
+  stage.querySelector('[data-posts]').insertAdjacentHTML('beforeend', items(place.shown, place.shown + BATCH))
+  place.shown += BATCH
+  rememberPlace()
+  if (place.shown >= listed.length) stage.querySelector('[data-end]').remove()
+  watchEnd(stage)
 }
 
 function layoutSwitch() {
@@ -74,7 +71,7 @@ function topicChips(posts) {
 function list(posts, everyPost) {
   const ordered = place.oldest ? posts.toReversed() : posts
   if (!ordered.length) return ''
-  const left = ordered.length - place.shown
+  listed = ordered
   const topic = place.topic ? topicOf(place.topic).name : '전체 글'
   const parent = place.topic && parentOf(place.topic)
   const above = !place.topic ? '' : parent.id === place.topic ? `<a class="name" href="${homeAddress({ all: true })}" data-all>전체 글</a>` : `<a class="name" href="${homeAddress({ topic: parent.id })}" data-topic="${parent.id}">${safe(parent.name)}</a>`
@@ -83,8 +80,8 @@ function list(posts, everyPost) {
     ${above ? `<p class="path">${above}</p>` : ''}
     <div class="past-head"><h1 id="past-title"><span class="name">${safe(topic)}</span><span class="count">${ordered.length}</span></h1><div class="tools"><button type="button" class="sort" data-sort aria-label="정렬: ${order}">${icon('sort')}<span>${order}</span></button>${layoutSwitch()}</div></div>
     ${topicChips(everyPost)}
-    ${years(ordered.slice(0, place.shown))}
-    ${left > 0 ? `<a class="next" href="#" data-next>${Math.min(left, BATCH)}편 더 보기<span class="count">${left}편 남음</span></a>` : ''}
+    <ul class="${root.dataset.layout === 'cards' ? 'cards' : 'rows'}" data-posts>${items(0, place.shown)}</ul>
+    ${ordered.length > place.shown ? '<p class="loading" data-end>더 불러오는 중…</p>' : ''}
   </section>`
 }
 
@@ -97,12 +94,17 @@ function show() {
   drawNav(posts, { page: place.topic, view: atHome ? 'home' : place.all ? 'all' : '' })
   stage.innerHTML = `<div class="page">
     <main>${atHome ? dashboard(posts) : list(inTopic, posts)}</main>
-    <footer>Artisan으로 만든 블로그</footer></div>`
+    ${madeLine()}</div>`
   stage.querySelector('.record-scroll')?.scrollTo(1e6, 0)
   const chips = stage.querySelector('.chips')
   const chosenChip = chips?.querySelector('[aria-current]')
   if (chosenChip) chips.scrollLeft = chosenChip.offsetLeft - (chips.clientWidth - chosenChip.offsetWidth) / 2
-  const state = new URLSearchParams({ ...chosen, ...frame() })
+  watchEnd(stage)
+  rememberPlace()
+}
+
+function rememberPlace() {
+  const state = new URLSearchParams({ ...Object.fromEntries(new FormData(form)), ...frame() })
   for (const [name, value] of Object.entries(place)) if (value && value !== start[name]) state.set(name, value)
   history.replaceState(null, '', `?${state}`)
 }
@@ -118,7 +120,8 @@ Object.assign(place, {
 
 form.addEventListener('change', (event) => {
   root.dataset.tone = form.elements.tone.value
-  if (event.target.name === 'tone') return show()
+  root.dataset.made = form.elements.made.value
+  if (['tone', 'made'].includes(event.target.name)) return show()
   Object.assign(place, start)
   show()
   scrollTo(0, 0)
@@ -131,7 +134,6 @@ const actions = {
   show: (layout) => (root.dataset.layout = layout),
   topic: (topic) => Object.assign(place, start, { topic, oldest: place.oldest }),
   sort: () => Object.assign(place, { oldest: !place.oldest, shown: BATCH }),
-  next: () => Object.assign(place, { shown: place.shown + BATCH }),
 }
 
 document.addEventListener('click', (event) => {
@@ -139,11 +141,10 @@ document.addEventListener('click', (event) => {
   const [[action, value] = []] = Object.entries(target?.dataset ?? {})
   if (!actions[action]) return
   event.preventDefault()
-  const before = place.shown
   const area = stage.contains(target) ? stage : document
   actions[action](value)
   show()
-  const again = action === 'next' ? stage.querySelectorAll('.year a')[before] : area.querySelector(`.chips [data-${action}${value ? `="${value}"` : ''}]`) ?? area.querySelector(`[data-${action}${value ? `="${value}"` : ''}]`)
+  const again = area.querySelector(`.chips [data-${action}${value ? `="${value}"` : ''}]`) ?? area.querySelector(`[data-${action}${value ? `="${value}"` : ''}]`)
   again?.focus({ preventScroll: true })
   if (!['home', 'all', 'topic'].includes(action)) return
   if (root.hasAttribute('data-drawer')) toggleMenu()

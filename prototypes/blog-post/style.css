@@ -103,7 +103,6 @@
 .steps a { margin: 0 calc(var(--space-3) * -1); padding: var(--space-3); border-radius: var(--radius); }
 .steps small { font: var(--type-caption); color: var(--color-text-soft); }
 .steps .next { grid-column: 2; text-align: right; }
-.made { margin-top: var(--space-7); font: var(--type-caption); color: var(--color-text-soft); }
 
 @container (min-width: 1000px) {
   .page { max-width: 1016px; }

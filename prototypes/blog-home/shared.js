@@ -39,6 +39,10 @@ const topicOf = (id) => topics.flatMap((topic) => [topic, ...topic.children]).fi
 const within = (post, topic) => !topic || post.topic === topic || parentOf(post.topic).id === topic
 const yearOf = (post) => post.date.slice(0, 4)
 const titleOf = (post) => (post.title.trim() ? safe(post.title) : '<span class="untitled">제목 없음</span>')
+const listDate = ({ date }) => {
+  const [year, month, day] = date.split('-').map(Number)
+  return `<time datetime="${date}">${year === 2026 ? '' : `${year}년 `}${month}월 ${day}일</time>`
+}
 const minutesOf = ({ minutes }) => {
   if (minutes < 60) return `${minutes}분`
   return minutes % 60 ? `${Math.floor(minutes / 60)}시간 ${minutes % 60}분` : `${minutes / 60}시간`
@@ -61,12 +65,20 @@ function postsOf(amount, lead) {
 
 const coverOf = (name) => `../../apps/server/static/covers/${name}.svg`
 
+const nearEnd = new IntersectionObserver((seen) => seen.some(({ isIntersecting }) => isIntersecting) && loadMore(), { rootMargin: '600px' })
+function watchEnd(area) {
+  nearEnd.disconnect()
+  const end = area.querySelector('[data-end]')
+  if (end) nearEnd.observe(end)
+}
+
 function themeButton() {
   const dark = root.dataset.theme === 'dark'
   return `<button type="button" class="round" data-flip aria-label="${dark ? '밝은 테마로 바꾸기' : '어두운 테마로 바꾸기'}">${icon(dark ? 'sun' : 'moon')}</button>`
 }
 
 function say(text) {
+  ;(document.querySelector('.window[open]') ?? document.body).append(toast)
   toast.textContent = text
   toast.classList.add('on')
   clearTimeout(toast.timer)
@@ -76,6 +88,7 @@ function say(text) {
 const asked = new URLSearchParams(location.search)
 root.dataset.nav = asked.get('nav') === 'closed' ? 'closed' : 'open'
 root.dataset.layout = asked.get('layout') === 'cards' ? 'cards' : 'list'
+root.dataset.made = asked.get('made') ?? 'side'
 root.dataset.theme = asked.get('theme') ?? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')
 const restore = (form) => {
   for (const select of form.querySelectorAll('select')) {
@@ -90,8 +103,11 @@ const wide = matchMedia('(min-width: 960px)')
 const unfolded = new Set()
 let marked
 
-const frame = () => ({ theme: root.dataset.theme, tone: root.dataset.tone, nav: root.dataset.nav, layout: root.dataset.layout })
+const frame = () => ({ theme: root.dataset.theme, tone: root.dataset.tone, nav: root.dataset.nav, layout: root.dataset.layout, made: root.dataset.made })
 const homeAddress = (more = {}) => `../blog-home/index.html?${new URLSearchParams({ ...carried(), ...frame(), ...more })}`
+
+const madeWith = () => '<a href="#" data-outside>Artisan으로 만든 블로그</a>'
+const madeLine = () => (root.dataset.made === 'side' ? '' : `<footer class="made"><span class="name">${safe(blog.name)}</span>${madeWith()}</footer>`)
 
 const mark = () => `<span class="mark" aria-hidden="true">${safe([...blog.name][0].toUpperCase())}</span>`
 
@@ -131,7 +147,7 @@ function drawNav(posts, at) {
       ${place('home', '홈', 'home', homeAddress())}${place('all', '전체 글', 'posts', homeAddress({ all: true }), posts.length)}
       ${tree ? `<h2 class="side-label" id="topics-title">카테고리</h2><ul class="tree" aria-labelledby="topics-title">${tree}</ul>` : ''}
     </div>
-    <div class="side-foot">${themeButton()}</div>`
+    <div class="side-foot">${root.dataset.made === 'side' ? `<p class="made-side">${madeWith()}</p>` : ''}${themeButton()}</div>`
   bar.innerHTML = `<button type="button" class="round" data-menu aria-label="메뉴 열기">${icon('menu')}</button><a class="name" href="${homeAddress()}" data-home>${safe(blog.name)}</a>`
   const scroller = side.querySelector('.side-scroll')
   scroller.scrollTop = scrolled
@@ -157,7 +173,8 @@ function toggleMenu() {
     show()
   } else drawer(!root.hasAttribute('data-drawer'))
   const shown = wide.matches ? root.dataset.nav === 'open' : root.hasAttribute('data-drawer')
-  ;(shown ? side : bar).querySelector('[data-menu]').focus({ preventScroll: true })
+  const opener = [side, bar].flatMap((area) => [...area.querySelectorAll('[data-menu]')]).find((button) => button.checkVisibility())
+  ;(shown ? side.querySelector('[data-menu]') : opener).focus({ preventScroll: true })
 }
 
 document.addEventListener('click', (event) => {
