@@ -1,0 +1,24 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT EXISTS (\n               SELECT 1\n               FROM images AS i\n               JOIN image_uses AS u ON u.image_id = i.id\n               LEFT JOIN posts AS p ON p.id = u.post_id AND p.blog_id = $1\n               WHERE i.blog_id = $1 AND i.file_name = $2\n                 AND (u.kind = 'blog_profile' OR (u.kind = 'post_published' AND p.state = 'public'))\n           ) AS \"shown!\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "shown!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "583286ad080b918750f88780691b8549fd3879c03977146eaff55eeffae4ff6b"
+}

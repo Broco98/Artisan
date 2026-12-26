@@ -124,7 +124,6 @@ async fn 예시_설정을_그대로_복사하면_서버가_뜨고_로그를_꺼�
 
     assert!(home.contains("내 블로그"), "{home}");
     assert!(home.contains("생각을 모으고 글을 씁니다"), "{home}");
-    assert!(home.contains("배운 것을 정리합니다"), "{home}");
     let code = setup_code_in(&fs::read_to_string(&stdout).unwrap());
     assert_eq!(code.len(), 64, "256비트 코드를 16진수로 쓴다");
 }

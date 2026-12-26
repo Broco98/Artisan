@@ -17,6 +17,7 @@ import {
 import i18n, { type ko } from '@/shared/i18n'
 
 type BlockId = keyof typeof ko.postEdit.blocks
+type BlockGroupId = keyof typeof ko.postEdit.blockGroups
 
 export interface Block {
   id: BlockId
@@ -35,7 +36,6 @@ export const BLOCKS: Block[] = [
   { id: 'orderedList', icon: ListOrdered, englishAliases: ['ol', 'number', 'list'], typed: '1.', insert: (c) => c.toggleOrderedList() },
   { id: 'blockquote', icon: TextQuote, englishAliases: ['quote', 'blockquote'], typed: '>', insert: (c) => c.setBlockquote() },
   { id: 'callout', icon: Lightbulb, englishAliases: ['callout', 'note'], insert: (c) => c.setCallout() },
-  { id: 'codeBlock', icon: SquareCode, englishAliases: ['code', 'pre'], typed: '```', insert: (c) => c.setCodeBlock() },
   { id: 'horizontalRule', icon: Minus, englishAliases: ['hr', 'divider', 'line'], typed: '---', insert: (c) => c.setHorizontalRule() },
   {
     id: 'table',
@@ -49,7 +49,18 @@ export const BLOCKS: Block[] = [
     englishAliases: ['image', 'img', 'photo', 'picture', 'figure'],
     insert: (c) => c.pickImages(),
   },
+  { id: 'codeBlock', icon: SquareCode, englishAliases: ['code', 'pre'], typed: '```', insert: (c) => c.setCodeBlock() },
 ]
+
+const MEDIA: BlockId[] = ['figure', 'codeBlock']
+
+export function grouped(blocks: Block[]): { id: BlockGroupId; blocks: Block[] }[] {
+  const groups = [
+    { id: 'basic' as const, blocks: blocks.filter((block) => !MEDIA.includes(block.id)) },
+    { id: 'media' as const, blocks: blocks.filter((block) => MEDIA.includes(block.id)) },
+  ]
+  return groups.filter((group) => group.blocks.length > 0)
+}
 
 const WITHOUT_TEXT: BlockId[] = ['horizontalRule', 'table', 'figure']
 export const TEXT_BLOCKS = BLOCKS.filter((block) => !WITHOUT_TEXT.includes(block.id))

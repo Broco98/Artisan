@@ -60,8 +60,8 @@ for (const { name, block, inside } of [
     await expect(page.getByRole('status')).toHaveText('')
     await expect(accessShown(page, access.public)).toBeVisible()
 
-    await page.getByRole('link', { name: ko.postEdit.backLabel }).click()
-    await expect(page).toHaveURL(/\/admin\/posts$/)
+    await page.getByRole('navigation', { name: ko.common.path }).getByRole('link').click()
+    await expect(page).toHaveURL(/\/admin\/posts\?category=[0-9a-f-]{36}$/)
     expect(saves()).toBe(0)
     expect(await savedBlocks(page, id)).toEqual(content)
   })

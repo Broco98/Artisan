@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT name, description, tagline, threads_url, github_url FROM blogs WHERE id = $1",
+  "query": "SELECT name, description, picture_file_name, threads_url, github_url FROM blogs WHERE id = $1",
   "describe": {
     "columns": [
       {
@@ -27,12 +27,12 @@
       },
       {
         "ordinal": 2,
-        "name": "tagline",
+        "name": "picture_file_name",
         "type_info": "Text",
         "origin": {
           "Table": {
             "table": "blogs",
-            "name": "tagline"
+            "name": "picture_file_name"
           }
         }
       },
@@ -67,10 +67,10 @@
     "nullable": [
       false,
       false,
-      false,
+      true,
       false,
       false
     ]
   },
-  "hash": "c8ffdf459cfe028cce3950cdf689ce85ed124df71e578cac4bde3168439f1cb4"
+  "hash": "55e67a6367e1cb89e051ba0cd795592e9dc54f078817f6884c9e8ad819537fba"
 }

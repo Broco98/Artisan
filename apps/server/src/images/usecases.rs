@@ -157,7 +157,7 @@ pub async fn open(
     {
         return read(storage, owner_blog, file).await;
     }
-    if store::is_used_by_public_post(pool, viewer.request_blog, &name).await? {
+    if store::is_shown_to_readers(pool, viewer.request_blog, &name).await? {
         return read(storage, viewer.request_blog, file).await;
     }
     Ok(None)

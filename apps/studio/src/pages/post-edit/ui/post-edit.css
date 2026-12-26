@@ -1,26 +1,7 @@
-.back {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  min-width: 0;
-  min-height: var(--control);
-  padding: 0 var(--space-3);
-  border-radius: var(--radius);
-  color: var(--color-text-soft);
-}
-
-.back:hover {
-  background: var(--color-hover);
-  color: var(--color-text);
-}
-
-.back .name {
-  max-width: 12em;
-}
-
 .saving {
-  flex: 1;
+  flex: 0 1 auto;
   min-width: 0;
+  margin: 0 var(--space-2);
   overflow: hidden;
   color: var(--color-text-soft);
   font: var(--type-caption);
@@ -367,7 +348,6 @@
 }
 
 @container (max-width: 720px) {
-  .back .name,
   .wide-only {
     display: none;
   }

@@ -11,7 +11,6 @@ pub struct Config {
     pub clock: Arc<dyn Clock>,
     pub blog_name: String,
     pub blog_description: String,
-    pub blog_tagline: String,
     pub threads_url: Option<WebAddress>,
     pub github_url: Option<WebAddress>,
     pub public_url: Url,

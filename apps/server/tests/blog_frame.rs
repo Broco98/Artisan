@@ -127,7 +127,7 @@ async fn 한_줄_소개와_바깥_링크는_홈에만_있고_비운_것은_빠�
     let home = h.get("/").await.page();
 
     assert_eq!(home.texts("main h1"), [BLOG_NAME]);
-    assert_eq!(home.texts("main h1 + p"), [BLOG_TAGLINE]);
+    assert_eq!(home.texts("main h1 + p"), [BLOG_DESCRIPTION]);
     assert_eq!(home.texts("main .links a"), ["GitHub", "Threads"]);
     assert_eq!(
         home.attrs("main .links a", "href"),
@@ -135,19 +135,19 @@ async fn 한_줄_소개와_바깥_링크는_홈에만_있고_비운_것은_빠�
     );
     for path in ["/posts", "/posts/1", "/categories/1", "/posts/999"] {
         let page = h.get(path).await.page();
-        assert!(!page.text().contains(BLOG_TAGLINE), "{path}");
+        assert!(!page.text().contains(BLOG_DESCRIPTION), "{path}");
         assert!(page.texts(".links a").is_empty(), "{path}");
     }
 
     let emptied = h
         .put("/api/blog")
         .session(&owner)
-        .json(json!({ "name": BLOG_NAME, "tagline": "", "description": "", "github_url": "", "threads_url": "" }))
+        .json(json!({ "name": BLOG_NAME, "description": "", "picture": null, "github_url": "", "threads_url": "" }))
         .await;
     assert_eq!(emptied.status, StatusCode::OK, "{}", emptied.text());
 
     let home = h.get("/").await.page();
-    assert!(home.texts("main .tagline").is_empty(), "{}", home.source);
+    assert!(home.texts("main .intro").is_empty(), "{}", home.source);
     assert!(home.texts("main .links").is_empty(), "{}", home.source);
 }
 

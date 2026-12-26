@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
 import { ArrowUpRight, Ellipsis, LogOut, Moon, Settings2, Sun } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { meQuery } from '@/entities/owner'
+import { BlogMark, meQuery } from '@/entities/owner'
 import { useTheme } from '@/shared/lib/theme'
 import { Menu, MenuContent, MenuItem, MenuTrigger } from '@/shared/ui/menu'
 
@@ -11,13 +11,10 @@ export function AccountMenu({ logOut, small = false }: { logOut: () => void; sma
   const navigate = useNavigate()
   const { theme, flip } = useTheme()
   const { data: me } = useQuery(meQuery)
-  const [initial = ''] = me?.blog_name ?? ''
   return (
     <Menu>
       <MenuTrigger className="who" aria-label={t('admin.account', { name: me?.blog_name ?? '' })}>
-        <span className="mark" aria-hidden="true">
-          {initial.toUpperCase()}
-        </span>
+        <BlogMark name={me?.blog_name ?? ''} picture={me?.blog_picture ?? null} />
         {!small && (
           <>
             <b className="name">{me?.blog_name}</b>

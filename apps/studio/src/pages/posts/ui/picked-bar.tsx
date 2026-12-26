@@ -68,12 +68,16 @@ export function PickedBar({
   return (
     <div className="picked" role="toolbar" aria-label={t('posts.decide.label')}>
       <b aria-live="polite">{t('posts.decide.count', { count: posts.length })}</b>
-      <Button variant="ghost" size="sm" disabled={decide.busy || unpublished.length === 0} onClick={askToPublish}>
-        {t('posts.decide.publish.button')}
-      </Button>
-      <Button variant="ghost" size="sm" disabled={decide.busy || shown.length === 0} onClick={hide}>
-        {t('posts.decide.hide.button')}
-      </Button>
+      {unpublished.length > 0 && (
+        <Button size="sm" disabled={decide.busy} onClick={askToPublish}>
+          {t('posts.decide.publish.button')}
+        </Button>
+      )}
+      {shown.length > 0 && (
+        <Button variant="secondary" size="sm" disabled={decide.busy} onClick={hide}>
+          {t('posts.decide.hide.button')}
+        </Button>
+      )}
       <button className="round" aria-label={t('posts.decide.stop')} disabled={decide.busy} onClick={stop}>
         <X />
       </button>

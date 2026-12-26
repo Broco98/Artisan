@@ -121,6 +121,12 @@ body {
   background: var(--color-accent-soft);
   color: var(--color-accent-text);
   font: 650 14px/1 var(--font-sans);
+  object-fit: cover;
+}
+
+img.mark {
+  outline: 1px solid color-mix(in srgb, var(--color-text) 10%, transparent);
+  outline-offset: -1px;
 }
 
 .mark .lucide {

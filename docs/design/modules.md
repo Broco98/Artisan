@@ -17,7 +17,7 @@
 
 ## Studio의 파일과 의존 방향
 
-[라우터](../../apps/studio/src/app/router.tsx)는 로그인한 주인을 전체 글로 보낸다. 홈(`/admin/home`)에서는 블로그 이름과 소개를 고친다. 기존 `/admin/`과 `/admin/categories`도 `/admin/posts`로 연결한다. 목록과 편집은 각각 주소가 있는 독립 페이지다. 카테고리는 두 페이지에서 같은 사이드바로 관리한다. 이전 영감 카드 주소와 데이터는 보존하고 기본 탐색에서는 제외했다.
+[라우터](../../apps/studio/src/app/router.tsx)는 로그인한 주인을 전체 글로 보낸다. 홈(`/admin/home`)에서는 프로필을 고친다. 기존 `/admin/`과 `/admin/categories`도 `/admin/posts`로 연결한다. 목록과 편집은 각각 주소가 있는 독립 페이지다. 카테고리는 두 페이지에서 같은 사이드바로 관리한다. 이전 영감 카드 주소와 데이터는 보존하고 기본 탐색에서는 제외했다.
 
 ```text
 apps/studio/src/
@@ -36,10 +36,12 @@ apps/studio/src/
 ├── pages/
 │   ├── home/
 │   │   ├── api/blog.ts
-│   │   ├── model/use-home-draft.ts
+│   │   ├── model/
+│   │   │   ├── links.ts
+│   │   │   └── use-profile-edit.ts
 │   │   └── ui/
 │   │       ├── home-page.tsx
-│   │       ├── home-links.tsx
+│   │       ├── profile-window.tsx
 │   │       └── automatic-parts.tsx
 │   ├── posts/
 │   │   ├── model/
@@ -47,6 +49,7 @@ apps/studio/src/
 │   │   │   └── use-decide.ts
 │   │   └── ui/
 │   │       ├── posts-page.tsx
+│   │       ├── category-chips.tsx
 │   │       └── picked-bar.tsx
 │   └── post-edit/
 │       ├── model/use-post-editing.ts
@@ -135,7 +138,7 @@ flowchart LR
 | [categories/usecases.rs](../../apps/server/src/categories/usecases.rs) | 두 단계 트리를 관리한다. `PATCH /api/categories/{id}/move`로 부모와 순서를 한 번에 바꾼다. 삭제할 때는 `posts::release_category`를 호출한다. |
 | [reading/usecases.rs](../../apps/server/src/reading/usecases.rs) | `/`와 `/posts`는 `all_posts`, 카테고리별 목록은 `category_posts`로 발행본을 읽는다. `post_detail`이 글과 공개 트리, 이어 읽을 글을 모은다. `feed_posts`와 `last_publications`는 RSS 피드와 사이트맵에 쓸 공개 글을 읽는다. 주인 전용 `draft_as_published`는 저장하지 않은 내용으로 같은 결과를 만든다. |
 | [templates](../../apps/server/templates) | `home.html`과 `all_posts.html`은 `post_list.html`을 공유한다. `post.html`은 상세 페이지다. |
-| [blog/usecases.rs](../../apps/server/src/blog/usecases.rs) | 주인이 고친 블로그 이름, 소개, 링크를 검사하고 저장한다(`GET`·`PUT /api/blog`). |
+| [blog/usecases.rs](../../apps/server/src/blog/usecases.rs) | 주인이 고친 프로필을 검사하고 저장한다(`GET`·`PUT /api/blog`). 프로필 사진이 이 블로그에 올린 그림인지 확인하고 사용 기록을 남기려고 `images`를 부른다. |
 | [content/document.rs](../../apps/server/src/content/document.rs) | `parse`가 만든 문서에서 요약, 검색 텍스트, 그림 목록, HTML과 차례를 얻는다. |
 | [images/usecases.rs](../../apps/server/src/images/usecases.rs) | 업로드 파일의 소속, 버전별 사용 기록과 공개 열람을 관리한다. 기본 표지 네 장은 [static/covers](../../apps/server/static/covers)에 둔다. |
 
@@ -143,7 +146,7 @@ flowchart LR
 
 1. **관리용 카테고리 검색**은 `categories → posts` 방향을 지킨다. `posts/store.rs`에서 같은 블로그의 카테고리와 부모 행을 조인해 경로를 검색한다. 카테고리 변경 직후에도 새 이름으로 검색할 수 있고 `posts → categories` 호출이 생기지 않는다. 관리용 글 수는 편집본으로, 독자용 글 수는 `reading`에서 공개 발행본으로 집계한다.
 2. **독자 미리보기**는 `reading`이 주인 전용 라우트(`reading::owner_router`)로 맡는다. 공개 글 페이지를 그리는 것이 `reading`이고 `posts`는 `reading`을 부를 수 없기 때문이다. 관리 화면이 보낸 내용을 발행본 모양으로 바꿔 공개 글과 같은 `post_page`에 넘긴다. 공개 조회(`published_by_number`)는 그대로 발행본만 읽으므로 편집본이 공개 주소로 나갈 길이 없다.
-3. **그림 열람**을 위해 `content`와 `images`는 [ImageFile](../../apps/server/src/image_file.rs) 값만 공유한다. `posts`가 두 모듈의 결과를 조합한다. `images`는 공개 발행본의 사용 기록을 자체 쿼리로 확인한다. Rust 의존 검사에는 SQL의 테이블 참조가 포함되지 않는다.
+3. **그림 열람**을 위해 `content`와 `images`는 [ImageFile](../../apps/server/src/image_file.rs) 값만 공유한다. `posts`가 두 모듈의 결과를 조합한다. `images`는 공개 발행본과 프로필의 사용 기록을 자체 쿼리로 확인한다. Rust 의존 검사에는 SQL의 테이블 참조가 포함되지 않는다.
 
 ## 기존 데이터와 검증
 

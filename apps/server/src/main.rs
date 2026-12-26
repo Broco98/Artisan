@@ -60,7 +60,6 @@ async fn serve() -> anyhow::Result<()> {
         clock: Arc::new(SystemClock),
         blog_name: required("ARTISAN_BLOG_NAME")?,
         blog_description: optional("ARTISAN_BLOG_DESCRIPTION", ""),
-        blog_tagline: optional("ARTISAN_BLOG_TAGLINE", ""),
         threads_url,
         github_url,
         public_url: public_url()?,

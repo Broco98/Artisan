@@ -49,6 +49,7 @@ pub struct LinkPreview {
 
 pub struct Frame {
     pub blog_name: String,
+    pub blog_picture: Option<String>,
     pub feed_address: String,
     pub link_preview: Option<LinkPreview>,
     pub at_home: bool,
@@ -88,7 +89,6 @@ pub struct RecentPost {
 #[template(path = "home.html")]
 pub struct HomePage<'a> {
     pub frame: Frame,
-    pub tagline: &'a str,
     pub blog_description: &'a str,
     pub github_url: Option<&'a WebAddress>,
     pub threads_url: Option<&'a WebAddress>,

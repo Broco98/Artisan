@@ -3,6 +3,7 @@ export {
   categoriesKey,
   categoriesQuery,
   categoryPath,
+  categoryTrail,
   createCategory,
   deleteCategory,
   flattenCategories,

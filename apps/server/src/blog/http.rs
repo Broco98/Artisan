@@ -10,6 +10,7 @@ use crate::{
     AppState,
     config::WebAddress,
     error::ApiError,
+    image_file::ImageFile,
     web::{Json, Owner},
 };
 
@@ -21,8 +22,8 @@ pub fn router() -> Router<AppState> {
 #[ts(export)]
 pub struct BlogSettings {
     pub name: String,
-    pub tagline: String,
     pub description: String,
+    pub picture: Option<String>,
     pub github_url: String,
     pub threads_url: String,
 }
@@ -37,8 +38,8 @@ impl From<BlogProfile> for BlogSettings {
     fn from(profile: BlogProfile) -> Self {
         Self {
             name: profile.name,
-            tagline: profile.tagline,
             description: profile.description,
+            picture: profile.picture.as_ref().map(ImageFile::url),
             github_url: address_text(profile.github_url),
             threads_url: address_text(profile.threads_url),
         }
@@ -49,8 +50,8 @@ impl From<BlogSettings> for ProfileDraft {
     fn from(settings: BlogSettings) -> Self {
         Self {
             name: settings.name,
-            tagline: settings.tagline,
             description: settings.description,
+            picture_url: settings.picture,
             github_url: settings.github_url,
             threads_url: settings.threads_url,
         }

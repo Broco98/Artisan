@@ -50,7 +50,7 @@ test('카테고리를 끌어 옮긴 뒤 글을 쓰고 미리보기, 발행, 전�
   await expect(dialog.getByRole('option')).toHaveCount(1)
   await page.keyboard.press('Escape')
   await expect(title).toHaveValue('외부에 보이지 않는 변경')
-  await page.getByRole('link', { name: '글 목록으로' }).click()
+  await page.getByRole('navigation', { name: ko.common.path }).getByRole('link', { name: '아키텍처' }).click()
   await expect(page.getByRole('link', { name: /외부에 보이지 않는 변경/ })).toContainText(ko.posts.access.changed)
   expect(await (await page.request.get(href)).text()).not.toContain('외부에 보이지 않는 변경')
 })

@@ -19,15 +19,12 @@
   text-wrap: balance;
 }
 
-.profile .tagline {
-  margin-top: var(--space-1);
-}
-
 .profile .intro {
   max-width: 36em;
   margin-top: var(--space-3);
   color: var(--color-text-soft);
   text-wrap: balance;
+  white-space: pre-line;
 }
 
 .profile .links {
