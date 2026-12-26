@@ -29,6 +29,7 @@
 | `--body-link` | 본문 링크 | `--color-accent-text` | `--primary` |
 
 - 공개 페이지는 밝은·어두운 테마를 따르고, 관리 화면에는 밝은 테마만 있다. 관리 화면의 shadcn 변수 이름(`--accent`, `--muted`, `--border`)이 공개 페이지의 테마 변수와 이름이 겹치고 뜻이 달라서, 공개 테마 파일을 관리 화면에서 가져오지 않는다.
+- `studio.css`는 shadcn 변수 이름을 다른 뜻으로 덮어쓰지 않는다. `--muted`는 옅은 바탕이고 흐린 글자색은 `--ink-soft`다. 처음에는 흐린 글자색도 `--muted`라 불러서, 글쓰기 화면과 미리보기의 코드 바탕이 짙은 회색(글자와 2.9:1)이 되었다. `e2e/code-highlight.spec.ts`가 두 화면의 코드 글자가 4.5:1 이상인지 본다.
 - 그래서 본문 링크는 공개 페이지에서 포인트색(청자), 글쓰기 화면에서 관리 화면의 기본색(거의 검정)이다. 모양(글꼴, 크기, 간격, 테두리, 둥글기)은 같다.
 - 코드 색(`--hl-*`)은 두 화면이 같은 값이라 화면마다 나누지 않고 `packages/styles/code-highlight.css` 한 곳에 `light-dark()`로 둔다. 두 화면의 CSS가 이 파일도 같이 가져온다. 변수를 `:root`가 아니라 `.post-body`에 두는 까닭과 글쓰기 화면의 `color-scheme: light`는 [code-highlight.md](code-highlight.md)에 있다.
 

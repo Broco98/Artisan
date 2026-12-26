@@ -3,7 +3,7 @@
   letter-spacing: -0.018em;
   color: #212e30;
   --ink: #20282b;
-  --muted: #68757a;
+  --ink-soft: #68757a;
   --line: #e7ebea;
   --green: #007d6a;
   --pale: #def3ec;
@@ -67,7 +67,7 @@
   small,
   .sub {
     font-size: 13px;
-    color: var(--muted);
+    color: var(--ink-soft);
     font-weight: 450;
   }
   input::placeholder,
@@ -476,7 +476,7 @@
   .meta {
     font-weight: 480;
     gap: 13px;
-    color: var(--muted);
+    color: var(--ink-soft);
     font-size: 13px;
     height: 26px;
   }
@@ -588,7 +588,7 @@
   .empty {
     display: block;
     padding: 16px 5px;
-    color: var(--muted);
+    color: var(--ink-soft);
     text-align: center;
   }
   .empty button {
@@ -667,7 +667,7 @@
     max-height: 43dvh;
   }
   .results p {
-    color: var(--muted);
+    color: var(--ink-soft);
     margin-top: 10px;
   }
   .result small {
@@ -866,7 +866,7 @@
     align-items: center;
     gap: 9px;
     font-size: 13px;
-    color: var(--muted);
+    color: var(--ink-soft);
     font-weight: 450;
   }
   .postMeta span {
@@ -1170,7 +1170,7 @@
   &.readerDialog .post-body {
     min-height: auto;
   }
-  &.readerDialog .post-body .needs-js {
+  &.readerDialog .post-body :is(.needs-js, a[data-anchor]) {
     display: none;
   }
   .stage.closed .expand {
