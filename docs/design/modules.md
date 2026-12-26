@@ -133,7 +133,7 @@ flowchart LR
 | --- | --- |
 | [posts/usecases.rs](../../apps/server/src/posts/usecases.rs) | 주인의 글 조회·검색·저장·발행과 비공개 전환을 처리한다. |
 | [categories/usecases.rs](../../apps/server/src/categories/usecases.rs) | 두 단계 트리를 관리한다. `PATCH /api/categories/{id}/move`로 부모와 순서를 한 번에 바꾼다. 삭제할 때는 `posts::release_category`를 호출한다. |
-| [reading/usecases.rs](../../apps/server/src/reading/usecases.rs) | `/`와 `/posts`는 `all_posts`, 카테고리별 목록은 `category_posts`로 발행본을 읽는다. `post_detail`이 글과 공개 트리, 이어 읽을 글을 모은다. 주인 전용 `draft_as_published`는 저장하지 않은 내용으로 같은 결과를 만든다. |
+| [reading/usecases.rs](../../apps/server/src/reading/usecases.rs) | `/`와 `/posts`는 `all_posts`, 카테고리별 목록은 `category_posts`로 발행본을 읽는다. `post_detail`이 글과 공개 트리, 이어 읽을 글을 모은다. `feed_posts`와 `last_publications`는 RSS 피드와 사이트맵에 쓸 공개 글을 읽는다. 주인 전용 `draft_as_published`는 저장하지 않은 내용으로 같은 결과를 만든다. |
 | [templates](../../apps/server/templates) | `home.html`과 `all_posts.html`은 `post_list.html`을 공유한다. `post.html`은 상세 페이지다. |
 | [blog/usecases.rs](../../apps/server/src/blog/usecases.rs) | 주인이 고친 블로그 이름, 소개, 링크를 검사하고 저장한다(`GET`·`PUT /api/blog`). |
 | [content/document.rs](../../apps/server/src/content/document.rs) | `parse`가 만든 문서에서 요약, 검색 텍스트, 그림 목록, HTML과 차례를 얻는다. |

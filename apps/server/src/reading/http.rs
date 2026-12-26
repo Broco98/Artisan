@@ -28,12 +28,14 @@ use crate::{
     blog_id::BlogId,
     content::{MAX_SEARCH_CHARS, SearchWords},
     error::{ApiError, ErrorCode},
+    posts,
     web::{self, Json, Owner, RequestBlog},
 };
 use templates::{
-    CategoryChoice, CategoryLink, CategoryNavItem, Contents, DateText, Frame, HomePage, HomePost,
-    HomeSections, HomeSectionsPage, ListLink, NotFoundPage, OtherPosts, PostItem, PostLink,
-    PostListPage, PostListView, PostPage, RecentPost, SearchBox, WritingRecordView,
+    CategoryChoice, CategoryLink, CategoryNavItem, Contents, DateText, Feed, FeedPost, Frame,
+    HomePage, HomePost, HomeSections, HomeSectionsPage, LinkPreview, ListLink, NotFoundPage,
+    OtherPosts, PostItem, PostLink, PostListPage, PostListView, PostPage, RecentPost, SearchBox,
+    Sitemap, SitemapPage, WritingRecordView,
 };
 
 pub fn router() -> Router<AppState> {
@@ -42,6 +44,9 @@ pub fn router() -> Router<AppState> {
         .route("/posts", get(all_posts))
         .route("/posts/{number}", get(post))
         .route("/categories/{number}", get(category))
+        .route("/rss.xml", get(feed))
+        .route("/sitemap.xml", get(sitemap))
+        .route("/robots.txt", get(robots))
         .route("/assets/public.css", get(stylesheet))
         .route("/assets/public.js", get(script))
         .route("/fonts/{*path}", get(font))
@@ -233,10 +238,57 @@ impl<'a> ListScope<'a> {
     }
 }
 
+const HOME: &str = "/";
 const ALL_POSTS: &str = "/posts";
+const FEED: &str = "/rss.xml";
+const SITEMAP: &str = "/sitemap.xml";
+
+fn public_address(state: &AppState, path: &str) -> String {
+    format!("{}{path}", state.public_url.as_str().trim_end_matches('/'))
+}
+
+fn share_image(state: &AppState, cover: Option<&str>) -> Option<String> {
+    cover.map(|cover| public_address(state, posts::share_image_url(cover)))
+}
+
+fn post_href(number: i64) -> String {
+    format!("{ALL_POSTS}/{number}")
+}
 
 fn category_href(category: &ReaderCategory) -> String {
     format!("/categories/{}", category.number)
+}
+
+fn list_link_preview(
+    state: &AppState,
+    scope: &ListScope<'_>,
+    categories: &[ReaderCategory],
+    params: &ListParams,
+) -> Option<LinkPreview> {
+    let total = scope.total(categories);
+    let description = match scope {
+        ListScope::Search { .. } => return None,
+        ListScope::All if total == 0 => String::new(),
+        ListScope::All => format!("공개한 글 {total}편을 모아 둔 곳이에요."),
+        ListScope::Category(category) => {
+            format!(
+                "{} 카테고리의 글 {total}편을 모아 둔 곳이에요.",
+                category.name
+            )
+        }
+    };
+    let page = match params.order {
+        Order::Newest => params.page,
+        Order::Oldest => 1,
+    };
+    let href = list_href(&scope.base(), None, page, Order::Newest, false);
+    Some(LinkPreview {
+        address: public_address(state, &href),
+        title: scope.name().to_owned(),
+        description,
+        image: None,
+        published_on: None,
+    })
 }
 
 fn list_view(
@@ -383,14 +435,29 @@ async fn frame(
     blog: BlogId,
     categories: &[ReaderCategory],
     place: Place,
+    link_preview: Option<LinkPreview>,
 ) -> Result<Frame, PageError> {
     let profile = blog::profile(&state.pool, blog).await?;
-    Ok(named_frame(profile.name, categories, place))
+    Ok(named_frame(
+        state,
+        profile.name,
+        categories,
+        place,
+        link_preview,
+    ))
 }
 
-fn named_frame(blog_name: String, categories: &[ReaderCategory], place: Place) -> Frame {
+fn named_frame(
+    state: &AppState,
+    blog_name: String,
+    categories: &[ReaderCategory],
+    place: Place,
+    link_preview: Option<LinkPreview>,
+) -> Frame {
     Frame {
         blog_name,
+        feed_address: public_address(state, FEED),
+        link_preview,
         at_home: matches!(place, Place::Home),
         at_all_posts: matches!(place, Place::AllPosts),
         total_posts: domain::total_posts(categories),
@@ -442,7 +509,19 @@ async fn home(State(state): State<AppState>, RequestBlog(blog): RequestBlog) -> 
         let categories = usecases::categories(&state.pool, blog).await?;
         Ok(HomePage {
             sections: home_sections(&state, blog, &categories).await?,
-            frame: named_frame(profile.name, &categories, Place::Home),
+            frame: named_frame(
+                &state,
+                profile.name.clone(),
+                &categories,
+                Place::Home,
+                Some(LinkPreview {
+                    address: public_address(&state, HOME),
+                    title: profile.name,
+                    description: profile.description.clone(),
+                    image: None,
+                    published_on: None,
+                }),
+            ),
             tagline: &profile.tagline,
             blog_description: &profile.description,
             github_url: profile.github_url.as_ref(),
@@ -531,7 +610,14 @@ async fn all_posts(
             return Err(PageError::NotFound);
         }
         Ok(PostListPage {
-            frame: frame(&state, blog, &categories, Place::AllPosts).await?,
+            frame: frame(
+                &state,
+                blog,
+                &categories,
+                Place::AllPosts,
+                list_link_preview(&state, &scope, &categories, &params),
+            )
+            .await?,
             list: list_view(
                 &scope,
                 &categories,
@@ -583,9 +669,17 @@ async fn post_page(
         .unwrap_or_default();
     let today = state.clock.today();
     let place = Place::Post { category_number };
+    let address = number.map(|number| public_address(state, &post_href(number)));
+    let link_preview = address.clone().map(|address| LinkPreview {
+        address,
+        title: templates::post_title(&post.title).to_owned(),
+        description: post.excerpt.clone(),
+        image: share_image(state, post.cover.as_deref()),
+        published_on: Some(post.published_on),
+    });
     Ok(PostPage {
         cover: post.cover.as_deref(),
-        frame: frame(state, blog, &categories, place).await?,
+        frame: frame(state, blog, &categories, place, link_preview).await?,
         title: templates::post_title(&post.title),
         published_on: post.published_on,
         published_on_text: templates::korean_date(post.published_on),
@@ -596,12 +690,7 @@ async fn post_page(
         }),
         safe_body_html: &post.body.html,
         contents: Contents::new(&post.body.sections),
-        link_to_copy: number.map(|number| {
-            format!(
-                "{}/posts/{number}",
-                state.public_url.as_str().trim_end_matches('/')
-            )
-        }),
+        link_to_copy: address,
         other_posts: category_path
             .last()
             .and_then(|category| other_posts(category, end.other_posts, today)),
@@ -713,7 +802,14 @@ async fn category(
         }
         let scope = ListScope::Category(category);
         Ok(PostListPage {
-            frame: frame(&state, blog, &categories, Place::Category { number }).await?,
+            frame: frame(
+                &state,
+                blog,
+                &categories,
+                Place::Category { number },
+                list_link_preview(&state, &scope, &categories, &params),
+            )
+            .await?,
             list: list_view(
                 &scope,
                 &categories,
@@ -768,7 +864,7 @@ async fn not_found_page(state: &AppState, blog: BlogId) -> Response {
             .collect();
         Ok::<_, PageError>(
             NotFoundPage {
-                frame: frame(state, blog, &categories, Place::NotFound).await?,
+                frame: frame(state, blog, &categories, Place::NotFound, None).await?,
                 recent_posts,
             }
             .render()?,
@@ -797,11 +893,88 @@ async fn cover(
     RequestBlog(blog): RequestBlog,
     path: Result<Path<String>, PathRejection>,
 ) -> Response {
-    match path
-        .ok()
-        .and_then(|Path(name)| crate::posts::preset_svg(&format!("/covers/{name}")))
-    {
-        Some(svg) => ([(header::CONTENT_TYPE, "image/svg+xml")], svg).into_response(),
-        None => not_found_page(&state, blog).await,
+    let url = path.map(|Path(name)| format!("/covers/{name}"));
+    let url = url.as_deref().unwrap_or_default();
+    if let Some(svg) = posts::preset_svg(url) {
+        return ([(header::CONTENT_TYPE, "image/svg+xml")], svg).into_response();
     }
+    if let Some(jpeg) = posts::preset_share_jpeg(url) {
+        return ([(header::CONTENT_TYPE, "image/jpeg")], jpeg).into_response();
+    }
+    not_found_page(&state, blog).await
+}
+
+fn respond_as(content_type: &'static str, document: Result<String, PageError>) -> Response {
+    match document {
+        Ok(text) => ([(header::CONTENT_TYPE, content_type)], text).into_response(),
+        Err(_) => server_error_page(),
+    }
+}
+
+async fn feed(State(state): State<AppState>, RequestBlog(blog): RequestBlog) -> Response {
+    let document = async {
+        let profile = blog::profile(&state.pool, blog).await?;
+        let posts = usecases::feed_posts(&state.pool, blog)
+            .await?
+            .into_iter()
+            .map(|post| FeedPost {
+                address: public_address(&state, &post_href(post.number)),
+                title: templates::xml_text(templates::post_title(&post.title)),
+                excerpt: templates::xml_text(&post.excerpt),
+                category_name: templates::xml_text(&post.category_name),
+                image: share_image(&state, post.cover.as_deref()),
+                published_at: templates::feed_date(post.published_on),
+            })
+            .collect();
+        let description = if profile.description.is_empty() {
+            &profile.name
+        } else {
+            &profile.description
+        };
+        Ok(Feed {
+            blog_name: templates::xml_text(&profile.name),
+            blog_description: templates::xml_text(description),
+            home_address: public_address(&state, HOME),
+            feed_address: public_address(&state, FEED),
+            posts,
+        }
+        .render()?)
+    }
+    .await;
+    respond_as("application/rss+xml; charset=utf-8", document)
+}
+
+async fn sitemap(State(state): State<AppState>, RequestBlog(blog): RequestBlog) -> Response {
+    let document = async {
+        let categories = usecases::categories(&state.pool, blog).await?;
+        let posts = usecases::last_publications(&state.pool, blog).await?;
+        let page = |path: &str, changed_on| SitemapPage {
+            address: public_address(&state, path),
+            changed_on,
+        };
+        let pages = [HOME, ALL_POSTS]
+            .into_iter()
+            .map(|path| page(path, None))
+            .chain(
+                domain::every_category(&categories)
+                    .into_iter()
+                    .map(|category| page(&category_href(category), None)),
+            )
+            .chain(
+                posts
+                    .iter()
+                    .map(|post| page(&post_href(post.number), Some(post.date()))),
+            )
+            .collect();
+        Ok(Sitemap { pages }.render()?)
+    }
+    .await;
+    respond_as("application/xml; charset=utf-8", document)
+}
+
+async fn robots(State(state): State<AppState>) -> String {
+    format!(
+        "User-agent: *\nDisallow: /admin\nDisallow: /api\n\nSitemap: {}\n",
+        public_address(&state, SITEMAP)
+    )
 }

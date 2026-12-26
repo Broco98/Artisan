@@ -1,7 +1,8 @@
 use askama::Template;
-use chrono::{Datelike, NaiveDate};
+use chrono::{DateTime, Datelike, FixedOffset, NaiveDate, NaiveTime};
 
 use crate::{
+    clock::BLOG_TIME_ZONE,
     config::WebAddress,
     content::{html::Section, ir::HeadingLevel},
     reading::domain::{BlogInfo, DAYS_IN_WEEK, PostCard, RecordWeek, WritingRecordYear},
@@ -38,8 +39,18 @@ pub fn script_href() -> String {
     format!("/assets/public.js?v={PUBLIC_JS_HASH:016x}")
 }
 
+pub struct LinkPreview {
+    pub address: String,
+    pub title: String,
+    pub description: String,
+    pub image: Option<String>,
+    pub published_on: Option<NaiveDate>,
+}
+
 pub struct Frame {
     pub blog_name: String,
+    pub feed_address: String,
+    pub link_preview: Option<LinkPreview>,
     pub at_home: bool,
     pub at_all_posts: bool,
     pub total_posts: i64,
@@ -465,6 +476,49 @@ pub struct OtherPosts {
 pub struct NotFoundPage {
     pub frame: Frame,
     pub recent_posts: Vec<RecentPost>,
+}
+
+#[derive(Template)]
+#[template(path = "rss.xml")]
+pub struct Feed {
+    pub blog_name: String,
+    pub blog_description: String,
+    pub home_address: String,
+    pub feed_address: String,
+    pub posts: Vec<FeedPost>,
+}
+
+pub struct FeedPost {
+    pub address: String,
+    pub title: String,
+    pub excerpt: String,
+    pub category_name: String,
+    pub image: Option<String>,
+    pub published_at: String,
+}
+
+pub fn feed_date(date: NaiveDate) -> String {
+    let midnight = date.and_time(NaiveTime::MIN);
+    DateTime::<FixedOffset>::from_naive_utc_and_offset(midnight - BLOG_TIME_ZONE, BLOG_TIME_ZONE)
+        .to_rfc2822()
+}
+
+pub fn xml_text(text: &str) -> String {
+    let allowed = |c: &char| {
+        matches!(c, '\t' | '\n' | '\r') || (*c >= ' ' && !matches!(c, '\u{fffe}' | '\u{ffff}'))
+    };
+    text.chars().filter(allowed).collect()
+}
+
+#[derive(Template)]
+#[template(path = "sitemap.xml")]
+pub struct Sitemap {
+    pub pages: Vec<SitemapPage>,
+}
+
+pub struct SitemapPage {
+    pub address: String,
+    pub changed_on: Option<NaiveDate>,
 }
 
 pub fn korean_date(date: NaiveDate) -> String {

@@ -26,6 +26,17 @@ pub struct PublishedSummary {
     pub published_on: NaiveDate,
 }
 
+pub struct LastPublication {
+    pub number: i64,
+    pub published_at: DateTime<Utc>,
+}
+
+impl LastPublication {
+    pub fn date(&self) -> NaiveDate {
+        blog_date(self.published_at)
+    }
+}
+
 pub struct PublishedCard {
     pub cover: Option<String>,
     pub number: i64,
@@ -158,6 +169,13 @@ pub fn total_posts(categories: &[ReaderCategory]) -> i64 {
     categories.iter().map(|c| c.post_count).sum()
 }
 
+pub fn every_category(categories: &[ReaderCategory]) -> Vec<&ReaderCategory> {
+    categories
+        .iter()
+        .flat_map(|c| std::iter::once(c).chain(every_category(&c.children)))
+        .collect()
+}
+
 pub fn find_category(categories: &[ReaderCategory], number: i64) -> Option<&ReaderCategory> {
     categories.iter().find_map(|c| {
         if c.number == number {
@@ -260,6 +278,7 @@ pub struct PublishedPost {
     pub published_on: NaiveDate,
     pub last_published_on: NaiveDate,
     pub reading_minutes: u32,
+    pub excerpt: String,
     pub body: RenderedBody,
 }
 
@@ -271,6 +290,7 @@ pub fn published_post(
     let document =
         content::parse(&version.body).map_err(|error| UnreadablePublishedBody { number, error })?;
     let (body, reading_minutes) = document.render(taken_ids);
+    let (excerpt, _) = document.summary();
     Ok(PublishedPost {
         cover: version.cover,
         number,
@@ -278,6 +298,7 @@ pub fn published_post(
         published_on: version.published_on,
         last_published_on: blog_date(version.published_at),
         reading_minutes,
+        excerpt,
         body,
     })
 }
