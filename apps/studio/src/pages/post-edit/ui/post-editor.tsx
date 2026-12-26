@@ -7,6 +7,7 @@ import { useMemo, useRef, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { imageErrorMessage } from '@/features/image-upload'
 import { fitsExtensions } from '@/shared/lib/fits-extensions'
+import { writtenDocSince } from '@/shared/lib/written-doc'
 import { BlockMenu } from './block-menu'
 import './editor.css'
 import { firstLineOf } from './first-line'
@@ -49,12 +50,14 @@ export function PostEditor({ initialContent, onChange, trackUpload, children }: 
     [placeholder, uploading, trackUpload],
   )
   const [initialContentFits] = useState(() => fitsExtensions(extensions, initialContent))
+  const [writtenDoc] = useState(() => writtenDocSince(initialContent))
   const editor = useEditor({
     extensions,
     content: initialContent,
     editable: initialContentFits,
-    onUpdate: ({ editor }) => {
-      if (initialContentFits) onChange(editor.getJSON())
+    onUpdate: (update) => {
+      const written = initialContentFits ? writtenDoc(update) : null
+      if (written) onChange(written)
     },
     editorProps: { attributes: { 'aria-label': label, 'aria-multiline': 'true', role: 'textbox', class: 'post-body' } },
   })

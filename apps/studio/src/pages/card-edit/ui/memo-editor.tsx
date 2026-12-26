@@ -5,6 +5,7 @@ import { useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { imageErrorMessage, imagePosition, uploadImages } from '@/features/image-upload'
 import { fitsExtensions } from '@/shared/lib/fits-extensions'
+import { writtenDocSince } from '@/shared/lib/written-doc'
 import { Button } from '@/shared/ui/button'
 import './memo.css'
 import { memoExtensions, memoImage } from './memo'
@@ -22,6 +23,7 @@ export function MemoEditor({ initialContent, onChange, autoFocus = false }: Memo
   const label = t('cardEdit.memo')
   const extensions = useMemo(() => memoExtensions({ placeholder, uploading }), [placeholder, uploading])
   const [initialContentFits] = useState(() => fitsExtensions(extensions, initialContent))
+  const [writtenDoc] = useState(() => writtenDocSince(initialContent))
   const everFocused = useRef(autoFocus)
   const fileInput = useRef<HTMLInputElement>(null)
   const [imageError, setImageError] = useState<string | null>(null)
@@ -30,8 +32,9 @@ export function MemoEditor({ initialContent, onChange, autoFocus = false }: Memo
     content: initialContent,
     editable: initialContentFits,
     autofocus: autoFocus && initialContentFits ? 'end' : false,
-    onUpdate: ({ editor }) => {
-      if (initialContentFits) onChange(editor.getJSON())
+    onUpdate: (update) => {
+      const written = initialContentFits ? writtenDoc(update) : null
+      if (written) onChange(written)
     },
     onFocus: () => {
       everFocused.current = true
