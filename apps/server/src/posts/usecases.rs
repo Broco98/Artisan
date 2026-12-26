@@ -70,6 +70,12 @@ pub async fn list(
     Ok(store::list(pool, blog, filter).await?)
 }
 
+pub async fn get_by_number(pool: &PgPool, blog: BlogId, number: i64) -> Result<Post, PostError> {
+    store::of_number(pool, blog, number)
+        .await?
+        .ok_or(PostError::NotFound)
+}
+
 pub async fn get(pool: &PgPool, blog: BlogId, id: Uuid) -> Result<Post, PostError> {
     store::of_blog(pool, blog, id)
         .await?

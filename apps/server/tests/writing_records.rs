@@ -203,7 +203,8 @@ fn 모든_블록과_채우는_문단(image: &Value, filler: usize) -> Value {
             ] }
         ] }] },
         { "type": "blockquote", "content": [문단("인용")] },
-        { "type": "callout", "content": [문단("콜아웃")] },
+        { "type": "callout", "content": [문단("콜아웃"), 문단("안쪽 글")] },
+        { "type": "nested", "content": [문단("위"), { "type": "callout", "content": [문단("아래")] }] },
         { "type": "codeBlock", "attrs": { "language": "rust" }, "content": [{ "type": "text", "text": "let x = 1;" }] },
         { "type": "horizontalRule" },
         { "type": "table", "content": [{ "type": "tableRow", "content": [
@@ -227,11 +228,12 @@ async fn 코드_블록과_표_칸과_그림_캡션까지_발행본의_모든_글
     let image = 올린_그림(&h, &owner, "ownership.png").await;
     let 머리 = 2;
     let 목록 = 2 + 1;
-    let 인용과_콜아웃 = 2 + 3;
+    let 인용과_콜아웃 = 2 + 3 + 4;
+    let 들여_쓴_문단 = 1 + 2;
     let 코드 = 10;
     let 표 = 1 + 3;
     let 캡션 = 2;
-    let 모든_블록의_글자 = 머리 + 목록 + 인용과_콜아웃 + 코드 + 표 + 캡션;
+    let 모든_블록의_글자 = 머리 + 목록 + 인용과_콜아웃 + 들여_쓴_문단 + 코드 + 표 + 캡션;
     h.clock.set("2026-12-01T10:00:00+09:00");
     let first = 한_글자_본문의_공개_글(&h, &owner, &category).await;
     let second = 한_글자_본문의_공개_글(&h, &owner, &category).await;

@@ -8,7 +8,7 @@
 <div class="list-title"><h1 class="name" title="{{ list.name }}">{{ list.name }}</h1><span class="count">{{ list.total }}</span></div>
 {% if let Some(search) = list.search_box %}
 <form class="search" role="search" action="{{ search.action }}" data-search>
-{% call icons::icon("search", 17) %}{% endcall %}
+{% call icons::icon("search", 18) %}{% endcall %}
 <input type="search" name="q" value="{{ search.text }}" maxlength="{{ search.max_chars }}" aria-label="글 검색" placeholder="제목과 본문에서 찾기" autocomplete="off" enterkeyhint="search">
 {% if list.oldest_first %}<input type="hidden" name="sort" value="old">{% endif %}
 <input type="hidden" name="view" value="card"{% if !list.as_cards %} disabled{% endif %} data-view-field>
@@ -17,8 +17,8 @@
 {% endif %}
 {% if list.total > 0 %}
 <div class="list-tools">
-<a class="sort" href="{{ list.sort_href }}" title="{% if list.oldest_first %}최신순으로 바꾸기{% else %}오래된순으로 바꾸기{% endif %}" data-sort-link data-list-link>{% call icons::icon("sort", 18) %}{% endcall %}<span>{% if list.oldest_first %}오래된순{% else %}최신순{% endif %}</span></a>
-<div class="view-switch" role="group" aria-label="보기 방식"><a href="{{ list.list_href }}" aria-label="리스트로 보기" title="리스트로 보기"{% if !list.as_cards %} aria-current="true"{% endif %} data-view-link="list">{% call icons::icon("list", 17) %}{% endcall %}</a><a href="{{ list.cards_href }}" aria-label="카드로 보기" title="카드로 보기"{% if list.as_cards %} aria-current="true"{% endif %} data-view-link="card">{% call icons::icon("grid", 17) %}{% endcall %}</a></div>
+<a class="sort" href="{{ list.sort_href }}" title="{% if list.oldest_first %}최신순으로 바꾸기{% else %}오래된순으로 바꾸기{% endif %}" data-sort-link data-list-link>{% if list.oldest_first %}{% call icons::icon("sort-old", 18) %}{% endcall %}{% else %}{% call icons::icon("sort", 18) %}{% endcall %}{% endif %}<span>{% if list.oldest_first %}오래된순{% else %}최신순{% endif %}</span></a>
+<div class="view-switch" role="group" aria-label="보기 방식"><a href="{{ list.list_href }}" aria-label="리스트로 보기" title="리스트로 보기"{% if !list.as_cards %} aria-current="true"{% endif %} data-view-link="list">{% call icons::icon("list", 18) %}{% endcall %}</a><a href="{{ list.cards_href }}" aria-label="카드로 보기" title="카드로 보기"{% if list.as_cards %} aria-current="true"{% endif %} data-view-link="card">{% call icons::icon("grid", 18) %}{% endcall %}</a></div>
 </div>
 {% endif %}
 </div>

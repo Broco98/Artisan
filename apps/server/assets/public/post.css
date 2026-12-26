@@ -68,58 +68,6 @@
   object-fit: cover;
 }
 
-.contents {
-  display: none;
-}
-
-.contents-fold {
-  max-width: var(--reading);
-  margin-top: var(--space-5);
-  border: 1px solid var(--color-line);
-  border-radius: var(--radius);
-}
-
-.contents-fold summary {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  min-height: var(--control);
-  padding: 0 var(--space-4);
-  font-weight: 620;
-  list-style: none;
-}
-
-.contents-fold summary::-webkit-details-marker {
-  display: none;
-}
-
-.contents-fold summary svg {
-  margin-left: auto;
-  color: var(--color-text-soft);
-}
-
-.contents-fold[open] summary svg {
-  rotate: 180deg;
-}
-
-.contents-fold nav {
-  padding: 0 var(--space-4) var(--space-3);
-}
-
-.contents-fold a {
-  display: block;
-  padding: 11px 0;
-  color: var(--color-text-soft);
-}
-
-.contents-fold a.deep {
-  padding-left: var(--space-4);
-}
-
-.contents-fold a:hover {
-  color: var(--color-text);
-}
-
 .post .post-body {
   margin-top: var(--space-6);
 }
@@ -215,6 +163,10 @@
   --under: var(--color-surface);
 }
 
+.post-body aside[data-callout] [data-table] {
+  --under: var(--frame);
+}
+
 .post-body table {
   width: max-content;
   min-width: min(var(--reading), 100%);
@@ -249,8 +201,8 @@
 .others h2 {
   display: flex;
   min-width: 0;
-  font: var(--type-heading);
-  letter-spacing: -0.025em;
+  font: 650 17px/1.5 var(--font-sans);
+  letter-spacing: -0.02em;
 }
 
 .others h2 a:hover {
@@ -338,8 +290,8 @@
 
 .toast {
   position: fixed;
-  bottom: var(--space-6);
-  left: 50%;
+  bottom: var(--space-5);
+  left: calc(50% + var(--side) / 2);
   z-index: 9;
   width: max-content;
   max-width: calc(100vw - 32px);
@@ -370,48 +322,6 @@
     grid-template-columns: minmax(0, 720px) 184px;
     justify-content: space-between;
     align-content: start;
-  }
-
-  .contents-fold {
-    display: none;
-  }
-
-  .contents {
-    display: block;
-  }
-
-  .contents nav {
-    position: sticky;
-    top: calc(var(--bar) + var(--space-6));
-    max-height: calc(100dvh - var(--bar) - var(--space-6) * 2);
-    overflow: auto;
-    scrollbar-width: thin;
-  }
-
-  .contents a {
-    display: -webkit-box;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 2;
-    overflow: hidden;
-    margin: 5px 0;
-    padding: 0 var(--space-2) 0 var(--space-3);
-    border-left: 2px solid transparent;
-    color: var(--color-text-soft);
-    font: var(--type-caption);
-  }
-
-  .contents a.deep {
-    padding-left: var(--space-5);
-  }
-
-  .contents a:hover {
-    color: var(--color-text);
-  }
-
-  .contents a[aria-current] {
-    border-color: var(--color-text);
-    color: var(--color-text);
-    font-weight: 600;
   }
 }
 

@@ -66,28 +66,100 @@ fn 글머리_목록(items: Value) -> Value {
     json!({ "type": "bulletList", "content": items })
 }
 
+const 블록을_담는_노드: [&str; 4] = ["listItem", "blockquote", "callout", "nested"];
+
+fn 담는_블록(kind: &str, content: Value) -> Value {
+    let node = json!({ "type": kind, "content": content });
+    if kind == "listItem" {
+        글머리_목록(json!([node]))
+    } else {
+        node
+    }
+}
+
 #[sqlx::test]
-async fn 목록_항목은_문단으로_시작하고_그_아래에는_하위_목록만_둔다(
+async fn 항목과_인용과_콜아웃과_들여_쓴_문단은_첫_문단_아래에_어떤_블록이든_담는다(
+    pool: PgPool,
+) {
+    let h = Harness::new(pool).await;
+    let owner = h.log_in().await;
+
+    for kind in 블록을_담는_노드 {
+        let 안의_블록 =
+            블록을_담는_노드.map(|inner| 담는_블록(inner, json!([문단("더 안쪽")])));
+        let mut content = vec![문단("첫 줄"), 문단("둘째 문단"), 제목("제목")];
+        content.extend(안의_블록);
+        content.extend([
+            json!({ "type": "codeBlock", "attrs": { "language": null } }),
+            json!({ "type": "horizontalRule" }),
+            표(json!([{ "type": "tableRow", "content": [보통_칸("칸")] }]))["content"][0].clone(),
+        ]);
+        let post = 새_초안(&h, &owner).await;
+
+        let saved = h
+            .put(&글_주소(&post))
+            .session(&owner)
+            .json(json!({
+                "title": kind,
+                "body": 문서(json!([담는_블록(kind, json!(content))])),
+                "version": post["version"],
+            }))
+            .await;
+
+        assert_eq!(saved.status, StatusCode::OK, "{kind}: {}", saved.text());
+    }
+}
+
+#[sqlx::test]
+async fn 블록을_담는_블록은_언제나_문단으로_시작한다(pool: PgPool) {
+    let h = Harness::new(pool).await;
+    let owner = h.log_in().await;
+    let post = 새_초안(&h, &owner).await;
+
+    for kind in 블록을_담는_노드 {
+        let 제목으로_시작 = json!([제목("제목"), 문단("문단")]);
+        let 목록으로_시작 = json!([글머리_목록(json!([항목(json!([문단("안")]))]))]);
+        let 맨_글자 = json!([{ "type": "text", "text": "글자" }]);
+        for content in [제목으로_시작, 목록으로_시작, 맨_글자] {
+            let body = 문서(json!([담는_블록(kind, content)]));
+            저장하지_못한다(&h, &owner, &post, body).await;
+        }
+        let 안의_모르는_블록 = json!([문단("첫 줄"), { "type": "details" }]);
+        let body = 문서(json!([담는_블록(kind, 안의_모르는_블록)]));
+        저장하지_못한다(&h, &owner, &post, body).await;
+    }
+}
+
+#[sqlx::test]
+async fn 빈_항목과_빈_들여_쓴_문단은_거절하고_예전에_받던_빈_인용과_콜아웃은_계속_받는다(
     pool: PgPool,
 ) {
     let h = Harness::new(pool).await;
     let owner = h.log_in().await;
     let post = 새_초안(&h, &owner).await;
 
-    let 항목_안의_제목 = 문서(json!([글머리_목록(json!([항목(json!([
-        문단("항목"),
-        제목("제목")
-    ]))]))]));
-    let 항목_안의_두_번째_문단 = 문서(json!([글머리_목록(json!([항목(json!([
-        문단("첫 문단"),
-        문단("둘째 문단")
-    ]))]))]));
-    let 하위_목록으로_시작하는_항목 = 문서(json!([{
-        "type": "orderedList",
-        "attrs": { "start": 1 },
-        "content": [항목(json!([글머리_목록(json!([항목(json!([문단("안")]))]))]))]
-    }]));
-    let 빈_항목 = 문서(json!([글머리_목록(json!([{ "type": "listItem" }]))]));
+    for kind in ["listItem", "nested"] {
+        저장하지_못한다(&h, &owner, &post, 문서(json!([담는_블록(kind, json!([]))]))).await;
+    }
+
+    let body = 문서(json!([
+        담는_블록("blockquote", json!([])),
+        담는_블록("callout", json!([])),
+    ]));
+    let saved = h
+        .put(&글_주소(&post))
+        .session(&owner)
+        .json(json!({ "title": "빈 상자", "body": body, "version": post["version"] }))
+        .await;
+    assert_eq!(saved.status, StatusCode::OK, "{}", saved.text());
+}
+
+#[sqlx::test]
+async fn 목록에는_항목만_두고_항목은_목록_안에만_둔다(pool: PgPool) {
+    let h = Harness::new(pool).await;
+    let owner = h.log_in().await;
+    let post = 새_초안(&h, &owner).await;
+
     let 목록_안의_문단 = 문서(json!([글머리_목록(json!([문단("항목 아님")]))]));
     let 목록_밖의_항목 = 문서(json!([항목(json!([문단("항목")]))]));
     let 글자인_첫_번호 = 문서(json!([{
@@ -96,41 +168,8 @@ async fn 목록_항목은_문단으로_시작하고_그_아래에는_하위_목�
         "content": [항목(json!([문단("항목")]))]
     }]));
 
-    for body in [
-        항목_안의_제목,
-        항목_안의_두_번째_문단,
-        하위_목록으로_시작하는_항목,
-        빈_항목,
-        목록_안의_문단,
-        목록_밖의_항목,
-        글자인_첫_번호,
-    ] {
+    for body in [목록_안의_문단, 목록_밖의_항목, 글자인_첫_번호] {
         저장하지_못한다(&h, &owner, &post, body).await;
-    }
-}
-
-#[sqlx::test]
-async fn 인용과_콜아웃_안에는_문단만_둔다(pool: PgPool) {
-    let h = Harness::new(pool).await;
-    let owner = h.log_in().await;
-    let post = 새_초안(&h, &owner).await;
-
-    for kind in ["blockquote", "callout"] {
-        let 안의_제목 = 문서(json!([{ "type": kind, "content": [문단("문단"), 제목("제목")] }]));
-        let 안의_목록 = 문서(json!([{
-            "type": kind,
-            "content": [글머리_목록(json!([항목(json!([문단("항목")]))]))]
-        }]));
-        let 안의_인용 = 문서(json!([{
-            "type": kind,
-            "content": [{ "type": "blockquote", "content": [문단("겹친 인용")] }]
-        }]));
-        let 안의_맨_글자 =
-            문서(json!([{ "type": kind, "content": [{ "type": "text", "text": "글자" }] }]));
-
-        for body in [안의_제목, 안의_목록, 안의_인용, 안의_맨_글자] {
-            저장하지_못한다(&h, &owner, &post, body).await;
-        }
     }
 }
 

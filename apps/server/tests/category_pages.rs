@@ -138,8 +138,7 @@ async fn 목록_위에는_전체_글이면_상위_카테고리를_카테고리�
     ];
     assert_eq!(
         고르는_단추(&all),
-        tops.clone()
-            .map(|(name, href)| (name, format!("{href}?sort=old&view=card")))
+        tops.map(|(name, href)| (name, format!("{href}?sort=old&view=card")))
     );
     assert_eq!(all.texts(고른_단추), ["전체 4"]);
     let children = [
@@ -151,8 +150,7 @@ async fn 목록_위에는_전체_글이면_상위_카테고리를_카테고리�
     assert_eq!(top.texts(고른_단추), ["전체 3"]);
     assert_eq!(고르는_단추(&sub), children);
     assert_eq!(sub.texts(고른_단추), ["Rust 1"]);
-    assert_eq!(고르는_단추(&single), tops);
-    assert_eq!(single.texts(고른_단추), ["일상 1"]);
+    assert!(고르는_단추(&single).is_empty());
 }
 
 #[sqlx::test]

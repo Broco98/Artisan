@@ -2,6 +2,7 @@
 @import "@artisan/styles/theme.css";
 @import "@artisan/styles/tokens.css";
 @import "@artisan/styles/post-body.css";
+@import "@artisan/styles/contents.css";
 @import "@artisan/styles/code-highlight.css";
 @import "@artisan/styles/fonts.css";
 @import "./public/theme.css";

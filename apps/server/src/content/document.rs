@@ -1,11 +1,11 @@
 use super::{
     from_prosemirror::{ContentError, from_prosemirror},
     html,
-    ir::{self, Block, List},
+    ir::{self, Block},
 };
 use crate::image_file::ImageFile;
 
-pub const FRAME_IDS: [&str; 3] = ["sidebar", "content", "menu-close"];
+pub const FRAME_IDS: [&str; 4] = ["sidebar", "content", "menu-close", "topics"];
 
 pub(super) const SUMMARY_CHARS: usize = 200;
 
@@ -40,37 +40,6 @@ impl Document {
     }
 
     pub fn search_text(&self) -> String {
-        fn append_list(list: &List, parts: &mut Vec<String>) {
-            for item in &list.items {
-                parts.push(ir::plain_text(&item.text));
-                for child in &item.children {
-                    append_list(child, parts);
-                }
-            }
-        }
-        let mut parts = Vec::new();
-        for block in &self.0 {
-            match block {
-                Block::Heading(_, text) | Block::Paragraph(text) => {
-                    parts.push(ir::plain_text(text))
-                }
-                Block::List(list) => append_list(list, &mut parts),
-                Block::Quote(ps) | Block::Callout(ps) => {
-                    parts.extend(ps.iter().map(|p| ir::plain_text(p)))
-                }
-                Block::Table(table) => parts.extend(
-                    table
-                        .rows
-                        .iter()
-                        .flatten()
-                        .flat_map(|cell| &cell.paragraphs)
-                        .map(|p| ir::plain_text(p)),
-                ),
-                Block::Code(code) => parts.push(code.text.clone()),
-                Block::Image(image) => parts.push(image.caption.clone()),
-                Block::Divider => {}
-            }
-        }
-        parts.join(" ")
+        ir::texts(&self.0).join(" ")
     }
 }
