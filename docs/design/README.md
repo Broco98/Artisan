@@ -27,3 +27,4 @@
 - [login-and-sessions.md](login-and-sessions.md): 비밀번호, 세션, 로그인 시도 제한, CSRF
 - [testing.md](testing.md): 서버 테스트 도구와 E2E
 - [deploy.md](deploy.md): 서버 이미지, 배포용 compose, 믿는 프록시, 백업과 복원, 이미지 올리기
+- [server.md](server.md): 운영 서버의 SSH, 방화벽, 업데이트, swap, Docker 설정과 Ansible

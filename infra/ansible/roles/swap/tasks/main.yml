@@ -1,0 +1,45 @@
+- name: 디스크에 swap 자리를 잡는다
+  community.general.filesize:
+    path: "{{ swap_file }}"
+    size: "{{ swap_size }}"
+    blocksize: 1M
+    owner: root
+    group: root
+    mode: "0600"
+
+- name: swap으로 준비됐는지 본다
+  ansible.builtin.command: blkid --probe --match-tag TYPE --output value {{ swap_file }}
+  register: swap_type
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: swap으로 준비한다
+  ansible.builtin.command: mkswap {{ swap_file }}
+  changed_when: true
+  when: swap_type.stdout != "swap"
+
+- name: 재부팅해도 swap을 켠다
+  ansible.posix.mount:
+    path: none
+    src: "{{ swap_file }}"
+    fstype: swap
+    opts: sw
+    state: present
+
+- name: 지금 켜진 swap을 본다
+  ansible.builtin.command: swapon --show=NAME --noheadings
+  register: swaps
+  changed_when: false
+  check_mode: false
+
+- name: swap을 켠다
+  ansible.builtin.command: swapon {{ swap_file }}
+  changed_when: true
+  when: swap_file not in swaps.stdout_lines
+
+- name: 메모리가 모자랄 때만 swap을 쓴다
+  ansible.posix.sysctl:
+    name: vm.swappiness
+    value: "10"
+    sysctl_file: /etc/sysctl.d/60-artisan.conf

@@ -1,0 +1,20 @@
+- name: 자동 업데이트 도구를 둔다
+  ansible.builtin.apt:
+    name: unattended-upgrades
+    state: present
+
+- name: 날마다 보안 업데이트를 받는다
+  ansible.builtin.copy:
+    src: auto-upgrades.conf
+    dest: /etc/apt/apt.conf.d/20auto-upgrades
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: 업데이트 뒤에 재부팅할 때를 정한다
+  ansible.builtin.template:
+    src: reboot.conf.j2
+    dest: /etc/apt/apt.conf.d/52artisan-reboot
+    owner: root
+    group: root
+    mode: "0644"

@@ -1,0 +1,33 @@
+- name: Docker 설정 폴더를 만든다
+  ansible.builtin.file:
+    path: /etc/docker
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: 기록이 디스크를 채우지 않고, Docker를 업데이트해도 블로그가 꺼지지 않게 한다
+  ansible.builtin.copy:
+    src: daemon.json
+    dest: /etc/docker/daemon.json
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Docker를 다시 띄운다
+
+- name: Docker와 Compose를 설치한다
+  ansible.builtin.apt:
+    name:
+      - docker.io
+      - docker-compose-v2
+    state: present
+    install_recommends: false
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: 서버가 켜질 때 Docker도 켠다
+  ansible.builtin.systemd_service:
+    name: docker
+    enabled: true
+    state: started
+  when: not ansible_check_mode

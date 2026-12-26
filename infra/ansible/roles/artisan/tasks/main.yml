@@ -1,0 +1,86 @@
+- name: 설치할 폴더와 백업할 폴더를 만든다
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0700"
+  loop:
+    - "{{ artisan_dir }}"
+    - "{{ artisan_backups }}"
+
+- name: 배포 파일을 둔다
+  ansible.builtin.copy:
+    src: "{{ role_path }}/../../../../deploy/{{ item.name }}"
+    dest: "{{ artisan_dir }}/{{ item.name }}"
+    owner: root
+    group: root
+    mode: "{{ item.mode }}"
+  loop:
+    - { name: compose.yml, mode: "0644" }
+    - { name: backup.sh, mode: "0755" }
+    - { name: restore.sh, mode: "0755" }
+  loop_control:
+    label: "{{ item.name }}"
+
+- name: Caddy 설정을 둔다
+  ansible.builtin.copy:
+    src: "{{ role_path }}/../../../../deploy/Caddyfile"
+    dest: "{{ artisan_dir }}/Caddyfile"
+    owner: root
+    group: root
+    mode: "0644"
+  notify: 바뀐 Caddy 설정으로 다시 띄운다
+
+- name: DB 비밀번호를 서버에서 한 번만 만든다
+  ansible.builtin.shell:
+    cmd: umask 077 && password=$(openssl rand -hex 24) && printf 'POSTGRES_PASSWORD=%s\n' "$password" > {{ artisan_dir }}/.env
+    creates: "{{ artisan_dir }}/.env"
+
+- name: 지금 도는 이미지를 본다
+  ansible.builtin.command:
+    cmd: docker ps --filter label=com.docker.compose.project=artisan-server --filter label=com.docker.compose.service=artisan --format {% raw %}'{{.Image}}'{% endraw %}
+  register: running
+  changed_when: false
+  check_mode: false
+
+- name: 새 이미지를 미리 받는다
+  ansible.builtin.command:
+    cmd: docker pull --quiet {{ artisan_image }}
+  register: pulled
+  changed_when: running.stdout != artisan_image
+
+- name: 버전을 바꾸기 전에 백업한다
+  ansible.builtin.command:
+    cmd: ./backup.sh {{ artisan_backups }}
+    chdir: "{{ artisan_dir }}"
+  changed_when: true
+  when: running.stdout not in ["", artisan_image]
+  register: backup
+
+- name: 새 버전을 띄운다
+  block:
+    - name: 새 버전으로 바꾼다
+      ansible.builtin.include_tasks: start.yml
+      vars:
+        image: "{{ artisan_image }}"
+  rescue:
+    - name: 돌아갈 버전이 없으면 멈춘다
+      ansible.builtin.fail:
+        msg: "블로그가 뜨지 않았다. 서버에서 본다: cd {{ artisan_dir }} && sudo docker compose logs"
+      when: running.stdout in ["", artisan_image]
+
+    - name: 전에 돌던 버전으로 되돌린다
+      block:
+        - name: 전에 돌던 버전을 다시 띄운다
+          ansible.builtin.include_tasks: start.yml
+          vars:
+            image: "{{ running.stdout }}"
+      rescue:
+        - name: 되돌리지 못했으면 백업을 되살리라고 알린다
+          ansible.builtin.fail:
+            msg: "{{ running.stdout }}도 뜨지 않는다. DB 구조가 바뀌었을 수 있다. 서버에서 배포 직전의 백업을 되살린다: cd {{ artisan_dir }} && sudo ./restore.sh {{ (backup.stdout | default('')).split(': ') | last }}"
+
+    - name: 배포가 실패했다고 알린다
+      ansible.builtin.fail:
+        msg: "{{ artisan_image }}가 뜨지 않아 {{ running.stdout }}로 되돌렸다"
