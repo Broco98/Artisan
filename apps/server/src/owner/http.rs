@@ -1,7 +1,5 @@
-use std::net::SocketAddr;
-
 use axum::{
-    extract::{ConnectInfo, Request, State},
+    extract::{Request, State},
     http::{HeaderMap, StatusCode, header::SET_COOKIE},
     middleware::Next,
     response::{IntoResponse, Response},
@@ -12,12 +10,12 @@ use ts_rs::TS;
 
 use super::{
     domain::SESSION_LIFETIME,
-    usecases::{self, ActiveSession, OwnerError},
+    usecases::{self, ActiveSession, OwnerError, PasswordChange},
 };
 use crate::{
     AppState, blog,
     error::{ApiError, ErrorCode},
-    web::{Json, Owner, RequestBlog},
+    web::{ClientIp, Json, Owner, RequestBlog},
 };
 
 const SESSION_COOKIE: &str = "artisan_session";
@@ -37,6 +35,32 @@ fn session_cookie(token: String, secure: bool) -> Cookie<'static> {
 #[ts(export)]
 pub struct LoginRequest {
     pub password: String,
+}
+
+#[derive(Debug, Serialize, TS)]
+#[ts(export)]
+pub struct PasswordSetupStatus {
+    pub registered: bool,
+}
+
+#[derive(Debug, Deserialize, TS)]
+#[ts(export)]
+pub struct PasswordSetupCheckRequest {
+    pub code: String,
+}
+
+#[derive(Debug, Deserialize, TS)]
+#[ts(export)]
+pub struct RegisterPasswordRequest {
+    pub code: String,
+    pub password: String,
+}
+
+#[derive(Debug, Deserialize, TS)]
+#[ts(export)]
+pub struct ChangePasswordRequest {
+    pub current_password: String,
+    pub new_password: String,
 }
 
 #[derive(Debug, Serialize, TS)]
@@ -71,8 +95,84 @@ fn api_error(e: OwnerError) -> ApiError {
         OwnerError::WrongPassword => {
             ApiError::new(ErrorCode::Unauthorized, "비밀번호가 맞지 않는다")
         }
+        OwnerError::PasswordTooShort => ApiError::validation(e.to_string()),
+        OwnerError::SetupLinkInvalid => ApiError::new(ErrorCode::SetupLinkInvalid, e.to_string()),
         OwnerError::Password(_) | OwnerError::Storage(_) => ApiError::internal(e),
     }
+}
+
+fn password_change_error(e: OwnerError) -> ApiError {
+    match e {
+        OwnerError::WrongPassword => {
+            ApiError::new(ErrorCode::WrongPassword, "현재 비밀번호가 맞지 않는다")
+        }
+        e => api_error(e),
+    }
+}
+
+pub async fn password_setup_status(
+    State(state): State<AppState>,
+    RequestBlog(blog): RequestBlog,
+) -> Result<Json<PasswordSetupStatus>, ApiError> {
+    let registered = usecases::password_is_registered(&state.pool, blog)
+        .await
+        .map_err(api_error)?;
+    Ok(Json(PasswordSetupStatus { registered }))
+}
+
+pub async fn check_password_setup(
+    State(state): State<AppState>,
+    RequestBlog(blog): RequestBlog,
+    Json(req): Json<PasswordSetupCheckRequest>,
+) -> Result<StatusCode, ApiError> {
+    usecases::check_password_setup(&state.pool, state.clock.as_ref(), blog, &req.code)
+        .await
+        .map_err(api_error)?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+pub async fn register_password(
+    State(state): State<AppState>,
+    RequestBlog(blog): RequestBlog,
+    jar: CookieJar,
+    Json(req): Json<RegisterPasswordRequest>,
+) -> Result<(CookieJar, Json<Me>), ApiError> {
+    let token = usecases::register_password(
+        &state.pool,
+        state.clock.as_ref(),
+        blog,
+        &req.code,
+        &req.password,
+    )
+    .await
+    .map_err(api_error)?;
+    Ok((
+        jar.add(session_cookie(token, state.secure_cookies)),
+        owner_profile(&state, blog).await?,
+    ))
+}
+
+pub async fn change_password(
+    State(state): State<AppState>,
+    ClientIp(client): ClientIp,
+    owner: Owner,
+    Json(req): Json<ChangePasswordRequest>,
+) -> Result<StatusCode, ApiError> {
+    usecases::change_password(
+        &state.pool,
+        state.clock.as_ref(),
+        &state.login_attempts,
+        client,
+        owner.blog,
+        owner.session_id,
+        PasswordChange {
+            current: &req.current_password,
+            new: &req.new_password,
+        },
+    )
+    .await
+    .map_err(password_change_error)?;
+    Ok(StatusCode::NO_CONTENT)
 }
 
 pub async fn me(State(state): State<AppState>, owner: Owner) -> Result<Json<Me>, ApiError> {
@@ -109,7 +209,7 @@ pub async fn log_out_everywhere(
 
 pub async fn log_in(
     State(state): State<AppState>,
-    ConnectInfo(peer): ConnectInfo<SocketAddr>,
+    ClientIp(client): ClientIp,
     RequestBlog(blog): RequestBlog,
     jar: CookieJar,
     Json(req): Json<LoginRequest>,
@@ -118,7 +218,7 @@ pub async fn log_in(
         &state.pool,
         state.clock.as_ref(),
         &state.login_attempts,
-        peer.ip(),
+        client,
         blog,
         &req.password,
     )

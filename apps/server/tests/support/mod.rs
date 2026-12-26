@@ -53,6 +53,7 @@ pub struct Setup {
     pub github_url: Option<&'static str>,
     pub public_url: String,
     pub fake_pages: Vec<SocketAddr>,
+    pub trusted_proxies: &'static str,
 }
 
 impl Default for Setup {
@@ -66,6 +67,7 @@ impl Default for Setup {
             github_url: None,
             public_url: "http://localhost:3000".into(),
             fake_pages: Vec::new(),
+            trusted_proxies: "",
         }
     }
 }
@@ -74,6 +76,13 @@ impl Setup {
     pub fn with_fake_pages(pages: &[&wiremock::MockServer]) -> Self {
         Self {
             fake_pages: pages.iter().map(|page| *page.address()).collect(),
+            ..Self::default()
+        }
+    }
+
+    pub fn behind_proxy(trusted_proxies: &'static str) -> Self {
+        Self {
+            trusted_proxies,
             ..Self::default()
         }
     }
@@ -86,6 +95,7 @@ pub struct Harness {
     pub media: TempDir,
     pub admin: TempDir,
     pub setup: Setup,
+    pub password_setup_link: Option<String>,
 }
 
 impl Harness {
@@ -94,23 +104,76 @@ impl Harness {
     }
 
     pub async fn with(pool: PgPool, setup: Setup) -> Self {
+        let h = Self::before_password(pool, setup).await;
+        let reply = h
+            .register_password(&h.setup_code(), &h.setup.password)
+            .await;
+        assert_eq!(
+            reply.status,
+            StatusCode::OK,
+            "비밀번호 등록: {}",
+            reply.text()
+        );
+        h
+    }
+
+    pub async fn before_password(pool: PgPool, setup: Setup) -> Self {
         let clock = Arc::new(FixedClock::at(CLOCK_START));
         let media = TempDir::new().expect("그림 폴더");
         let admin = fake_admin_build();
         let app = start(&pool, &clock, &media, &admin, &setup).await;
         Self {
-            app,
+            app: app.router,
             pool,
             clock,
             media,
             admin,
             setup,
+            password_setup_link: app.password_setup_link,
         }
     }
 
     pub async fn restart(&mut self, setup: Setup) {
-        self.app = start(&self.pool, &self.clock, &self.media, &self.admin, &setup).await;
+        let app = start(&self.pool, &self.clock, &self.media, &self.admin, &setup).await;
+        self.app = app.router;
+        self.password_setup_link = app.password_setup_link;
         self.setup = setup;
+    }
+
+    pub async fn reset_password(&self) -> String {
+        let public_url = self.setup.public_url.parse().expect("서버 주소");
+        let link = artisan::reset_password(&self.pool, self.clock.as_ref(), &public_url)
+            .await
+            .expect("재설정 링크를 만든다");
+        code_of(&link)
+    }
+
+    pub fn setup_code(&self) -> String {
+        code_of(
+            self.password_setup_link
+                .as_deref()
+                .expect("비밀번호가 없는 서버는 링크를 준다"),
+        )
+    }
+
+    pub fn register_password(&self, code: &str, password: &str) -> Call {
+        self.post("/api/password-setup")
+            .json(serde_json::json!({ "code": code, "password": password }))
+    }
+
+    pub fn change_password(&self, owner: &Session, current: &str, new: &str) -> Call {
+        self.put("/api/password")
+            .session(owner)
+            .json(serde_json::json!({ "current_password": current, "new_password": new }))
+    }
+
+    pub fn try_log_in(&self, password: &str) -> Call {
+        self.post("/api/session")
+            .json(serde_json::json!({ "password": password }))
+    }
+
+    pub async fn is_logged_in(&self, session: &Session) -> bool {
+        self.get("/api/me").session(session).await.status == StatusCode::OK
     }
 
     pub fn get(&self, path: &str) -> Call {
@@ -215,6 +278,12 @@ impl Call {
     pub fn header(mut self, name: &'static str, value: &str) -> Self {
         self.headers
             .insert(name, HeaderValue::from_str(value).unwrap());
+        self
+    }
+
+    pub fn appended_header(mut self, name: &'static str, value: &[u8]) -> Self {
+        self.headers
+            .append(name, HeaderValue::from_bytes(value).unwrap());
         self
     }
 
@@ -338,11 +407,10 @@ async fn start(
     media: &TempDir,
     admin: &TempDir,
     setup: &Setup,
-) -> Router {
+) -> artisan::App {
     artisan::app(Config {
         pool: pool.clone(),
         clock: clock.clone(),
-        owner_password: setup.password.clone(),
         blog_name: setup.blog_name.clone(),
         blog_description: setup.blog_description.clone(),
         blog_tagline: setup.blog_tagline.clone(),
@@ -358,9 +426,15 @@ async fn start(
         link_preview: artisan::config::LinkPreviewConfig {
             allowed_private_literal_addrs: setup.fake_pages.clone(),
         },
+        trusted_proxies: setup.trusted_proxies.parse().expect("믿는 프록시"),
     })
     .await
     .expect("서버를 띄운다")
+}
+
+fn code_of(link: &str) -> String {
+    let (_, code) = link.split_once("#code=").expect("링크에 코드가 있다");
+    code.to_owned()
 }
 
 fn fake_admin_build() -> TempDir {

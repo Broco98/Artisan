@@ -4,8 +4,9 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Outlet, useNavigate, useSearch, useLocation } from '@tanstack/react-router'
 import { BookOpen, Feather, Inbox, LogOut, PanelLeft, Search, Settings, SquarePen } from 'lucide-react'
 import { categoriesQuery } from '@/entities/category'
-import { logOut, meQuery } from '@/entities/owner'
+import { logOut, meQuery, useSessionEnded } from '@/entities/owner'
 import { SaveBeforeLogout } from '@/features/autosave'
+import { LogInAgainDialog } from '@/features/log-in'
 import { CategoryTree } from '@/features/manage-categories'
 import { NewPost } from '@/features/new-post'
 import { PostSearch } from './post-search'
@@ -18,6 +19,7 @@ export function OwnerLayout() {
   const location = useLocation()
   const search = useSearch({ from: '/owner' })
   const { data: me } = useQuery(meQuery)
+  const sessionEnded = useSessionEnded()
   const { data: tree } = useQuery(categoriesQuery)
   const [open, setOpen] = useState(() => innerWidth > 1050)
   const [searching, setSearching] = useState(false)
@@ -33,8 +35,8 @@ export function OwnerLayout() {
         if (innerWidth <= 1050) setOpen(false)
         return
       }
-      cache.clear()
       await navigate({ to: '/login' })
+      cache.clear()
     },
   })
   useEffect(() => {
@@ -135,6 +137,7 @@ export function OwnerLayout() {
           <Outlet />
         </SaveBeforeLogout.Provider>
       </div>
+      <LogInAgainDialog open={sessionEnded} />
       {searching && <PostSearch close={() => setSearching(false)} />}
     </div>
   )

@@ -19,9 +19,10 @@ mod writing_records;
 
 use std::{path::Path, sync::Arc};
 
+use anyhow::Context;
 use axum::{
     Router, middleware,
-    routing::{delete, get, post},
+    routing::{delete, get, post, put},
 };
 use sqlx::{PgPool, migrate::Migrator};
 use tower_http::{
@@ -44,11 +45,17 @@ pub(crate) struct AppState {
     pub secure_cookies: bool,
     pub public_url: url::Url,
     pub login_attempts: Arc<owner::LoginAttempts>,
+    pub trusted_proxies: Arc<config::TrustedProxies>,
     pub storage: images::Storage,
     pub link_previews: Arc<link_previews::LinkPreviewer>,
 }
 
-pub async fn app(config: Config) -> anyhow::Result<Router> {
+pub struct App {
+    pub router: Router,
+    pub password_setup_link: Option<String>,
+}
+
+pub async fn app(config: Config) -> anyhow::Result<App> {
     MIGRATOR.run(&config.pool).await?;
     let profile = BlogProfile {
         name: config.blog_name,
@@ -57,13 +64,13 @@ pub async fn app(config: Config) -> anyhow::Result<Router> {
         threads_url: config.threads_url,
         github_url: config.github_url,
     };
-    let blog = owner::prepare_blog(
-        &config.pool,
-        config.clock.as_ref(),
-        &profile,
-        &config.owner_password,
-    )
-    .await?;
+    let blog = owner::prepare_blog(&config.pool, config.clock.as_ref(), &profile).await?;
+    let password_setup_link = if owner::password_is_registered(&config.pool, blog).await? {
+        None
+    } else {
+        let code = owner::issue_password_setup(&config.pool, config.clock.as_ref(), blog).await?;
+        Some(password_setup_link(&config.public_url, &code))
+    };
     let state = AppState {
         pool: config.pool,
         clock: config.clock,
@@ -71,10 +78,32 @@ pub async fn app(config: Config) -> anyhow::Result<Router> {
         secure_cookies: config.public_url.scheme() == "https",
         public_url: config.public_url,
         login_attempts: Default::default(),
+        trusted_proxies: Arc::new(config.trusted_proxies),
         storage: images::Storage::on_disk(config.media_dir),
         link_previews: Arc::new(link_previews::LinkPreviewer::new(&config.link_preview)?),
     };
-    Ok(router(state, &config.admin_dir))
+    Ok(App {
+        router: router(state, &config.admin_dir),
+        password_setup_link,
+    })
+}
+
+pub async fn reset_password(
+    pool: &PgPool,
+    clock: &dyn Clock,
+    public_url: &url::Url,
+) -> anyhow::Result<String> {
+    MIGRATOR.run(pool).await?;
+    let blog = blog::first(pool)
+        .await?
+        .context("아직 블로그가 없다. 서버를 한 번 띄운 뒤 다시 한다")?;
+    let code = owner::issue_password_setup(pool, clock, blog).await?;
+    Ok(password_setup_link(public_url, &code))
+}
+
+fn password_setup_link(public_url: &url::Url, code: &str) -> String {
+    let blog_address = public_url.as_str().trim_end_matches('/');
+    format!("{blog_address}/admin/setup#code={code}")
 }
 
 fn router(state: AppState, admin_dir: &Path) -> Router {
@@ -82,6 +111,7 @@ fn router(state: AppState, admin_dir: &Path) -> Router {
         .route("/me", get(owner::me))
         .route("/session", delete(owner::log_out))
         .route("/sessions", delete(owner::log_out_everywhere))
+        .route("/password", put(owner::change_password))
         .merge(posts::router())
         .merge(images::router())
         .merge(categories::router())
@@ -92,7 +122,13 @@ fn router(state: AppState, admin_dir: &Path) -> Router {
             owner::require_owner,
         ));
 
-    let open_api = Router::new().route("/session", post(owner::log_in));
+    let open_api = Router::new()
+        .route("/session", post(owner::log_in))
+        .route(
+            "/password-setup",
+            get(owner::password_setup_status).post(owner::register_password),
+        )
+        .route("/password-setup/check", post(owner::check_password_setup));
 
     let api = open_api
         .merge(owner_api)

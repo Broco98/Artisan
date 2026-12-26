@@ -1,0 +1,4 @@
+{$ARTISAN_DOMAIN} {
+	encode zstd gzip
+	reverse_proxy artisan:3000
+}
