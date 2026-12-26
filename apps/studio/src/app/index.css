@@ -2,12 +2,9 @@
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 @import "@artisan/styles/theme.css";
+@import "@artisan/styles/tokens.css";
 @import "@artisan/styles/fonts.css";
 @import "@artisan/styles/post-body.css";
 @import "@artisan/styles/code-highlight.css";
-
-:root {
-  --primary: #007d6a;
-  --primary-foreground: #fff;
-  --ring: #659584;
-}
+@import "./styles/theme.css";
+@import "./styles/frame.css";

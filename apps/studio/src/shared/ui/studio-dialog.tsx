@@ -1,5 +1,6 @@
-import { useState, type ReactNode } from 'react'
-import { Dialog, DialogContent, DialogTitle } from './dialog'
+import { useRef, useState, type ReactNode, type RefObject } from 'react'
+import { Dialog, DialogCloseButton, DialogContent, DialogOverlay, DialogPortal, DialogTitle } from './dialog'
+import './window.css'
 
 function rememberFocus() {
   const element = document.activeElement
@@ -25,14 +26,22 @@ export function StudioDialog({
   title,
   close,
   children,
-  wide = false,
+  className = 'sheet-on-phone',
+  head,
+  hideHead = false,
+  titleRef,
 }: {
   title: string
   close: () => void
   children: ReactNode
-  wide?: boolean
+  className?: string
+  head?: ReactNode
+  hideHead?: boolean
+  titleRef?: RefObject<HTMLHeadingElement | null>
 }) {
   const [restoreFocus] = useState(rememberFocus)
+  const heading = useRef<HTMLHeadingElement>(null)
+  const ref = titleRef ?? heading
   return (
     <Dialog
       open
@@ -40,17 +49,34 @@ export function StudioDialog({
         if (!open) close()
       }}
     >
-      <DialogContent
-        aria-describedby={undefined}
-        className={'studio dialog ' + (wide ? 'readerDialog' : '')}
-        onCloseAutoFocus={(event) => {
-          event.preventDefault()
-          restoreFocus?.()
-        }}
-      >
-        <DialogTitle>{title}</DialogTitle>
-        {children}
-      </DialogContent>
+      <DialogPortal>
+        <DialogOverlay />
+        <DialogContent
+          aria-describedby={undefined}
+          className={'window ' + className}
+          onOpenAutoFocus={(event) => {
+            event.preventDefault()
+            ref.current?.focus()
+          }}
+          onCloseAutoFocus={(event) => {
+            event.preventDefault()
+            restoreFocus?.()
+          }}
+        >
+          {hideHead ? (
+            <DialogTitle className="sr-only">{title}</DialogTitle>
+          ) : (
+            <div className="window-head">
+              <DialogTitle ref={ref} tabIndex={-1}>
+                {title}
+              </DialogTitle>
+              {head}
+              <DialogCloseButton />
+            </div>
+          )}
+          {children}
+        </DialogContent>
+      </DialogPortal>
     </Dialog>
   )
 }

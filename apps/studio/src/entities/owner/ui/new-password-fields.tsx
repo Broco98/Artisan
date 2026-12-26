@@ -57,7 +57,7 @@ export function NewPasswordFields({
         invalid={fields.problem === 'mismatch'}
       />
       {fields.problem && (
-        <p role="alert" className="text-sm break-keep text-destructive">
+        <p role="alert" className="text-destructive">
           {t(`newPassword.${fields.problem}`, { count: MIN_PASSWORD_CHARACTERS })}
         </p>
       )}

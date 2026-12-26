@@ -1,0 +1,76 @@
+:root {
+  --background: var(--color-page);
+  --foreground: var(--color-text);
+  --card: var(--color-page);
+  --card-foreground: var(--color-text);
+  --popover: var(--color-page);
+  --popover-foreground: var(--color-text);
+  --primary: var(--color-accent);
+  --primary-foreground: var(--color-on-accent);
+  --secondary: var(--color-hover);
+  --secondary-foreground: var(--color-text);
+  --muted: var(--color-hover);
+  --muted-foreground: var(--color-text-soft);
+  --accent: var(--color-hover);
+  --accent-foreground: var(--color-text);
+  --destructive: var(--color-danger);
+  --border: var(--color-line);
+  --input: var(--color-line-strong);
+  --ring: var(--color-accent);
+
+  --reading: 646px;
+  --veil: #0b120f80;
+  --dialog-veil: light-dark(#1a1a1840, #00000080);
+}
+
+.post-body {
+  --body-text: var(--color-text);
+  --body-muted: var(--color-text-soft);
+  --body-faint: var(--color-text-soft);
+  --body-line: var(--color-line);
+  --body-soft: var(--color-hover);
+  --body-code-bg: var(--color-surface);
+  --body-link: var(--color-accent-text);
+}
+
+@layer base {
+  body {
+    font: var(--type-ui);
+    letter-spacing: -0.015em;
+    word-break: keep-all;
+    overflow-wrap: anywhere;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  button,
+  select,
+  summary {
+    cursor: pointer;
+  }
+
+  button:disabled,
+  select:disabled {
+    cursor: default;
+  }
+
+  .lucide {
+    width: 18px;
+    height: 18px;
+    flex: none;
+    stroke-width: 1.75;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    ::before,
+    ::after {
+      transition-duration: 0s !important;
+      animation-duration: 0s !important;
+    }
+  }
+}

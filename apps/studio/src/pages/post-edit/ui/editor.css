@@ -1,19 +1,122 @@
-.artisan-editor {
-  color-scheme: light;
-  --body-text: var(--foreground);
-  --body-muted: var(--muted-foreground);
-  --body-faint: var(--muted-foreground);
-  --body-line: var(--border);
-  --body-soft: var(--muted);
-  --body-code-bg: var(--muted);
-  --body-link: var(--primary);
+.toolbars {
+  position: sticky;
+  z-index: 2;
+  top: var(--bar);
+  border-bottom: 1px solid var(--color-line);
+  background: var(--color-page);
+}
+
+.tooling {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: var(--space-1) max(var(--space-6), calc((100% - 720px) / 2));
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.tooling + .tooling {
+  padding-top: 0;
+}
+
+.tool {
+  display: grid;
+  place-items: center;
+  flex: none;
+  min-width: var(--control-small);
+  height: var(--control-small);
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-small);
+  color: var(--color-text-soft);
+  font: 600 14px/1 var(--font-sans);
+}
+
+.tool:is(:hover, [data-state="open"]) {
+  background: var(--color-hover);
+  color: var(--color-text);
+}
+
+.tool[aria-pressed="true"] {
+  background: var(--color-selected);
+  color: var(--color-text);
+}
+
+.tool:focus-visible {
+  outline-offset: -2px;
+}
+
+.tool.insert {
+  display: flex;
+  gap: var(--space-1);
+  margin-left: calc(var(--space-2) * -1);
+}
+
+.tool .lucide {
+  width: 17px;
+  height: 17px;
+}
+
+.tool i {
+  font-family: var(--font-brand);
+}
+
+.tooling .gap {
+  flex: none;
+  width: 1px;
+  height: 18px;
+  margin: 0 var(--space-2);
+  background: var(--color-line);
+}
+
+.link-form {
+  padding: 0 max(var(--space-6), calc((100% - 720px) / 2)) var(--space-2);
+}
+
+.typed {
+  margin-left: auto;
+  color: var(--color-text-soft);
+  font: 12px/1 var(--font-code);
 }
 
 .artisan-editor .tiptap {
+  min-height: 40dvh;
+  margin-top: var(--space-5);
   outline: none;
-  min-height: 50dvh;
-  margin-left: -1.25rem;
-  padding-left: 1.25rem;
+}
+
+.artisan-editor .tiptap > * {
+  max-width: var(--reading);
+}
+
+.artisan-editor .tiptap > :is(.code-block, .tableWrapper) {
+  max-width: 100%;
+}
+
+.artisan-editor .tiptap blockquote {
+  border-left-color: var(--color-line-strong);
+}
+
+.artisan-editor .tiptap aside[data-callout] code {
+  background: var(--color-page);
+}
+
+.artisan-editor .tiptap figure img {
+  width: auto;
+  max-height: min(80vh, 640px);
+}
+
+.artisan-editor .tiptap [data-code-head] {
+  height: var(--control);
+  font: var(--type-caption);
+}
+
+.artisan-editor .tiptap table {
+  width: max-content;
+  min-width: min(var(--reading), 100%);
+}
+
+.artisan-editor .tiptap :is(th, td) > p {
+  max-width: 20em;
 }
 
 .artisan-editor .tiptap .code-block-language select {
@@ -37,7 +140,7 @@
 .artisan-editor .tiptap th,
 .artisan-editor .tiptap td {
   position: relative;
-  min-width: 5em;
+  min-width: 5.5em;
 }
 
 .artisan-editor .tiptap .selectedCell::after {
@@ -84,24 +187,42 @@
   }
 }
 
-.artisan-editor .drag-handle-grip {
+.block-handle {
   display: flex;
   align-items: center;
-  justify-content: center;
-  width: 1.25rem;
-  height: 1.75rem;
-  border-radius: 0.25rem;
-  color: var(--muted-foreground);
+  height: 1.9rem;
+}
+
+.block-add,
+.block-grip {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 26px;
+  border-radius: var(--radius-small);
+  color: var(--color-text-soft);
+}
+
+.block-grip {
+  width: 16px;
   cursor: grab;
 }
 
-.artisan-editor .drag-handle-grip:hover {
-  background: var(--muted);
+.block-add:is(:hover, [data-state="open"]),
+.block-grip:hover {
+  background: var(--color-hover);
+  color: var(--color-text);
 }
 
-.artisan-editor .drag-handle-grip svg {
-  width: 1rem;
-  height: 1rem;
+.block-handle .lucide {
+  width: 16px;
+  height: 16px;
+}
+
+@media (hover: none) {
+  .block-add {
+    display: none;
+  }
 }
 
 .artisan-editor .tiptap .ProseMirror-selectednode {
@@ -120,4 +241,22 @@
   height: 0;
   pointer-events: none;
   color: var(--muted-foreground);
+}
+
+@media (max-width: 959px) {
+  .tool {
+    min-width: var(--control);
+    height: var(--control);
+  }
+}
+
+@container (max-width: 720px) {
+  .tooling,
+  .link-form {
+    padding-inline: var(--space-3);
+  }
+
+  .tool.insert {
+    margin-left: 0;
+  }
 }

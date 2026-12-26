@@ -4,7 +4,10 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import './index.css'
 import '@/shared/i18n'
+import { followTheme } from '@/shared/lib/theme'
 import { queryClient, router } from './router'
+
+followTheme()
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

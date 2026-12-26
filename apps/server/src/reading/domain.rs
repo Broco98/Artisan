@@ -19,7 +19,6 @@ pub const MAX_LOADED_PAGES: u32 = 20;
 pub const RECENT_POSTS: i64 = 3;
 pub const HOME_POSTS: i64 = 5;
 pub const OTHER_POSTS_IN_CATEGORY: i64 = 4;
-pub const MAX_SEARCH_CHARS: usize = 100;
 
 pub struct PublishedSummary {
     pub number: i64,
@@ -42,7 +41,37 @@ pub struct PublishedVersion {
     pub body: Value,
     pub published_on: NaiveDate,
     pub published_at: DateTime<Utc>,
-    pub category_number: i64,
+    pub category_id: Option<Uuid>,
+}
+
+pub struct Draft {
+    pub cover: Option<String>,
+    pub title: String,
+    pub body: Value,
+    pub category_id: Option<Uuid>,
+}
+
+pub struct Publication {
+    pub number: Option<i64>,
+    pub published_on: Option<NaiveDate>,
+    pub public_category_id: Option<Uuid>,
+}
+
+impl Draft {
+    pub fn published_now(self, before: &Publication, now: DateTime<Utc>) -> PublishedVersion {
+        PublishedVersion {
+            cover: self.cover,
+            title: self.title,
+            body: self.body,
+            published_on: before.published_on.unwrap_or_else(|| blog_date(now)),
+            published_at: now,
+            category_id: self.category_id,
+        }
+    }
+}
+
+fn blog_date(at: DateTime<Utc>) -> NaiveDate {
+    at.with_timezone(&BLOG_TIME_ZONE).date_naive()
 }
 
 pub struct PublishedBody {
@@ -83,29 +112,6 @@ impl PageRange {
     pub fn limit_and_offset(&self) -> (i64, i64) {
         let offset = i64::from(self.first - 1) * i64::from(PAGE_SIZE);
         (self.shown_posts() + 1, offset)
-    }
-}
-
-pub struct SearchWords(Vec<String>);
-
-impl SearchWords {
-    pub fn new(typed: &str) -> Option<Self> {
-        let kept: String = typed
-            .trim()
-            .chars()
-            .map(|c| if c.is_control() { ' ' } else { c })
-            .take(MAX_SEARCH_CHARS)
-            .collect();
-        let words: Vec<String> = kept.split_whitespace().map(str::to_owned).collect();
-        (!words.is_empty()).then_some(Self(words))
-    }
-
-    pub fn as_slice(&self) -> &[String] {
-        &self.0
-    }
-
-    pub fn text(&self) -> String {
-        self.0.join(" ")
     }
 }
 
@@ -160,6 +166,29 @@ pub fn find_category(categories: &[ReaderCategory], number: i64) -> Option<&Read
             find_category(&c.children, number)
         }
     })
+}
+
+pub fn find_category_by_id(categories: &[ReaderCategory], id: Uuid) -> Option<&ReaderCategory> {
+    categories.iter().find_map(|c| {
+        if c.id == id {
+            Some(c)
+        } else {
+            find_category_by_id(&c.children, id)
+        }
+    })
+}
+
+pub fn count_as_public(
+    public_counts: &mut HashMap<Uuid, i64>,
+    now_in: Option<Uuid>,
+    moving_to: Option<Uuid>,
+) {
+    if let Some(count) = now_in.and_then(|id| public_counts.get_mut(&id)) {
+        *count -= 1;
+    }
+    if let Some(id) = moving_to {
+        *public_counts.entry(id).or_default() += 1;
+    }
 }
 
 pub fn category_path(categories: &[ReaderCategory], number: i64) -> Vec<&ReaderCategory> {
@@ -231,7 +260,6 @@ pub struct PublishedPost {
     pub published_on: NaiveDate,
     pub last_published_on: NaiveDate,
     pub reading_minutes: u32,
-    pub category_number: i64,
     pub body: RenderedBody,
 }
 
@@ -248,12 +276,8 @@ pub fn published_post(
         number,
         title: version.title,
         published_on: version.published_on,
-        last_published_on: version
-            .published_at
-            .with_timezone(&BLOG_TIME_ZONE)
-            .date_naive(),
+        last_published_on: blog_date(version.published_at),
         reading_minutes,
-        category_number: version.category_number,
         body,
     })
 }

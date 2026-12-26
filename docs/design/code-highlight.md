@@ -65,7 +65,7 @@
 ## 색 변수를 두는 곳
 
 - 변수는 `packages/styles/code-highlight.css`의 `.post-body`에 `light-dark(밝은, 어두운)`로 적는다(결정 9). 공개 CSS(`public.css`)와 관리 화면 CSS(`index.css`)가 이 파일을 둘 다 가져온다. 다른 테마 변수처럼 `public/theme.css`에 두지 않은 까닭은 관리 화면이 그 파일을 가져올 수 없어서다(이름이 겹친다, [post-body.md](post-body.md)의 "색"). 코드 색은 두 화면이 같은 값이므로 `--body-*`처럼 화면마다 값을 나누지 않고 한 곳에 둔다.
-- `:root`가 아니라 `.post-body`에 두는 까닭: 관리 화면 빌드(lightningcss)는 `light-dark(a, b)`를 `var(--lightningcss-light, a) var(--lightningcss-dark, b)`로 바꾸고, 그 두 변수는 `color-scheme`을 적은 요소에서만 생긴다. 사용자 정의 속성 안의 `var()`는 그 속성을 적은 요소에서 풀리므로, `:root`에 적으면 관리 화면에서는 두 색이 이어 붙은 무효 값이 되어 색이 빠진다. 그래서 글쓰기 화면 `.artisan-editor`에 `color-scheme: light`(관리 화면은 밝은 테마뿐이다)를 주고, 변수는 그 안의 `.post-body`에서 푼다. 공개 CSS 빌드(Tailwind CLI)는 `light-dark()`를 그대로 두고 `html`의 `color-scheme`을 따른다.
+- `:root`가 아니라 `.post-body`에 두는 까닭: 관리 화면 빌드(lightningcss)는 `light-dark(a, b)`를 `var(--lightningcss-light, a) var(--lightningcss-dark, b)`로 바꾸고, 그 두 변수는 `color-scheme`을 적은 요소에서만 생긴다. 사용자 정의 속성 안의 `var()`는 그 속성을 적은 요소에서 풀리므로, `:root`에 적으면 관리 화면에서는 두 색이 이어 붙은 무효 값이 되어 색이 빠진다. 관리 화면도 `html`에 테마와 `color-scheme`을 두고, 변수는 그 안의 `.post-body`에서 푼다. 공개 CSS 빌드(Tailwind CLI)는 `light-dark()`를 그대로 두고 `html`의 `color-scheme`을 따른다.
 
 ## 두 화면이 다른 곳
 

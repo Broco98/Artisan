@@ -6,8 +6,8 @@
 <article class="post">
 <header>
 <div class="headline">
-<p class="post-meta"><span class="post-path">{% for category in category_path %}<a class="name" href="/categories/{{ category.number }}" title="{{ category.name }}">{{ category.name }}</a>{% if !loop.last %} <span aria-hidden="true">›</span> {% endif %}{% endfor %}</span> <time datetime="{{ published_on }}">{{ published_on_text }}</time> <span>{{ reading_time }} 읽기</span>{% if let Some(republished) = republished %} <span title="발행한 뒤 고쳐서 다시 발행한 날"><time datetime="{{ republished.date }}">{{ republished.text }}</time> 고침</span>{% endif %}</p>
-<button type="button" class="icon-button needs-js" aria-label="링크 복사" title="링크 복사" data-copy-link="{{ link_to_copy }}">{% call icons::icon("link", 18) %}{% endcall %}</button>
+<p class="post-meta">{% if !category_path.is_empty() %}<span class="post-path">{% for category in category_path %}<a class="name" href="/categories/{{ category.number }}" title="{{ category.name }}">{{ category.name }}</a>{% if !loop.last %} <span aria-hidden="true">›</span> {% endif %}{% endfor %}</span> {% endif %}<time datetime="{{ published_on }}">{{ published_on_text }}</time> <span>{{ reading_time }} 읽기</span>{% if let Some(republished) = republished %} <span title="발행한 뒤 고쳐서 다시 발행한 날"><time datetime="{{ republished.date }}">{{ republished.text }}</time> 고침</span>{% endif %}</p>
+{% if let Some(link) = link_to_copy %}<button type="button" class="icon-button needs-js" aria-label="링크 복사" title="링크 복사" data-copy-link="{{ link }}">{% call icons::icon("link", 18) %}{% endcall %}</button>{% endif %}
 </div>
 <h1 class="post-title{% if has_long_title() %} long{% endif %}">{{ title }}</h1>
 {% if let Some(url) = cover %}<img class="post-cover" src="{{ url }}" alt="">{% endif %}

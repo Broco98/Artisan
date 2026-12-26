@@ -2,7 +2,7 @@ use sqlx::{PgConnection, PgPool};
 use uuid::Uuid;
 
 use super::{
-    domain::{self, Post, PostEdit, PostNumber, PostRefusal, PostSummary},
+    domain::{self, Post, PostEdit, PostListPage, PostNumber, PostRefusal},
     store,
 };
 use crate::{
@@ -66,7 +66,7 @@ pub async fn list(
     pool: &PgPool,
     blog: BlogId,
     filter: domain::ListFilter,
-) -> Result<Vec<PostSummary>, PostError> {
+) -> Result<PostListPage, PostError> {
     Ok(store::list(pool, blog, filter).await?)
 }
 
@@ -246,10 +246,4 @@ pub async fn release_category(
     store::clear_category(&mut *conn, blog, category_id).await?;
     store::clear_private_published_category(&mut *conn, blog, category_id).await?;
     Ok(CategoryRelease::Released)
-}
-
-pub fn preview(body: &serde_json::Value) -> Result<(String, u32), PostError> {
-    let document = content::parse(body).map_err(PostError::InvalidBody)?;
-    let (rendered, minutes) = document.render(&content::FRAME_IDS);
-    Ok((rendered.html, minutes))
 }

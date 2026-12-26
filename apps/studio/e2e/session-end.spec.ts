@@ -1,6 +1,7 @@
 import { expect, test, type Browser, type Page } from '@playwright/test'
 import { ko } from '../src/shared/i18n/ko.ts'
 import { E2E } from './env.ts'
+import { openAccountMenu } from './studio.ts'
 
 const headers = { 'X-Artisan': '1' }
 const titleBox = (page: Page) => page.getByRole('textbox', { name: ko.postEdit.titleLabel, exact: true })
@@ -123,10 +124,10 @@ test('새 카드를 적다 로그인이 끝나도 다시 로그인하면 카드�
 
 test('이미 끝난 로그인에서 로그아웃하면 다시 묻지 않고 로그인 화면으로 간다', async ({ page, browser, baseURL }) => {
   await logIn(page)
-  await page.getByRole('button', { name: ko.admin.openSidebar }).click()
+  await openAccountMenu(page)
   await logOutEverywhereFromAnotherDevice(browser, baseURL)
 
-  await page.getByRole('button', { name: ko.admin.logout, exact: true }).click()
+  await page.getByRole('menuitem', { name: ko.admin.logout, exact: true }).click()
 
   await expect(page).toHaveURL(/\/admin\/login$/)
   await logIn(page)

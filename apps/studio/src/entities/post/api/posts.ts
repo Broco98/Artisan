@@ -5,6 +5,7 @@ import {
   type Post,
   type PostList,
   type PostPreview,
+  type PreviewPostRequest,
   type PublishRequest,
   type UpdatePostRequest,
 } from '@/shared/api'
@@ -33,8 +34,8 @@ export function postsQuery(options: ListOptions = {}) {
   })
 }
 
-export function previewPost(body: Post['body']) {
-  return api<PostPreview>('POST', '/api/posts/preview', body)
+export function previewPost(id: string, draft: PreviewPostRequest): Promise<PostPreview> {
+  return api<PostPreview>('POST', `/api/posts/${encodeURIComponent(id)}/preview`, draft)
 }
 
 export function postQuery(id: string) {

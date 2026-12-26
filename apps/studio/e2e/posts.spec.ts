@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import { ko } from '../src/shared/i18n/ko.ts'
 import { E2E } from './env.ts'
+import { pickFromPostMenu } from './studio.ts'
 
 async function logIn(page: Page) {
   await page.goto('/admin/login')
@@ -54,9 +55,9 @@ test('주인은 새 글을 쓰고, 자동 저장을 기다리지 않고 탭을 �
   await expect(reopenedBody.locator('p strong')).toHaveText('굵은 글')
   await expect(reopenedBody.locator('p').first()).toHaveText('보통 글 굵은 글 끝')
 
-  await reopened.getByRole('link', { name: ko.postEdit.back }).click()
-  const item = reopened.getByRole('button', { name: /E2E 첫 글/ })
-  await expect(item).toContainText(ko.posts.state.draft)
+  await reopened.getByRole('link', { name: ko.postEdit.backLabel }).click()
+  const item = reopened.getByRole('link', { name: /E2E 첫 글/ })
+  await expect(item).toContainText(ko.posts.access.private)
 })
 
 test('주인은 초안을 확인을 거쳐 지운다', async ({ page }) => {
@@ -66,16 +67,16 @@ test('주인은 초안을 확인을 거쳐 지운다', async ({ page }) => {
   await page.getByRole('textbox', { name: ko.postEdit.titleLabel, exact: true }).fill('지울 초안')
   await expect(page.getByRole('status')).toHaveText(ko.postEdit.save.saved)
 
-  await page.getByRole('button', { name: ko.postEdit.delete.button }).click()
+  await pickFromPostMenu(page, ko.postEdit.delete.button)
   const dialog = page.getByRole('alertdialog')
   await expect(dialog).toContainText(ko.postEdit.delete.description)
   await dialog.getByRole('button', { name: ko.postEdit.delete.cancel }).click()
   await expect(dialog).toBeHidden()
   await expect(page.getByRole('textbox', { name: ko.postEdit.titleLabel, exact: true })).toHaveValue('지울 초안')
 
-  await page.getByRole('button', { name: ko.postEdit.delete.button }).click()
+  await pickFromPostMenu(page, ko.postEdit.delete.button)
   await page.getByRole('alertdialog').getByRole('button', { name: ko.postEdit.delete.confirm }).click()
   await expect(page).toHaveURL(/\/admin\/posts$/)
   await expect(page.getByRole('heading', { name: ko.posts.title })).toBeVisible()
-  await expect(page.getByRole('button', { name: /지울 초안/ })).toHaveCount(0)
+  await expect(page.getByRole('link', { name: /지울 초안/ })).toHaveCount(0)
 })

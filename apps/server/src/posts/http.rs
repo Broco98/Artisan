@@ -16,6 +16,7 @@ use super::{
 };
 use crate::{
     AppState,
+    content::SearchWords,
     error::{ApiError, ErrorCode},
     web::{Json, Owner, Path, Query},
 };
@@ -23,7 +24,6 @@ use crate::{
 pub fn router() -> Router<AppState> {
     Router::new()
         .route("/posts", get(list).post(create))
-        .route("/posts/preview", post(preview))
         .route("/posts/covers", get(covers))
         .route("/posts/{id}", get(read).put(update).delete(remove))
         .route("/posts/{id}/publish", post(publish))
@@ -72,6 +72,8 @@ struct ListQuery {
 #[derive(Debug, Serialize, TS)]
 #[ts(export)]
 pub struct PostList {
+    #[ts(type = "number")]
+    pub total: i64,
     pub has_more: bool,
     pub posts: Vec<PostSummary>,
 }
@@ -203,14 +205,14 @@ async fn list(
     owner: Owner,
     Query(query): Query<ListQuery>,
 ) -> Result<Json<PostList>, ApiError> {
-    let posts = usecases::list(
+    let page = usecases::list(
         &state.pool,
         owner.blog,
         domain::ListFilter {
             state: query.state.map(Into::into),
             category: query.category,
             uncategorized: query.uncategorized.unwrap_or_default(),
-            search: query.q.unwrap_or_default().trim().to_owned(),
+            search: query.q.as_deref().and_then(SearchWords::new),
             oldest: query.oldest.unwrap_or_default(),
             page: query.page.unwrap_or(1),
         },
@@ -218,8 +220,14 @@ async fn list(
     .await
     .map_err(api_error)?;
     Ok(Json(PostList {
-        has_more: posts.len() > 20,
-        posts: posts.into_iter().take(20).map(PostSummary::from).collect(),
+        total: page.total,
+        has_more: page.posts.len() > 20,
+        posts: page
+            .posts
+            .into_iter()
+            .take(20)
+            .map(PostSummary::from)
+            .collect(),
     }))
 }
 
@@ -313,25 +321,4 @@ async fn unpublish(
         .await
         .map_err(api_error)?;
     Ok(Json(post.into()))
-}
-
-#[derive(Serialize, TS)]
-#[ts(export)]
-pub struct PostPreview {
-    pub html: String,
-    pub reading_minutes: u32,
-}
-
-async fn preview(
-    _owner: Owner,
-    Json(body): Json<Value>,
-) -> Result<impl axum::response::IntoResponse, ApiError> {
-    let (html, reading_minutes) = usecases::preview(&body).map_err(api_error)?;
-    Ok((
-        [(axum::http::header::CACHE_CONTROL, "private, no-store")],
-        Json(PostPreview {
-            html,
-            reading_minutes,
-        }),
-    ))
 }

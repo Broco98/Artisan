@@ -3,8 +3,8 @@ use serde_json::Value;
 use sqlx::PgExecutor;
 use uuid::Uuid;
 
-use super::domain::{self, Post, PostSummary, PublishedText};
-use crate::blog_id::BlogId;
+use super::domain::{self, Post, PostListPage, PostSummary, PublishedText};
+use crate::{blog_id::BlogId, content::SearchWords};
 
 #[derive(Clone, Copy, sqlx::Type)]
 #[sqlx(type_name = "post_state", rename_all = "lowercase")]
@@ -103,30 +103,46 @@ struct PostSummaryRow {
     category_id: Option<Uuid>,
     cover: Option<String>,
     body: Value,
+    search_text: String,
+    total: i64,
 }
 
 pub async fn list(
     db: impl PgExecutor<'_>,
     blog: BlogId,
     filter: domain::ListFilter,
-) -> sqlx::Result<Vec<PostSummary>> {
-    let rows=sqlx::query_as!(PostSummaryRow,r#"SELECT p.id,p.state AS "state: PostState",p.title,p.updated_at,p.created_at,p.number,p.has_changes,p.category_id,p.cover,p.body
+) -> sqlx::Result<PostListPage> {
+    let words = filter
+        .search
+        .as_ref()
+        .map(SearchWords::as_slice)
+        .unwrap_or_default();
+    let rows=sqlx::query_as!(PostSummaryRow,r#"SELECT p.id,p.state AS "state: PostState",p.title,p.updated_at,p.created_at,p.number,p.has_changes,p.category_id,p.cover,p.body,p.search_text,count(*) OVER () AS "total!"
         FROM posts p
         LEFT JOIN categories c ON c.blog_id=p.blog_id AND c.id=p.category_id
         LEFT JOIN categories parent ON parent.blog_id=p.blog_id AND parent.id=c.parent_id
         WHERE p.blog_id=$1 AND ($2::post_state IS NULL OR p.state=$2)
         AND ($3::uuid IS NULL OR p.category_id=$3 OR c.parent_id=$3)
         AND (NOT $4 OR p.category_id IS NULL)
-        AND ($5='' OR strpos(lower(concat_ws(' ',p.title,p.search_text,parent.name,c.name)),lower($5))>0)
+        AND NOT EXISTS (
+            SELECT 1 FROM unnest($5::text[]) AS word
+            WHERE strpos(lower(concat_ws(' ',p.title,p.search_text,parent.name,c.name)),lower(word))=0)
         ORDER BY CASE WHEN $6 THEN p.created_at END ASC, CASE WHEN $6 THEN p.id END ASC, p.created_at DESC, p.id DESC
         LIMIT 21 OFFSET $7"#,
-        blog.as_uuid(),filter.state.map(PostState::from) as Option<PostState>,filter.category,filter.uncategorized,filter.search,filter.oldest,i64::from(filter.page.saturating_sub(1))*20
+        blog.as_uuid(),filter.state.map(PostState::from) as Option<PostState>,filter.category,filter.uncategorized,words,filter.oldest,i64::from(filter.page.saturating_sub(1))*20
     ).fetch_all(db).await?;
-    rows.into_iter()
+    let total = rows.first().map_or(0, |row| row.total);
+    let posts = rows
+        .into_iter()
         .map(|r| {
             let (excerpt, reading_minutes) = crate::content::parse(&r.body)
                 .map_err(|e| sqlx::Error::Decode(Box::new(e)))?
                 .summary();
+            let excerpt = filter
+                .search
+                .as_ref()
+                .and_then(|words| words.text_around_first_match(&r.search_text))
+                .unwrap_or(excerpt);
             Ok(PostSummary {
                 id: r.id,
                 state: r.state.into(),
@@ -141,7 +157,8 @@ pub async fn list(
                 reading_minutes,
             })
         })
-        .collect()
+        .collect::<sqlx::Result<_>>()?;
+    Ok(PostListPage { total, posts })
 }
 
 pub async fn of_blog(

@@ -28,6 +28,7 @@ import {
   AlertDialogTrigger,
 } from '@/shared/ui/alert-dialog'
 import { Button } from '@/shared/ui/button'
+import { TopBar } from '@/shared/ui/top-bar'
 import { emptyMemo, isMemoEmpty } from './memo'
 import { MemoEditor } from './memo-editor'
 import { TagInput } from './tag-input'
@@ -67,12 +68,16 @@ function ExistingCard({ id }: { id: string }) {
 
   if (card.isError) {
     return (
-      <Page>
-        <CardsLink />
-        <p role="alert" className="text-sm text-destructive">
-          {errorMessage(card.error, { not_found: t('cardEdit.notFound') })}
-        </p>
-      </Page>
+      <>
+        <TopBar always>
+          <CardsLink />
+        </TopBar>
+        <Page>
+          <p role="alert" className="text-destructive">
+            {errorMessage(card.error, { not_found: t('cardEdit.notFound') })}
+          </p>
+        </Page>
+      </>
     )
   }
   if (!card.isFetchedAfterMount || !card.data) return null
@@ -80,7 +85,7 @@ function ExistingCard({ id }: { id: string }) {
 }
 
 function Page({ children }: { children: ReactNode }) {
-  return <main className="mx-auto flex min-h-dvh w-full max-w-2xl flex-col gap-3 p-4 sm:p-6">{children}</main>
+  return <main className="page flex flex-col gap-4">{children}</main>
 }
 
 function CardsLink() {
@@ -200,58 +205,58 @@ function CardFields({
       : t(`cardEdit.save.${autosave.status}`)
 
   return (
-    <Page>
-      <header className="flex items-center justify-between gap-2">
+    <>
+      <TopBar always>
         <CardsLink />
-        <div className="flex items-center gap-3">
-          <SaveStatus status={autosave.status} text={status} />
-          {hasCard && (
-            <DeleteCard
-              pending={remove.isPending}
-              onConfirm={() => {
-                autosave.discard()
-                remove.mutate()
-              }}
-            />
-          )}
-        </div>
-      </header>
+        <SaveStatus status={autosave.status} text={status} />
+        {hasCard && (
+          <DeleteCard
+            pending={remove.isPending}
+            onConfirm={() => {
+              autosave.discard()
+              remove.mutate()
+            }}
+          />
+        )}
+      </TopBar>
+      <Page>
 
-      {remove.isError && (
-        <p role="alert" className="text-sm text-destructive">
-          {errorMessage(remove.error)}
-        </p>
-      )}
+        {remove.isError && (
+          <p role="alert" className="text-destructive">
+            {errorMessage(remove.error)}
+          </p>
+        )}
 
-      <input
-        aria-label={t('cardEdit.titleLabel')}
-        placeholder={t('cardEdit.titlePlaceholder')}
-        className="w-full bg-transparent text-xl font-bold outline-none placeholder:text-muted-foreground"
-        value={title}
-        onChange={(e) => changeTitle(e.target.value)}
-        onBlur={restoreSavedTitleIfBlank}
-      />
-      <TagInput tags={tags} onChange={changeTags} />
-      <MemoEditor
-        initialContent={draft.current.memo}
-        onChange={(memo) => change({ memo })}
-        autoFocus={initialCard === null}
-      />
-      <ConflictDialog
-        open={autosave.conflict !== null}
-        onOverwrite={() => {
-          if (autosave.conflict) received(autosave.conflict)
-          void autosave.overwrite()
-        }}
-        onLoad={() => {
-          const theirs = autosave.conflict
-          if (!theirs) return
-          autosave.takeTheirs()
-          received(theirs)
-          onLoad(theirs)
-        }}
-      />
-    </Page>
+        <input
+          aria-label={t('cardEdit.titleLabel')}
+          placeholder={t('cardEdit.titlePlaceholder')}
+          className="w-full bg-transparent text-[26px] leading-snug font-[680] tracking-[-0.035em] outline-none placeholder:text-muted-foreground"
+          value={title}
+          onChange={(e) => changeTitle(e.target.value)}
+          onBlur={restoreSavedTitleIfBlank}
+        />
+        <TagInput tags={tags} onChange={changeTags} />
+        <MemoEditor
+          initialContent={draft.current.memo}
+          onChange={(memo) => change({ memo })}
+          autoFocus={initialCard === null}
+        />
+        <ConflictDialog
+          open={autosave.conflict !== null}
+          onOverwrite={() => {
+            if (autosave.conflict) received(autosave.conflict)
+            void autosave.overwrite()
+          }}
+          onLoad={() => {
+            const theirs = autosave.conflict
+            if (!theirs) return
+            autosave.takeTheirs()
+            received(theirs)
+            onLoad(theirs)
+          }}
+        />
+      </Page>
+    </>
   )
 }
 
@@ -261,7 +266,7 @@ function DeleteCard({ pending, onConfirm }: { pending: boolean; onConfirm: () =>
     <AlertDialog>
       <AlertDialogTrigger asChild>
         <Button variant="ghost" size="sm" disabled={pending}>
-          <Trash2 data-icon="inline-start" />
+          <Trash2 />
           {t('cardEdit.delete.button')}
         </Button>
       </AlertDialogTrigger>

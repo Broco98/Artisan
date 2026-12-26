@@ -8,23 +8,27 @@ use axum::{
     http::{StatusCode, header},
     middleware::Next,
     response::{Html, IntoResponse, Response},
-    routing::get,
+    routing::{get, post as post_method},
 };
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
+use ts_rs::TS;
 use url::form_urlencoded;
+use uuid::Uuid;
 
 mod fonts;
 mod templates;
 
 use super::{
-    domain::{self, Order, PageRange, PostCardPage, PublishedSummary, ReaderCategory, SearchWords},
-    usecases::{self, ReadingError},
+    domain::{self, Draft, Order, PageRange, PostCardPage, PublishedSummary, ReaderCategory},
+    usecases::{self, PostDetail, ReadingError},
 };
 use crate::{
     AppState, blog,
     blog_id::BlogId,
+    content::{MAX_SEARCH_CHARS, SearchWords},
     error::{ApiError, ErrorCode},
-    web::RequestBlog,
+    web::{self, Json, Owner, RequestBlog},
 };
 use templates::{
     CategoryChoice, CategoryLink, CategoryNavItem, Contents, DateText, Frame, HomePage, HomePost,
@@ -42,6 +46,10 @@ pub fn router() -> Router<AppState> {
         .route("/assets/public.js", get(script))
         .route("/fonts/{*path}", get(font))
         .route("/covers/{name}", get(cover))
+}
+
+pub fn owner_router() -> Router<AppState> {
+    Router::new().route("/posts/{id}/preview", post_method(preview))
 }
 
 const CACHE_FOR_A_YEAR: &str = "public, max-age=31536000, immutable";
@@ -273,7 +281,7 @@ fn search_box(
     Some(SearchBox {
         action: ALL_POSTS,
         text: scope.search().unwrap_or_default().to_owned(),
-        max_chars: domain::MAX_SEARCH_CHARS,
+        max_chars: MAX_SEARCH_CHARS,
         clear_href: scope
             .search()
             .map(|_| list_href(ALL_POSTS, None, 1, params.order, params.as_cards)),
@@ -359,7 +367,7 @@ enum Place {
     Home,
     AllPosts,
     Category { number: i64 },
-    Post { category_number: i64 },
+    Post { category_number: Option<i64> },
     NotFound,
 }
 
@@ -386,7 +394,7 @@ fn named_frame(blog_name: String, categories: &[ReaderCategory], place: Place) -
 fn category_nav(categories: &[ReaderCategory], place: Place) -> Vec<CategoryNavItem> {
     let (current, holding_current_post) = match place {
         Place::Category { number } => (Some(number), None),
-        Place::Post { category_number } => (None, Some(category_number)),
+        Place::Post { category_number } => (None, category_number),
         Place::Home | Place::AllPosts | Place::NotFound => (None, None),
     };
     let open: Vec<i64> = current
@@ -502,57 +510,106 @@ async fn post(
             .ok()
             .and_then(|Path(raw)| positive_number(&raw))
             .ok_or(PageError::NotFound)?;
-        let usecases::PostDetail {
-            post,
-            categories,
-            end,
-        } = usecases::post_detail(&state.pool, blog, number)
+        let detail = usecases::post_detail(&state.pool, blog, number)
             .await?
             .ok_or(PageError::NotFound)?;
-        let title = templates::post_title(&post.title);
-        let category =
-            domain::find_category(&categories, post.category_number).ok_or_else(|| {
-                ApiError::internal(format!(
-                    "글 {number}의 카테고리 {}가 독자 카테고리에 없다",
-                    post.category_number
-                ))
-            })?;
-        let category_path: Vec<CategoryLink> =
-            domain::category_path(&categories, post.category_number)
-                .into_iter()
-                .map(category_link)
-                .collect();
-
-        let today = state.clock.today();
-        let place = Place::Post {
-            category_number: post.category_number,
-        };
-        Ok(PostPage {
-            cover: post.cover.as_deref(),
-            frame: frame(&state, blog, &categories, place).await?,
-            title,
-            published_on: post.published_on,
-            published_on_text: templates::korean_date(post.published_on),
-            reading_time: templates::reading_time(post.reading_minutes),
-            republished: (post.last_published_on > post.published_on).then(|| DateText {
-                date: post.last_published_on,
-                text: templates::list_date(post.last_published_on, today),
-            }),
-            safe_body_html: &post.body.html,
-            contents: Contents::new(&post.body.sections),
-            link_to_copy: format!(
-                "{}/posts/{number}",
-                state.public_url.as_str().trim_end_matches('/')
-            ),
-            other_posts: other_posts(category, end.other_posts, today),
-            previous: end.previous.map(|row| post_link(row, today)),
-            next: end.next.map(|row| post_link(row, today)),
-            category_path,
-        }
-        .render()?)
+        post_page(&state, blog, detail).await
     }
     .await;
     respond(&state, blog, page).await
+}
+
+async fn post_page(
+    state: &AppState,
+    blog: BlogId,
+    detail: PostDetail,
+) -> Result<String, PageError> {
+    let PostDetail {
+        number,
+        post,
+        category_number,
+        categories,
+        end,
+    } = detail;
+    let category_path = category_number
+        .map(|number| domain::category_path(&categories, number))
+        .unwrap_or_default();
+    let today = state.clock.today();
+    let place = Place::Post { category_number };
+    Ok(PostPage {
+        cover: post.cover.as_deref(),
+        frame: frame(state, blog, &categories, place).await?,
+        title: templates::post_title(&post.title),
+        published_on: post.published_on,
+        published_on_text: templates::korean_date(post.published_on),
+        reading_time: templates::reading_time(post.reading_minutes),
+        republished: (post.last_published_on > post.published_on).then(|| DateText {
+            date: post.last_published_on,
+            text: templates::list_date(post.last_published_on, today),
+        }),
+        safe_body_html: &post.body.html,
+        contents: Contents::new(&post.body.sections),
+        link_to_copy: number.map(|number| {
+            format!(
+                "{}/posts/{number}",
+                state.public_url.as_str().trim_end_matches('/')
+            )
+        }),
+        other_posts: category_path
+            .last()
+            .and_then(|category| other_posts(category, end.other_posts, today)),
+        previous: end.previous.map(|row| post_link(row, today)),
+        next: end.next.map(|row| post_link(row, today)),
+        category_path: category_path.into_iter().map(category_link).collect(),
+    }
+    .render()?)
+}
+
+#[derive(Deserialize, TS)]
+#[ts(export)]
+pub struct PreviewPostRequest {
+    pub title: String,
+    #[ts(type = "Record<string, unknown>")]
+    pub body: Value,
+    pub cover: Option<String>,
+    pub category_id: Option<Uuid>,
+}
+
+#[derive(Serialize, TS)]
+#[ts(export)]
+pub struct PostPreview {
+    pub page: String,
+}
+
+async fn preview(
+    State(state): State<AppState>,
+    owner: Owner,
+    web::Path(id): web::Path<Uuid>,
+    Json(draft): Json<PreviewPostRequest>,
+) -> Result<impl IntoResponse, ApiError> {
+    let draft = Draft {
+        title: draft.title,
+        body: draft.body,
+        cover: draft.cover,
+        category_id: draft.category_id,
+    };
+    let detail =
+        usecases::draft_as_published(&state.pool, state.clock.as_ref(), owner.blog, id, draft)
+            .await
+            .map_err(|e| match e {
+                ReadingError::PublishedBody(unreadable) => {
+                    ApiError::validation(unreadable.error.to_string())
+                }
+                other => ApiError::internal(other),
+            })?
+            .ok_or_else(ApiError::not_found)?;
+    let page = post_page(&state, owner.blog, detail)
+        .await
+        .map_err(|_| ApiError::new(ErrorCode::Internal, "미리보기를 그리지 못했다"))?;
+    Ok((
+        [(header::CACHE_CONTROL, "private, no-store")],
+        Json(PostPreview { page }),
+    ))
 }
 
 fn category_link(category: &ReaderCategory) -> CategoryLink {

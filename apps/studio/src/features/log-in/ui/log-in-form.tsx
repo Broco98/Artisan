@@ -43,17 +43,17 @@ export function LogInForm({
         invalid={message !== null}
       />
       {message && (
-        <p role="alert" className="text-sm break-keep text-destructive">
+        <p role="alert" className="text-destructive">
           {message}
         </p>
       )}
       <Button type="submit" size="xl" disabled={login.isPending}>
         {login.isPending ? t('login.submitting') : t('login.submit')}
       </Button>
-      <details className="text-sm text-muted-foreground">
+      <details className="text-muted-foreground">
         <summary className="cursor-pointer">{t('login.forgot')}</summary>
-        <p className="mt-2 break-keep">{t('login.forgotHelp')}</p>
-        <code className="mt-2 block overflow-x-auto rounded-md bg-muted p-2">{t('login.forgotCommand')}</code>
+        <p className="mt-2">{t('login.forgotHelp')}</p>
+        <code className="mt-2 block overflow-x-auto rounded-[10px] bg-[var(--color-surface)] px-3 py-2.5 font-(family-name:--font-code) text-[13px]">{t('login.forgotCommand')}</code>
       </details>
     </form>
   )

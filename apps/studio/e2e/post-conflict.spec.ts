@@ -1,6 +1,7 @@
 import { expect, test, type Browser, type Page } from '@playwright/test'
 import { ko } from '../src/shared/i18n/ko.ts'
 import { E2E } from './env.ts'
+import { openPublishWindow, publishPost } from './studio.ts'
 
 const headers = { 'X-Artisan': '1' }
 const LONGER_THAN_AUTOSAVE_DELAY = 1500
@@ -155,17 +156,16 @@ test('다른 기기가 고친 뒤에 이 기기에서 고친 것 없이 발행�
   await typeAtBodyEnd(phone, ' 휴대폰에서')
   await expect(phone.getByRole('status')).toHaveText(ko.postEdit.save.saved)
 
-  await computer.getByRole('button', { name: '발행하기' }).click()
-  await computer.getByRole('dialog').getByRole('button', { name: ko.postEdit.publish.button, exact: true }).click()
+  const publishWindow = await openPublishWindow(computer, ko.postEdit.publish.private)
+  await publishWindow.getByRole('button', { name: ko.postEdit.publish.private, exact: true }).click()
 
   await expect(conflictDialog(computer)).toBeVisible()
   expect((await savedPost(phone, id)).state).toBe('draft')
 
   await conflictDialog(computer).getByRole('button', { name: ko.conflict.load }).click()
   await expect(body(computer)).toHaveText('처음 본문 휴대폰에서')
-  await computer.getByRole('button', { name: '발행하기' }).click()
-  await computer.getByRole('dialog').getByRole('button', { name: ko.postEdit.publish.button, exact: true }).click()
-  await expect(computer.getByText(ko.posts.state.public, { exact: true })).toBeVisible()
+  await publishPost(computer)
+  await expect(computer.getByText(ko.posts.access.public, { exact: true })).toBeVisible()
   const post = await savedPost(phone, id)
   expect(post.state).toBe('public')
   const reader = await phone.request.get(`/posts/${post.number}`)

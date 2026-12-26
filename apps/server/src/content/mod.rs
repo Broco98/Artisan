@@ -4,6 +4,8 @@ mod highlight;
 pub mod html;
 pub mod ir;
 pub mod memo;
+mod search;
 
 pub use document::{Document, FRAME_IDS, parse};
 pub use from_prosemirror::{ContentError, from_prosemirror};
+pub use search::{MAX_SEARCH_CHARS, SearchWords};

@@ -2,7 +2,10 @@ use chrono::{DateTime, NaiveDate, Utc};
 use serde_json::{Value, json};
 use uuid::Uuid;
 
-use crate::{content::Document, image_file::ImageFile};
+use crate::{
+    content::{Document, SearchWords},
+    image_file::ImageFile,
+};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PostState {
@@ -31,7 +34,7 @@ pub struct ListFilter {
     pub state: Option<PostState>,
     pub category: Option<Uuid>,
     pub uncategorized: bool,
-    pub search: String,
+    pub search: Option<SearchWords>,
     pub oldest: bool,
     pub page: u32,
 }
@@ -48,6 +51,11 @@ pub struct PostSummary {
     pub updated_at: DateTime<Utc>,
     pub number: Option<i64>,
     pub has_changes: bool,
+}
+
+pub struct PostListPage {
+    pub total: i64,
+    pub posts: Vec<PostSummary>,
 }
 
 pub struct PostEdit {
