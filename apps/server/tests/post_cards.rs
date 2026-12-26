@@ -117,6 +117,33 @@ async fn 직접_지정한_그림만_표지로_보인다(pool: PgPool) {
 }
 
 #[sqlx::test]
+async fn 첫_문단에_블록이_딸려_있어도_그_첫_줄을_보이고_비었으면_딸린_문단을_보인다(
+    pool: PgPool,
+) {
+    let h = Harness::new(pool).await;
+    let owner = h.log_in().await;
+    let category = 카테고리(&h, &owner, "개발").await;
+    let 들여_쓴 = |first: Value| json!({ "type": "nested", "content": [first, 문단("딸린 문단")] });
+    let 빈_문단 = json!({ "type": "paragraph" });
+    공개_글(
+        &h,
+        &owner,
+        "첫 줄",
+        본문(vec![들여_쓴(문단("첫 줄입니다"))]),
+        &category,
+    )
+    .await;
+    공개_글(&h, &owner, "빈 줄", 본문(vec![들여_쓴(빈_문단)]), &category).await;
+
+    let page = h.get("/posts?sort=old").await.page();
+
+    assert_eq!(
+        page.texts("main .post-item .glimpse"),
+        ["첫 줄입니다", "딸린 문단"]
+    );
+}
+
+#[sqlx::test]
 async fn 표지가_없는_글은_본문_첫_문단을_보이고_글자가_없으면_아이콘을_보인다(
     pool: PgPool,
 ) {

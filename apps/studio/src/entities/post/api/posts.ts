@@ -48,6 +48,10 @@ export function postQuery(id: string) {
   })
 }
 
+export function postByNumber(number: number): Promise<Post> {
+  return api<Post>('GET', `/api/posts/numbered/${number}`)
+}
+
 export function createPost(category?: string): Promise<Post> {
   return api<Post>('POST', category ? '/api/posts?category=' + encodeURIComponent(category) : '/api/posts')
 }

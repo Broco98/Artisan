@@ -385,6 +385,26 @@ async fn 내_글_검색은_코드까지_찾고_링크_주소는_찾지_않으며
 }
 
 #[sqlx::test]
+async fn 내_글_검색은_다른_블록_안에_든_글자까지_찾는다(pool: PgPool) {
+    let h = Harness::new(pool).await;
+    let owner = h.log_in().await;
+    let 문단 = |text: &str| json!({"type":"paragraph","content":[{"type":"text","text":text}]});
+    let 코드 = json!({"type":"codeBlock","content":[{"type":"text","text":"deep_function"}]});
+    let draft = 새_초안(&h, &owner).await;
+    let body = json!({"type":"doc","content":[{"type":"nested","content":[
+        문단("바깥"),
+        {"type":"callout","content":[문단("콜아웃"), 코드]}
+    ]}]});
+    글을_저장한다(&h, &owner, &draft, json!({"body":body})).await;
+
+    for word in ["바깥", "콜아웃", "deep_function"] {
+        let query = format!("/api/posts?q={word}");
+        let found = h.get(&query).session(&owner).await.json();
+        assert_eq!(found["posts"][0]["id"], draft["id"], "{word}");
+    }
+}
+
+#[sqlx::test]
 async fn 내_글_검색은_제목과_본문과_카테고리에_낱말이_모두_있는_글을_맞은_곳과_함께_찾는다(
     pool: PgPool,
 ) {
@@ -505,4 +525,35 @@ async fn 목록은_발행하려면_무엇이_모자란지와_version을_함께_�
 
     let published = 발행한다(&h, &owner, &ready).await;
     assert_eq!(published.status, StatusCode::OK, "{}", published.text());
+}
+
+#[sqlx::test]
+async fn 글_번호로_내_글을_찾고_남의_번호와_없는_번호는_찾지_못한다(
+    pool: PgPool,
+) {
+    let h = Harness::new(pool).await;
+    let owner = h.log_in().await;
+    let category = 카테고리(&h, &owner, "개발").await;
+    let post = 새_초안(&h, &owner).await;
+    let saved = 글을_저장한다(
+        &h,
+        &owner,
+        &post,
+        json!({ "title": "번호가 생길 글", "body": 글자_본문(3), "category_id": category }),
+    )
+    .await
+    .json();
+    let published = 발행한다(&h, &owner, &saved).await.json();
+    let path = format!("/api/posts/numbered/{}", published["number"]);
+
+    let found = h.get(&path).session(&owner).await;
+    assert_eq!(found.status, StatusCode::OK, "{}", found.text());
+    assert_eq!(found.json()["id"], post["id"]);
+
+    let missing = h.get("/api/posts/numbered/999").session(&owner).await;
+    assert_eq!(missing.status, StatusCode::NOT_FOUND);
+    let other = h.another_blog().await;
+    let others = h.get(&path).session(&other.owner).await;
+    assert_eq!(others.status, StatusCode::NOT_FOUND);
+    assert_eq!(h.get(&path).await.status, StatusCode::UNAUTHORIZED);
 }

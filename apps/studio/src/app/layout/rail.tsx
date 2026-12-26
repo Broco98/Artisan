@@ -1,19 +1,21 @@
 import { useQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
-import { Folder, House, Inbox, PanelLeft, PenLine, Rows3, Search, Settings2, type LucideIcon } from 'lucide-react'
-import { useRef } from 'react'
+import { Folder, House, Inbox, PanelLeft, PenLine, Rows3, Search, type LucideIcon } from 'lucide-react'
+import { Popover } from 'radix-ui'
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { categoriesQuery, flattenCategories } from '@/entities/category'
+import { CategoryTree } from '@/features/manage-categories'
 import { NewPost } from '@/features/new-post'
-import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from '@/shared/ui/menu'
+import { FOLD_SHORTCUT } from './fold-shortcut'
 import { AccountMenu } from './account-menu'
 import { UNCATEGORIZED, type MenuProps } from './menu-props'
 
-export function Rail({ category, holding, flip, openSearch, editCategories, logOut }: MenuProps) {
+export function Rail({ atList, category, holding, flip, openSearch, editCategories, logOut }: MenuProps & { atList: boolean }) {
   const { t } = useTranslation()
   const { data: tree } = useQuery(categoriesQuery)
   const rows = flattenCategories(tree?.categories ?? [])
-  const editNext = useRef(false)
+  const [browsing, setBrowsing] = useState(false)
   const here = category ?? holding
   function shelf(id: string | undefined, name: string, Icon: LucideIcon) {
     return (
@@ -31,7 +33,13 @@ export function Rail({ category, holding, flip, openSearch, editCategories, logO
   }
   return (
     <aside className="rail" aria-label={t('admin.sidebar')}>
-      <button className="round" aria-label={t('admin.openSidebar')} data-open-sidebar="" onClick={flip}>
+      <button
+        className="round"
+        aria-label={t('admin.openSidebar')}
+        data-hint={`${t('admin.openSidebar')} ${FOLD_SHORTCUT}`}
+        data-open-sidebar=""
+        onClick={flip}
+      >
         <PanelLeft />
       </button>
       <NewPost category={category} className="round write" label={t('posts.new')}>
@@ -56,45 +64,38 @@ export function Rail({ category, holding, flip, openSearch, editCategories, logO
       </Link>
       {shelf(undefined, t('posts.title'), Rows3)}
       {shelf(UNCATEGORIZED, t('postEdit.category.none'), Inbox)}
-      <Menu>
-        <MenuTrigger
+      <Popover.Root open={browsing} onOpenChange={setBrowsing}>
+        <Popover.Trigger
           className="round"
           aria-label={t('categories.title')}
           data-holds={rows.some((row) => row.category.id === here) || undefined}
         >
           <Folder />
-        </MenuTrigger>
-        <MenuContent
-          side="right"
-          align="start"
-          className="w-[268px]"
-          onCloseAutoFocus={() => {
-            if (editNext.current) editCategories()
-            editNext.current = false
-          }}
-        >
-          {rows.map((row) => (
-            <MenuItem key={row.category.id} asChild>
-              <Link
-                to="/posts"
-                search={(now) => ({ ...now, category: row.category.id })}
-                className={
-                  (row.path.length > 1 ? 'pl-7 text-muted-foreground ' : '') +
-                  (row.category.id === here ? 'bg-(--color-selected) font-semibold text-foreground' : '')
-                }
-              >
-                <span className="name flex-1">{row.category.name}</span>
-                <span className="count">{row.category.count}</span>
-              </Link>
-            </MenuItem>
-          ))}
-          {rows.length > 0 && <MenuSeparator />}
-          <MenuItem onSelect={() => (editNext.current = true)}>
-            <Settings2 />
-            {t('categories.edit')}
-          </MenuItem>
-        </MenuContent>
-      </Menu>
+        </Popover.Trigger>
+        <Popover.Portal>
+          <Popover.Content
+            side="right"
+            align="start"
+            sideOffset={16}
+            collisionPadding={16}
+            aria-label={t('categories.title')}
+            className="topics"
+            data-drag-scroll=""
+            onClick={(event) => {
+              if (event.target instanceof Element && event.target.closest('a')) setBrowsing(false)
+            }}
+          >
+            <CategoryTree
+              active={atList && category !== UNCATEGORIZED ? category : undefined}
+              holding={holding === UNCATEGORIZED ? undefined : holding}
+              editAll={() => {
+                setBrowsing(false)
+                editCategories()
+              }}
+            />
+          </Popover.Content>
+        </Popover.Portal>
+      </Popover.Root>
       <AccountMenu small logOut={logOut} />
     </aside>
   )

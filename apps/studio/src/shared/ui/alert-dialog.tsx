@@ -52,7 +52,7 @@ function AlertDialogContent({
       <AlertDialogPrimitive.Content
         data-slot="alert-dialog-content"
         className={cn(
-          "fixed top-1/2 left-1/2 z-50 grid w-[calc(100vw-32px)] max-w-[420px] -translate-x-1/2 -translate-y-1/2 gap-5 rounded-2xl border bg-popover p-6 text-popover-foreground shadow-(--shadow-float) outline-none",
+          "fixed top-1/2 left-1/2 z-50 grid w-[calc(100vw-32px)] max-w-[420px] -translate-x-1/2 -translate-y-1/2 gap-5 rounded-(--radius-large) border bg-popover p-6 text-popover-foreground shadow-(--shadow-float) outline-none",
           className
         )}
         {...props}
@@ -101,7 +101,7 @@ function AlertDialogTitle({
     <AlertDialogPrimitive.Title
       data-slot="alert-dialog-title"
       className={cn(
-        "text-xl leading-snug font-[650] tracking-tight",
+        "[font:var(--type-heading)] tracking-[-0.025em]",
         className
       )}
       {...props}
@@ -145,7 +145,7 @@ function AlertDialogAction({
 
 function AlertDialogCancel({
   className,
-  variant = "outline",
+  variant = "ghost",
   size = "default",
   ...props
 }: React.ComponentProps<typeof AlertDialogPrimitive.Cancel> &

@@ -1,17 +1,20 @@
 {% import "icons.html" as icons -%}
 <aside id="sidebar" class="side" aria-label="사이드바">
 <div class="side-head">
-<a class="who" href="/" title="{{ frame.blog_name }}">{% include "blog_mark.html" %}<b>{{ frame.blog_name }}</b></a>
-<button type="button" class="icon-button needs-js" aria-label="사이드바 접기" title="사이드바 접기 (⌘\)" aria-keyshortcuts="Meta+Backslash Control+Backslash" aria-controls="sidebar" data-sidebar-toggle>{% call icons::icon("panel", 18) %}{% endcall %}</button>
+<a class="who" href="/" aria-label="{{ frame.blog_name }}" data-hint="{{ frame.blog_name }}">{% include "blog_mark.html" %}<b>{{ frame.blog_name }}</b></a>
+<button type="button" class="icon-button needs-js" aria-label="사이드바 접기" data-hint="사이드바 접기 ⌘\" aria-keyshortcuts="Meta+Backslash Control+Backslash" aria-controls="sidebar" data-sidebar-toggle>{% call icons::icon("panel", 18) %}{% endcall %}</button>
 </div>
 <div class="side-scroll" data-side-scroll>
-<nav aria-label="블로그">
+<nav class="places" aria-label="블로그">
 <a class="side-row" href="/"{% if frame.at_home %} aria-current="page"{% endif %}>{% call icons::icon("home", 18) %}{% endcall %}<span class="name">홈</span></a>
 <a class="side-row" href="/posts"{% if frame.at_all_posts %} aria-current="page"{% endif %}>{% call icons::icon("posts", 18) %}{% endcall %}<span class="name">전체 글</span> <span class="count">{{ frame.total_posts }}</span></a>
+{% if !frame.categories.is_empty() %}
+<button type="button" class="side-row topics" aria-expanded="false" aria-controls="topics" data-topics-toggle>{% call icons::icon("folder", 18) %}{% endcall %}<span class="name">카테고리</span></button>
+{% endif %}
 </nav>
 {% if !frame.categories.is_empty() %}
 <p class="side-label" aria-hidden="true">카테고리</p>
-<nav class="tree" aria-label="카테고리">
+<nav id="topics" class="tree" aria-label="카테고리">
 <ul>
 {% for category in frame.categories %}
 <li>
@@ -35,6 +38,6 @@
 </div>
 <div class="side-foot">
 <a class="made" href="{{ crate::reading::http::templates::ARTISAN_REPOSITORY }}">Artisan으로 만든 블로그</a>
-<button type="button" class="icon-button needs-js theme-toggle" aria-label="다크 모드" title="다크 모드" data-theme-toggle><span class="to-dark">{% call icons::icon("moon", 18) %}{% endcall %}</span><span class="to-light">{% call icons::icon("sun", 18) %}{% endcall %}</span></button>
+<button type="button" class="icon-button needs-js theme-toggle" aria-label="다크 모드" data-hint="다크 모드" data-theme-toggle><span class="to-dark">{% call icons::icon("moon", 18) %}{% endcall %}</span><span class="to-light">{% call icons::icon("sun", 18) %}{% endcall %}</span></button>
 </div>
 </aside>

@@ -122,7 +122,7 @@ test('차례에서 누른 제목은 맨 아래에서 다른 제목이 더 보여
   await wide.close()
 })
 
-test('차례는 본문 칸이 넓으면(사이드바를 연 채 1264px, 접으면 1000px부터) 오른쪽에 있고, 좁으면 접혀 있다', async ({
+test('차례는 본문 칸이 넓으면(사이드바를 연 채 1264px, 접으면 1056px부터) 오른쪽에 있고, 좁으면 접혀 있다', async ({
   page,
   browser,
   baseURL,
@@ -141,12 +141,12 @@ test('차례는 본문 칸이 넓으면(사이드바를 연 채 1264px, 접으�
   await expect(folded).toBeHidden()
   expect((await beside.boundingBox())?.width).toBeGreaterThanOrEqual(180)
 
-  await reader.setViewportSize({ width: 1000, height: 900 })
+  await reader.setViewportSize({ width: 1056, height: 900 })
   await expect(beside).toBeHidden()
   await reader.getByRole('button', { name: '사이드바 접기' }).click()
   await expect(beside).toBeVisible()
 
-  await reader.setViewportSize({ width: 999, height: 900 })
+  await reader.setViewportSize({ width: 1055, height: 900 })
   await expect(beside).toBeHidden()
   await wide.close()
 })

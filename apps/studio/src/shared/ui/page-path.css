@@ -15,8 +15,18 @@
   min-width: 0;
 }
 
+.path li:has(+ li a) {
+  flex-shrink: 0;
+  max-width: 8em;
+}
+
+.path li:has(a):has(+ li [aria-current]) {
+  max-width: 12em;
+}
+
 .path li:has([aria-current]) {
   flex-shrink: 4;
+  min-width: 6em;
 }
 
 .path li + li::before {

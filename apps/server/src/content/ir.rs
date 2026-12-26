@@ -9,12 +9,31 @@ pub enum Block {
     Paragraph(Vec<Inline>),
     Heading(HeadingLevel, Vec<Inline>),
     List(List),
-    Quote(Vec<Vec<Inline>>),
-    Callout(Vec<Vec<Inline>>),
+    Quote(Parent),
+    Callout(Parent),
+    Nested(Parent),
     Code(Code),
     Divider,
     Table(Table),
     Image(Image),
+}
+
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct Parent {
+    pub text: Vec<Inline>,
+    pub children: Vec<Block>,
+}
+
+impl Block {
+    fn parents(&self) -> &[Parent] {
+        match self {
+            Block::List(list) => &list.items,
+            Block::Quote(parent) | Block::Callout(parent) | Block::Nested(parent) => {
+                std::slice::from_ref(parent)
+            }
+            _ => &[],
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -26,15 +45,22 @@ pub struct Image {
 }
 
 pub fn images(blocks: &[Block]) -> Vec<ImageFile> {
-    let mut files: Vec<ImageFile> = Vec::new();
+    let mut files = Vec::new();
+    add_images(blocks, &mut files);
+    files
+}
+
+fn add_images(blocks: &[Block], files: &mut Vec<ImageFile>) {
     for block in blocks {
         if let Block::Image(image) = block
             && !files.contains(&image.file)
         {
             files.push(image.file.clone());
         }
+        for parent in block.parents() {
+            add_images(&parent.children, files);
+        }
     }
-    files
 }
 
 pub fn characters(blocks: &[Block]) -> usize {
@@ -54,8 +80,47 @@ pub fn first_paragraph_text(blocks: &[Block]) -> Option<String> {
             let flat = plain_text(text);
             (!flat.is_empty()).then_some(flat)
         }
+        Block::Nested(parent) => {
+            let flat = plain_text(&parent.text);
+            if flat.is_empty() {
+                first_paragraph_text(&parent.children)
+            } else {
+                Some(flat)
+            }
+        }
         _ => None,
     })
+}
+
+pub fn texts(blocks: &[Block]) -> Vec<String> {
+    let mut parts = Vec::new();
+    add_texts(blocks, &mut parts);
+    parts
+}
+
+fn add_texts(blocks: &[Block], parts: &mut Vec<String>) {
+    for block in blocks {
+        match block {
+            Block::Heading(_, text) | Block::Paragraph(text) => parts.push(plain_text(text)),
+            Block::Table(table) => parts.extend(
+                table
+                    .rows
+                    .iter()
+                    .flatten()
+                    .flat_map(|cell| &cell.paragraphs)
+                    .map(|text| plain_text(text)),
+            ),
+            Block::Code(code) => parts.push(code.text.clone()),
+            Block::Image(image) => parts.push(image.caption.clone()),
+            Block::Divider => {}
+            Block::List(_) | Block::Quote(_) | Block::Callout(_) | Block::Nested(_) => {
+                for parent in block.parents() {
+                    parts.push(plain_text(&parent.text));
+                    add_texts(&parent.children, parts);
+                }
+            }
+        }
+    }
 }
 
 pub fn plain_text(text: &[Inline]) -> String {
@@ -66,8 +131,11 @@ pub fn plain_text(text: &[Inline]) -> String {
 fn block_characters(block: &Block) -> usize {
     match block {
         Block::Paragraph(text) | Block::Heading(_, text) => inline_characters(text),
-        Block::List(list) => list_characters(list),
-        Block::Quote(paragraphs) | Block::Callout(paragraphs) => paragraphs_characters(paragraphs),
+        Block::List(_) | Block::Quote(_) | Block::Callout(_) | Block::Nested(_) => block
+            .parents()
+            .iter()
+            .map(|parent| inline_characters(&parent.text) + characters(&parent.children))
+            .sum(),
         Block::Code(code) => code.text.chars().count(),
         Block::Divider => 0,
         Block::Table(table) => table
@@ -78,15 +146,6 @@ fn block_characters(block: &Block) -> usize {
             .sum(),
         Block::Image(image) => image.caption.chars().count(),
     }
-}
-
-fn list_characters(list: &List) -> usize {
-    list.items
-        .iter()
-        .map(|item| {
-            inline_characters(&item.text) + item.children.iter().map(list_characters).sum::<usize>()
-        })
-        .sum()
 }
 
 fn paragraphs_characters(paragraphs: &[Vec<Inline>]) -> usize {
@@ -124,19 +183,13 @@ pub enum HeadingLevel {
 #[derive(Debug, Clone, PartialEq)]
 pub struct List {
     pub kind: ListKind,
-    pub items: Vec<ListItem>,
+    pub items: Vec<Parent>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ListKind {
     Bulleted,
     Numbered { start: i32 },
-}
-
-#[derive(Debug, Clone, PartialEq)]
-pub struct ListItem {
-    pub text: Vec<Inline>,
-    pub children: Vec<List>,
 }
 
 #[derive(Debug, Clone, PartialEq, Default)]

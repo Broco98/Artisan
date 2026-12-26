@@ -25,6 +25,7 @@ pub fn router() -> Router<AppState> {
     Router::new()
         .route("/posts", get(list).post(create))
         .route("/posts/covers", get(covers))
+        .route("/posts/numbered/{number}", get(read_by_number))
         .route("/posts/{id}", get(read).put(update).delete(remove))
         .route("/posts/{id}/publish", post(publish))
         .route("/posts/{id}/unpublish", post(unpublish))
@@ -259,6 +260,17 @@ async fn create(
     .await
     .map_err(api_error)?;
     Ok((StatusCode::CREATED, Json(post.into())))
+}
+
+async fn read_by_number(
+    State(state): State<AppState>,
+    owner: Owner,
+    Path(number): Path<i64>,
+) -> Result<Json<Post>, ApiError> {
+    let post = usecases::get_by_number(&state.pool, owner.blog, number)
+        .await
+        .map_err(api_error)?;
+    Ok(Json(post.into()))
 }
 
 async fn read(

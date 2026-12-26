@@ -49,6 +49,7 @@ interface OwnerSearch {
   show?: 'public' | 'private'
   grid?: boolean
   oldest?: boolean
+  reader?: boolean
 }
 
 export const ownerRoute = createRoute({
@@ -62,6 +63,7 @@ export const ownerRoute = createRoute({
     show: search.show === 'public' || search.show === 'private' ? search.show : undefined,
     grid: search.grid === true || undefined,
     oldest: search.oldest === true || undefined,
+    reader: search.reader === true || undefined,
   }),
   beforeLoad: async ({ context }) => {
     try {

@@ -108,20 +108,3 @@ test('도구 막대의 블록 단추는 쓰던 줄 아래에 넣고, 빈 줄은 
     'heading:빈 줄에서 만든 제목',
   ])
 })
-
-test.describe('마우스를 쓰는 컴퓨터에서', () => {
-  test.use({ viewport: { width: 1280, height: 900 }, isMobile: false, hasTouch: false })
-
-  test('블록 옆의 더하기 단추는 커서가 어디에 있든 가리킨 블록 바로 아래에 넣는다', async ({ page }) => {
-    const id = await openPostWith(page, ['첫 줄', '둘째 줄', '커서가 있는 줄'])
-    await editorBody(page).getByText('첫 줄').hover()
-    await addBlock(page, ko.postEdit.addBelow, blocks.heading3)
-    await page.keyboard.type('사이에 넣은 제목')
-    await expectSaved(page, id, [
-      'paragraph:첫 줄',
-      'heading:사이에 넣은 제목',
-      'paragraph:둘째 줄',
-      'paragraph:커서가 있는 줄',
-    ])
-  })
-})

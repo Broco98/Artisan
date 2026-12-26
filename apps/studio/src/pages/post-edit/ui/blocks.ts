@@ -1,4 +1,5 @@
 import type { ChainedCommands, Editor } from '@tiptap/core'
+import { Selection, TextSelection, type Transaction } from '@tiptap/pm/state'
 import {
   Heading1,
   Heading2,
@@ -15,6 +16,18 @@ import {
   type LucideIcon,
 } from 'lucide-react'
 import i18n, { type ko } from '@/shared/i18n'
+import { BlockSelection } from '../lib/block-selection'
+import {
+  blockAround as placedAround,
+  blockAt,
+  endOf,
+  endOfFirstLine,
+  firstLineIn,
+  isItem,
+  isParent,
+  type PlacedBlock,
+} from '../lib/block-tree'
+import { kindOf, turnBlocks, type TextBlockId } from '../lib/change-blocks'
 
 type BlockId = keyof typeof ko.postEdit.blocks
 type BlockGroupId = keyof typeof ko.postEdit.blockGroups
@@ -63,20 +76,37 @@ export function grouped(blocks: Block[]): { id: BlockGroupId; blocks: Block[] }[
 }
 
 const WITHOUT_TEXT: BlockId[] = ['horizontalRule', 'table', 'figure']
-export const TEXT_BLOCKS = BLOCKS.filter((block) => !WITHOUT_TEXT.includes(block.id))
+const isTextBlock = (block: Block): block is Block & { id: TextBlockId } => !WITHOUT_TEXT.includes(block.id)
+export const TEXT_BLOCKS = BLOCKS.filter(isTextBlock)
 const [PLAIN_TEXT, ...MARKED_TEXT] = TEXT_BLOCKS
 
-function isInside(editor: Editor, { id }: Block): boolean {
-  return id.startsWith('heading') ? editor.isActive('heading', { level: Number(id.at(-1)) }) : editor.isActive(id)
+export function blockAround({ state }: Editor): Block {
+  const block = placedAround(state.selection.$from)
+  const kind = block && kindOf(state.doc, block)
+  return MARKED_TEXT.find(({ id }) => id === kind) ?? PLAIN_TEXT
 }
 
-export function blockAround(editor: Editor): Block {
-  return MARKED_TEXT.find((block) => isInside(editor, block)) ?? PLAIN_TEXT
-}
-
-export function turnInto(editor: Editor, block: Block) {
-  if (isInside(editor, block) && block !== PLAIN_TEXT) return
-  block.insert(editor.chain().focus().clearNodes()).run()
+export function turnInto(editor: Editor, id: TextBlockId) {
+  const { doc, selection, tr } = editor.state
+  const first = placedAround(selection.$from)
+  const last = placedAround(selection.$to)
+  if (!first || !last) return
+  const touched = BlockSelection.create(doc, first.pos, last.pos)
+  if (!(touched instanceof BlockSelection)) return
+  const start = selection.from - firstLineIn(first).pos
+  const end = selection.to - firstLineIn(last).pos
+  const span = turnBlocks(tr, touched.blocks, id)
+  const from = span && blockAt(tr.doc, span.first)
+  const to = span && blockAt(tr.doc, first.pos === last.pos ? span.first : span.last)
+  if (from && to) {
+    const placeIn = (block: PlacedBlock, offset: number) => {
+      const line = firstLineIn(block)
+      return tr.doc.resolve(Math.min(line.pos + offset, endOf(line) - 1))
+    }
+    tr.setSelection(TextSelection.between(placeIn(from, start), placeIn(to, end)))
+  }
+  editor.view.dispatch(tr.scrollIntoView())
+  editor.view.focus()
 }
 
 function withoutSpacesLowercased(text: string): string {
@@ -95,13 +125,67 @@ export function blocksNamed(query: string): Block[] {
   )
 }
 
-export function canInsertHere(editor: Editor, block: Block): boolean {
-  return block.insert(editor.can().chain()).run()
+export function canInsertHere({ state }: Editor, { id }: Block): boolean {
+  const { $from } = state.selection
+  const here = placedAround($from)
+  if (!here || firstLineIn(here).node !== $from.parent) return false
+  return id !== 'paragraph' || kindOf(state.doc, here) !== 'paragraph'
+}
+
+function openLineInside({ state, view }: Editor, block: PlacedBlock) {
+  const at = endOfFirstLine(block)
+  const tr = state.tr.insert(at, state.schema.nodes.paragraph.create())
+  view.dispatch(tr.setSelection(Selection.near(tr.doc.resolve(at + 1))))
+}
+
+const FRAMES = ['blockquote', 'callout']
+
+export function insertHere(editor: Editor, block: Block) {
+  const { $from } = editor.state.selection
+  const here = placedAround($from)
+  if (!here) return
+  const written = $from.parent.content.size > 0
+  const goesInside = written && (isTextBlock(block) ? FRAMES.includes(here.node.type.name) : isParent(here.node))
+  if (goesInside) openLineInside(editor, here)
+  if (isTextBlock(block)) return turnInto(editor, block.id)
+  if (isParent(here.node) && !goesInside) turnInto(editor, 'paragraph')
+  block.insert(editor.chain().focus()).run()
+}
+
+export function writeBeside(editor: Editor, pos: number, above: boolean) {
+  const { tr, schema } = editor.state
+  const block = blockAt(tr.doc, pos)
+  if (!block) return
+  const line = isItem(block.node) ? block.node.child(0) : block.node
+  const empty = line.type.name === 'paragraph' && line.content.size === 0 && block.node.childCount <= 1
+  const at = empty || above ? pos : endOf(block)
+  const paragraph = schema.nodes.paragraph.create()
+  if (!empty) tr.insert(at, isItem(block.node) ? schema.nodes.listItem.create(null, paragraph) : paragraph)
+  tr.setSelection(Selection.near(tr.doc.resolve(at + 1)))
+  editor.view.dispatch(tr.scrollIntoView())
+  editor.view.focus()
+  editor.view.dispatch(editor.state.tr.insertText('/'))
+  eraseSlashLeftBehind(editor)
+}
+
+function eraseSlashLeftBehind(editor: Editor) {
+  let line = editor.state.selection.$from.before()
+  const watch = ({ transaction }: { transaction: Transaction }) => {
+    line = transaction.mapping.map(line)
+    const { $from } = editor.state.selection
+    if ($from.depth > 0 && $from.parent.isTextblock && $from.before() === line) return
+    editor.off('transaction', watch)
+    const left = editor.state.doc.nodeAt(line)
+    if (left?.type.name === 'paragraph' && left.textContent === '/') editor.view.dispatch(editor.state.tr.delete(line + 1, line + 2))
+  }
+  editor.on('transaction', watch)
 }
 
 export function writingBlockPosition(editor: Editor): number {
   const { $from } = editor.state.selection
-  return $from.depth === 0 ? $from.pos : $from.before(1)
+  const block = placedAround($from)
+  if (!block) return $from.pos
+  return isItem(block.node) ? editor.state.doc.resolve(block.pos).before() : block.pos
 }
 
 export function addBlock(editor: Editor, block: Block, position: number) {

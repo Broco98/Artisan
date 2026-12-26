@@ -1,10 +1,16 @@
 import { cn } from 'cn'
-import { Check } from 'lucide-react'
+import { Check, ChevronRight } from 'lucide-react'
 import { DropdownMenu } from 'radix-ui'
 import { useId, type ComponentProps, type ReactNode } from 'react'
 
 export const Menu = DropdownMenu.Root
 export const MenuTrigger = DropdownMenu.Trigger
+
+const SURFACE =
+  'z-50 max-h-(--radix-dropdown-menu-content-available-height) min-w-50 overflow-y-auto rounded-[10px] border bg-popover p-1 text-popover-foreground shadow-(--shadow-float) outline-none'
+
+const ITEM =
+  'flex h-9 cursor-pointer items-center gap-3 rounded-md px-3 whitespace-nowrap outline-none select-none data-disabled:cursor-default data-disabled:opacity-50 data-highlighted:bg-muted max-[959px]:h-11 [&_.lucide]:size-[17px]'
 
 export function MenuContent({
   className,
@@ -17,7 +23,7 @@ export function MenuContent({
         sideOffset={4}
         collisionPadding={8}
         className={cn(
-          'z-50 max-h-(--radix-dropdown-menu-content-available-height) min-w-50 overflow-y-auto rounded-[10px] border bg-popover p-1 text-popover-foreground shadow-(--shadow-float) outline-none',
+          SURFACE,
           className,
         )}
         {...props}
@@ -28,6 +34,22 @@ export function MenuContent({
 
 export function MenuSeparator() {
   return <DropdownMenu.Separator className="-mx-1 my-1 h-px bg-border" />
+}
+
+export function MenuSub({ trigger, children }: { trigger: ReactNode; children: ReactNode }) {
+  return (
+    <DropdownMenu.Sub>
+      <DropdownMenu.SubTrigger className={cn(ITEM, 'data-[state=open]:bg-muted [&_.lucide]:text-muted-foreground')}>
+        {trigger}
+        <ChevronRight className="ml-auto" />
+      </DropdownMenu.SubTrigger>
+      <DropdownMenu.Portal>
+        <DropdownMenu.SubContent sideOffset={6} collisionPadding={8} className={SURFACE}>
+          {children}
+        </DropdownMenu.SubContent>
+      </DropdownMenu.Portal>
+    </DropdownMenu.Sub>
+  )
 }
 
 export function MenuGroup({ heading, children }: { heading: string; children: ReactNode }) {
@@ -41,9 +63,6 @@ export function MenuGroup({ heading, children }: { heading: string; children: Re
     </DropdownMenu.Group>
   )
 }
-
-const ITEM =
-  'flex h-9 cursor-pointer items-center gap-3 rounded-md px-3 whitespace-nowrap outline-none select-none data-disabled:cursor-default data-disabled:opacity-50 data-highlighted:bg-muted max-[959px]:h-11 [&_.lucide]:size-[17px]'
 
 export function MenuRadios<Value extends string>({
   chosen,

@@ -1,6 +1,6 @@
 .access {
   display: inline-flex;
-  align-items: center;
+  align-items: baseline;
   flex: none;
   gap: 5px;
   color: var(--color-text-soft);
@@ -9,6 +9,7 @@
 }
 
 .access .lucide {
+  align-self: center;
   width: 14px;
   height: 14px;
 }

@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test'
 import { ko } from '../src/shared/i18n/ko.ts'
 import { createPost, logIn, paragraph, pickFromAccountMenu, savedBlocks } from './studio.ts'
 
-const { toolbar, blocks, table, link } = ko.postEdit
+const { toolbar, blocks, link } = ko.postEdit
 const editorBody = (page: Page) => page.getByRole('textbox', { name: ko.postEdit.body })
 const formatting = (page: Page) => page.getByRole('toolbar', { name: toolbar.label })
 const tool = (page: Page, name: string) => formatting(page).getByRole('button', { name, exact: true })
@@ -79,19 +79,6 @@ test.describe('마우스를 쓰는 컴퓨터에서', () => {
     await expect(formatting(page)).toBeFocused()
     await page.keyboard.press('Tab')
     await expect(tool(page, toolbar.turnInto)).toBeFocused()
-  })
-
-  test('표 안을 누르면 표 도구가 표 가까이에 뜨고, 표를 떠나면 사라진다', async ({ page }) => {
-    await openPostWith(page, ['표 앞', ''])
-    await editorBody(page).locator(':scope > p').last().click()
-    await page.keyboard.type('/표')
-    await page.keyboard.press('Enter')
-    const tools = page.getByRole('toolbar', { name: table.label })
-    await expect(tools).toBeInViewport({ ratio: 1 })
-    await tools.getByRole('button', { name: table.addRowAfter }).click()
-    await expect(editorBody(page).locator('tr')).toHaveCount(4)
-    await editorBody(page).getByText('표 앞').click()
-    await expect(tools).toHaveCount(0)
   })
 })
 

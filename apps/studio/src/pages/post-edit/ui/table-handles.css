@@ -1,0 +1,154 @@
+.table-handles {
+  position: absolute;
+  z-index: 3;
+  top: 0;
+  left: 0;
+}
+
+.table-handles:not([data-shown]) {
+  visibility: hidden;
+}
+
+.table-grip {
+  position: absolute;
+  translate: -50% -50%;
+}
+
+.table-grip[data-axis="row"] {
+  top: var(--row);
+  left: var(--left);
+}
+
+.table-grip[data-axis="column"] {
+  top: var(--top);
+  left: var(--column);
+}
+
+.table-grip > button {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 14px;
+  height: 22px;
+  border: 1px solid var(--color-line);
+  border-radius: 5px;
+  background: var(--color-page);
+  color: var(--color-text-soft);
+  cursor: grab;
+  touch-action: none;
+}
+
+.table-grip[data-axis="column"] > button {
+  width: 22px;
+  height: 14px;
+}
+
+.table-grip > button:is(:hover, [aria-expanded="true"]) {
+  border-color: var(--color-accent);
+  background: var(--color-accent);
+  color: var(--color-page);
+}
+
+.table-grip .lucide,
+.table-edge .lucide {
+  width: 13px;
+  height: 13px;
+}
+
+.table-menu-place {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.table-edge {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  border-radius: 5px;
+  background: var(--color-hover);
+  color: var(--color-text-soft);
+  touch-action: none;
+  visibility: hidden;
+}
+
+.table-edge:hover {
+  background: color-mix(in srgb, var(--color-accent) 22%, var(--color-page));
+  color: var(--color-text);
+}
+
+.table-edge[data-edge="row"] {
+  top: calc(var(--bottom) + 4px);
+  left: var(--left);
+  width: var(--width);
+  height: 16px;
+  cursor: row-resize;
+}
+
+.table-edge[data-edge="column"] {
+  top: var(--top);
+  left: calc(var(--right) + 4px);
+  width: 16px;
+  height: var(--height);
+  cursor: col-resize;
+}
+
+.table-edge[data-edge="corner"] {
+  top: calc(var(--bottom) + 4px);
+  left: calc(var(--right) + 4px);
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  cursor: nwse-resize;
+}
+
+.table-handles[data-shown][data-last-row] [data-edge="row"],
+.table-handles[data-shown][data-last-column] [data-edge="column"],
+.table-handles[data-shown][data-last-row][data-last-column] [data-edge="corner"] {
+  visibility: visible;
+}
+
+@media (hover: hover) {
+  .table-handles .table-edge:not([data-edge="row"])::after {
+    right: 0;
+    left: auto;
+    translate: 0;
+  }
+}
+
+[data-dragging] .table-handles {
+  display: none;
+}
+
+.table-preview {
+  position: fixed;
+  z-index: 40;
+  border: 2px solid var(--color-accent);
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--color-accent) 8%, transparent);
+  pointer-events: none;
+}
+
+.table-preview::after {
+  position: absolute;
+  right: 6px;
+  bottom: 6px;
+  padding: 3px var(--space-2);
+  border-radius: var(--radius-small);
+  background: var(--color-text);
+  color: var(--color-page);
+  content: attr(data-size);
+  font: var(--type-caption);
+}
+
+@media (hover: none) {
+  .table-grip > button::before {
+    position: absolute;
+    inset: -9px;
+    content: "";
+  }
+
+  .table-edge {
+    display: none;
+  }
+}

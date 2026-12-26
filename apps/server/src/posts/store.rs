@@ -201,6 +201,25 @@ pub async fn of_blog(
     .map(|row| row.map(Post::from))
 }
 
+pub async fn of_number(
+    db: impl PgExecutor<'_>,
+    blog: BlogId,
+    number: i64,
+) -> sqlx::Result<Option<Post>> {
+    sqlx::query_as!(
+        PostRow,
+        r#"SELECT id, state AS "state: PostState", title, body, cover, category_id, version,
+                  created_at, updated_at, number, published_on,
+                  has_changes
+           FROM posts WHERE blog_id = $1 AND number = $2"#,
+        blog.as_uuid(),
+        number,
+    )
+    .fetch_optional(db)
+    .await
+    .map(|row| row.map(Post::from))
+}
+
 pub async fn lock(db: impl PgExecutor<'_>, blog: BlogId, id: Uuid) -> sqlx::Result<Option<Post>> {
     sqlx::query_as!(
         PostRow,

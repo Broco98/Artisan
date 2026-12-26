@@ -1,3 +1,4 @@
+import type { JSONContent } from '@tiptap/core'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { Check, Upload } from 'lucide-react'
 import { useRef } from 'react'
@@ -24,9 +25,7 @@ export function CoverPicker({
   const upload = useMutation({ mutationFn: uploadImage })
   const images = Array.from(
     new Set(
-      post.body.content
-        ?.filter((n) => n.type === 'figure' && typeof n.attrs?.src === 'string')
-        .map((n) => String(n.attrs?.src)),
+      figuresIn(post.body).flatMap(({ attrs }) => (typeof attrs?.src === 'string' ? [attrs.src] : [])),
     ),
   )
   function option(url: string, name: string) {
@@ -85,4 +84,8 @@ export function CoverPicker({
       </div>
     </StudioDialog>
   )
+}
+
+function figuresIn(node: JSONContent): JSONContent[] {
+  return node.type === 'figure' ? [node] : (node.content ?? []).flatMap(figuresIn)
 }

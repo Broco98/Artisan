@@ -79,10 +79,15 @@ function placeholderPos(state: EditorState, id: number): number | null {
 export function imagePosition(state: EditorState, { atEnd }: { atEnd: boolean }): number {
   if (atEnd) return state.doc.content.size
   const { $from, to } = state.selection
-  const selectionIsBetweenTopBlocks = $from.depth === 0
-  if (selectionIsBetweenTopBlocks) return to
-  const cursorInEmptyTopBlock = $from.node(1).content.size === 0
-  return cursorInEmptyTopBlock ? $from.before(1) : $from.after(1)
+  const image = state.schema.nodes.figure ?? state.schema.nodes.image
+  for (let depth = $from.depth; depth > 0; depth -= 1) {
+    const holder = $from.node(depth - 1)
+    const inEmptyBlock = $from.node(depth).content.size === 0
+    const index = $from.index(depth - 1)
+    if (inEmptyBlock && holder.canReplaceWith(index, index, image)) return $from.before(depth)
+    if (holder.canReplaceWith(index + 1, index + 1, image)) return $from.after(depth)
+  }
+  return to
 }
 
 let nextUploadId = 0

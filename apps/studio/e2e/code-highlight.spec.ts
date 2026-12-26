@@ -3,7 +3,7 @@ import { CODE_LANGUAGES, type CodeLanguage } from '../src/pages/post-edit/config
 import { ko } from '../src/shared/i18n/ko.ts'
 import { textContrast } from './contrast.ts'
 import { E2E } from './env.ts'
-import { pick } from './studio.ts'
+import { pick, turnToReader } from './studio.ts'
 
 const headers = { 'X-Artisan': '1' }
 
@@ -128,7 +128,7 @@ test('글쓰기 화면의 코드 블록도 공개 글과 같은 색으로 칠하
   await expect(editorCode).toHaveText(RUST)
 })
 
-test('글쓰기 화면과 미리보기의 코드는 바탕과 4.5:1 이상이다', async ({ page }) => {
+test('글쓰기 화면과 독자 화면의 코드는 바탕과 4.5:1 이상이다', async ({ page }) => {
   const inlineCode = { type: 'text', text: 'sessions', marks: [{ type: 'code' }] }
   const post = await publishedPost(page, '코드 대비', [
     { type: 'heading', attrs: { level: 1 }, content: [{ type: 'text', text: '제목' }] },
@@ -144,8 +144,7 @@ test('글쓰기 화면과 미리보기의 코드는 바탕과 4.5:1 이상이다
       expect(await textContrast(body.locator(text).first()), text).toBeGreaterThanOrEqual(4.5)
   }
   await expectReadable(editor)
-  await page.getByRole('button', { name: ko.postEdit.preview.button, exact: true }).click()
-  const preview = page.getByRole('dialog').locator('iframe').contentFrame().locator('article')
+  const preview = (await turnToReader(page)).locator('article')
   await expect(preview.locator('.hl-keyword').first()).toBeVisible()
   await expectReadable(preview)
 })

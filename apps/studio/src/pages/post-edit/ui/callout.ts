@@ -1,4 +1,5 @@
 import { mergeAttributes, Node } from '@tiptap/core'
+import { FIRST_LINE_AND_BLOCKS } from '../lib/nested.ts'
 
 declare module '@tiptap/core' {
   interface Commands<ReturnType> {
@@ -11,7 +12,7 @@ declare module '@tiptap/core' {
 export const Callout = Node.create({
   name: 'callout',
   group: 'block',
-  content: 'paragraph+',
+  content: FIRST_LINE_AND_BLOCKS,
   defining: true,
 
   parseHTML() {

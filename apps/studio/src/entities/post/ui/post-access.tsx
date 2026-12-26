@@ -18,7 +18,7 @@ export function PostAccess({ access }: { access: Access }) {
   return (
     <span className={'access ' + access}>
       <Sign />
-      {t(`posts.access.${access}`)}
+      <span className="name">{t(`posts.access.${access}`)}</span>
     </span>
   )
 }

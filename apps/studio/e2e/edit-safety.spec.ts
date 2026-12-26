@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { expect, test, type Page } from '@playwright/test'
 import { ko } from '../src/shared/i18n/ko.ts'
 import { E2E } from './env.ts'
-import { openPublishWindow, pickFromAccountMenu, publishFromWindow, publishPost } from './studio.ts'
+import { lens, openPublishWindow, pickFromAccountMenu, publishFromWindow, publishPost, turnToReader } from './studio.ts'
 
 const headers = { 'X-Artisan': '1' }
 const publish = ko.postEdit.publish
@@ -131,7 +131,7 @@ test('공개 경로 조회 중이거나 지정한 카테고리가 사라지면 �
   await expect(submit).toBeDisabled()
 })
 
-test('본문 그림을 올리는 동안에는 미리보기와 발행을 기다리고 완료한 그림을 그대로 공개한다', async ({ page }) => {
+test('본문 그림을 올리는 동안에는 독자 화면과 발행을 기다리고 완료한 그림을 그대로 공개한다', async ({ page }) => {
   const { id } = await preparePost(page, '지연된 본문 그림')
   const upload = gate()
   await page.route('**/api/images', async (route) => {
@@ -153,16 +153,13 @@ test('본문 그림을 올리는 동안에는 미리보기와 발행을 기다�
   const buffer = readFileSync(new URL('../../server/tests/fixtures/images/ownership.png', import.meta.url))
   await (await chooser).setFiles([{ name: 'photo.png', mimeType: 'image/png', buffer }])
   await expect(editor.getByText(ko.image.uploading)).toBeVisible()
-  const preview = page.getByRole('button', { name: ko.postEdit.preview.button, exact: true })
-  await expect(preview).toBeDisabled()
+  await expect(lens(page, ko.reader.reader)).toBeDisabled()
   await expect(page.getByRole('button', { name: publish.private, exact: true })).toBeDisabled()
   upload.release()
   await expect(editor.locator('figure img')).toBeVisible()
   const src = await editor.locator('figure img').getAttribute('src')
-  await preview.click()
-  const dialog = page.getByRole('dialog')
-  await expect(dialog.locator('iframe').contentFrame().locator('figure img')).toHaveAttribute('src', src!)
-  await dialog.getByRole('button', { name: publish.private, exact: true }).click()
+  await expect((await turnToReader(page)).locator('figure img')).toHaveAttribute('src', src!)
+  await page.getByRole('banner').getByRole('button', { name: publish.private, exact: true }).click()
   await publishFromWindow(page, publish.private)
   await expect(page.getByText(ko.posts.access.public, { exact: true })).toBeVisible()
   const post = await page.request.get(`/api/posts/${id}`)

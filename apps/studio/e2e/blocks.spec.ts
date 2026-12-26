@@ -224,7 +224,7 @@ test('주인은 블록을 끌어 순서를 바꾸고, 바뀐 순서로 저장된
   const first = body.getByText('하나', { exact: true })
   const last = body.getByText('셋', { exact: true })
   await last.hover()
-  const handle = page.getByRole('button', { name: ko.postEdit.dragHandle })
+  const handle = page.getByRole('button', { name: ko.postEdit.blockMenu.label })
   await expect(handle).toBeVisible()
   await handle.dragTo(first, { targetPosition: { x: 4, y: 2 } })
 

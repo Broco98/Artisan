@@ -1,15 +1,11 @@
 import { useQuery } from '@tanstack/react-query'
 import type { JSONContent } from '@tiptap/core'
-import { ArrowUpRight, Plus } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { categoriesQuery, categoryPath, flattenCategories } from '@/entities/category'
 import type { Access } from '@/entities/post'
-import { useCategories } from '@/features/manage-categories'
-import { errorMessage } from '@/shared/lib/error-message'
 import { withSubjectParticle } from '@/shared/lib/korean'
 import { Button } from '@/shared/ui/button'
-import { Input } from '@/shared/ui/input'
 import { StudioDialog } from '@/shared/ui/studio-dialog'
 import type { usePostEditing } from '../model/use-post-editing'
 import { CategorySelect } from './category-select'
@@ -19,12 +15,16 @@ export function PublishWindow({
   access,
   body,
   address,
+  copy,
+  published,
   close,
 }: {
   editing: ReturnType<typeof usePostEditing>
   access: Access
   body: JSONContent
   address: string | null
+  copy: () => Promise<void>
+  published: () => void
   close: () => void
 }) {
   const { t } = useTranslation()
@@ -34,28 +34,15 @@ export function PublishWindow({
   const path = categoryPath(flattenCategories(tree.data?.categories ?? []), categoryId)
   const checkingPath = tree.isFetching || tree.isPending
   const busy = publish.isPending || unpublish.isPending
-  const finished = publish.isSuccess ? 'published' : unpublish.isSuccess ? 'unpublished' : null
   useEffect(() => {
-    if (finished) heading.current?.focus()
-  }, [finished])
+    if (unpublish.isSuccess) heading.current?.focus()
+  }, [unpublish.isSuccess])
 
-  if (finished) {
+  if (unpublish.isSuccess) {
     return (
-      <StudioDialog title={t(`postEdit.publish.${finished}`)} titleRef={heading} close={close}>
-        {finished === 'published' && address ? (
-          <PostAddress address={address} />
-        ) : (
-          <p className="window-note">{t('postEdit.publish.unpublishedHelp')}</p>
-        )}
+      <StudioDialog title={t('postEdit.publish.unpublished')} titleRef={heading} close={close}>
+        <p className="window-note">{t('postEdit.publish.unpublishedHelp')}</p>
         <div className="window-foot">
-          {finished === 'published' && address && (
-            <Button variant="ghost" size="sm" asChild>
-              <a href={address} target="_blank" rel="noopener">
-                <ArrowUpRight />
-                {t('postEdit.publish.view')}
-              </a>
-            </Button>
-          )}
           <Button variant="secondary" onClick={close}>
             {t('common.done')}
           </Button>
@@ -103,12 +90,18 @@ export function PublishWindow({
       <div className="field">
         <span className="field-name">{t('postEdit.category.label')}</span>
         <CategorySelect value={categoryId} onChange={editing.changeCategory} />
-        <NewCategory select={editing.changeCategory} />
       </div>
       {access !== 'private' && address && (
         <div className="field">
           <span className="field-name">{t('postEdit.publish.address')}</span>
-          <PostAddress address={address} />
+          <div className="address">
+            <a className="name" href={address} target="_blank" rel="noopener">
+              {address}
+            </a>
+            <Button variant="ghost" size="sm" onClick={() => void copy()}>
+              {t('postEdit.publish.copy')}
+            </Button>
+          </div>
         </div>
       )}
       {(problem ?? blocked) ? (
@@ -134,7 +127,7 @@ export function PublishWindow({
             {t('common.done')}
           </Button>
         ) : (
-          <Button disabled={busy || checkingPath || !path || blocked !== null} onClick={editing.startPublish}>
+          <Button disabled={busy || checkingPath || !path || blocked !== null} onClick={() => editing.startPublish(published)}>
             {busy ? t('postEdit.publish.processing') : t(`postEdit.publish.${access}`)}
           </Button>
         )}
@@ -147,73 +140,10 @@ function hasContent(node: JSONContent): boolean {
   return !!(node.text?.trim() || node.type === 'figure' || node.content?.some(hasContent))
 }
 
-function firstText(body: JSONContent): string | undefined {
-  return body.content
-    ?.find((node) => node.type === 'paragraph' && node.content?.length)
-    ?.content?.map((node) => node.text)
-    .join('')
-}
-
-function NewCategory({ select }: { select: (id: string) => void }) {
-  const { t } = useTranslation()
-  const [adding, setAdding] = useState(false)
-  const { create, mutation } = useCategories()
-  if (!adding)
-    return (
-      <button type="button" className="new-category" onClick={() => setAdding(true)}>
-        <Plus />
-        {t('categories.new')}
-      </button>
-    )
-  return (
-    <form
-      className="mt-2"
-      onSubmit={async (event) => {
-        event.preventDefault()
-        try {
-          const created = await create(String(new FormData(event.currentTarget).get('name')), null)
-          if (created) select(created.id)
-          setAdding(false)
-        } catch {
-          return
-        }
-      }}
-    >
-      <div className="flex items-center gap-2">
-        <Input required autoFocus name="name" aria-label={t('categories.newLabel')} placeholder={t('categories.newLabel')} />
-        <Button variant="secondary" className="h-11" disabled={mutation.isPending}>
-          {t('categories.create')}
-        </Button>
-      </div>
-      {mutation.isError && (
-        <p role="alert" className="window-note">
-          {errorMessage(mutation.error)}
-        </p>
-      )}
-    </form>
-  )
-}
-
-function PostAddress({ address }: { address: string }) {
-  const { t } = useTranslation()
-  const [result, setResult] = useState<'copied' | 'copyFailed' | null>(null)
-  return (
-    <div className="address">
-      <a className="name" href={address} target="_blank" rel="noopener">
-        {address}
-      </a>
-      <Button
-        variant="ghost"
-        size="sm"
-        onClick={() =>
-          navigator.clipboard.writeText(address).then(
-            () => setResult('copied'),
-            () => setResult('copyFailed'),
-          )
-        }
-      >
-        {t(`postEdit.publish.address${result === null ? 'Copy' : result === 'copied' ? 'Copied' : 'CopyFailed'}`)}
-      </Button>
-    </div>
-  )
+function firstText({ content = [] }: JSONContent): string | undefined {
+  for (const node of content) {
+    if (node.type !== 'paragraph' && node.type !== 'nested') continue
+    const text = node.type === 'nested' ? firstText(node) : node.content?.map((each) => each.text ?? '').join('')
+    if (text) return text
+  }
 }

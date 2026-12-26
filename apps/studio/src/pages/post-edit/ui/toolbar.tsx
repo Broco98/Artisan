@@ -24,6 +24,8 @@ import { useMediaQuery } from '@/shared/lib/use-media-query'
 import { Button } from '@/shared/ui/button'
 import { Input } from '@/shared/ui/input'
 import { Menu, MenuContent, MenuItem, MenuTrigger } from '@/shared/ui/menu'
+import type { Axis } from '../lib/change-table'
+import { changeLineAtCursor, type LineAction } from '../lib/table-lines'
 import { BlockMenu } from './block-menu'
 import { TEXT_BLOCKS, blockAround, turnInto, writingBlockPosition } from './blocks'
 import { isAllowedLink } from './post-extensions'
@@ -56,7 +58,7 @@ function KeyboardToolbar({ editor }: { editor: Editor }) {
   return createPortal(
     <div ref={strip} className="keyboard-tools">
       {linkOpen && <LinkForm editor={editor} onDone={() => setLinkOpen(false)} />}
-      {inTable && <TableTools editor={editor} className="tooling" />}
+      {inTable && <TableTools editor={editor} />}
       <div role="toolbar" aria-label={t('postEdit.toolbar.label')} className="tooling">
         <BlockMenu
           editor={editor}
@@ -78,7 +80,6 @@ function KeyboardToolbar({ editor }: { editor: Editor }) {
 }
 
 const ABOVE_SELECTION = { placement: 'top-start', offset: 8, shift: { padding: 8 }, flip: { padding: 64 } } as const
-const ABOVE_TABLE = { placement: 'top-end', offset: 4, shift: { padding: 8 }, flip: { padding: 64 } } as const
 
 const FORMATTING = 'formatting'
 
@@ -123,28 +124,8 @@ function SelectionToolbar({ editor }: { editor: Editor }) {
           </>
         )}
       </BubbleMenu>
-      <BubbleMenu
-        editor={editor}
-        className="floating-tools"
-        updateDelay={0}
-        options={ABOVE_TABLE}
-        getReferencedVirtualElement={() => tableAround(editor)}
-        shouldShow={({ editor, element, view, state }) => {
-          const writing = view.hasFocus() || element.contains(document.activeElement)
-          const textChosen = !state.selection.empty && !(state.selection instanceof CellSelection)
-          return writing && !textChosen && editor.isEditable && editor.isActive('table')
-        }}
-      >
-        <TableTools editor={editor} />
-      </BubbleMenu>
     </>
   )
-}
-
-function tableAround(editor: Editor): Element | null {
-  const { node } = editor.view.domAtPos(editor.state.selection.from)
-  const element = node instanceof Element ? node : node.parentElement
-  return element?.closest('.tableWrapper') ?? null
 }
 
 function BlockKind({
@@ -174,7 +155,7 @@ function BlockKind({
         }}
       >
         {TEXT_BLOCKS.map((block) => (
-          <MenuItem key={block.id} onSelect={() => turnInto(editor, block)}>
+          <MenuItem key={block.id} onSelect={() => turnInto(editor, block.id)}>
             <block.icon />
             {t(`postEdit.blocks.${block.id}`)}
             {block.id === current && <Check className="ml-auto" />}
@@ -261,30 +242,30 @@ function ToolButton({
   )
 }
 
-function TableTools({ editor, className = 'table-tools' }: { editor: Editor; className?: string }) {
+function TableTools({ editor }: { editor: Editor }) {
   const { t } = useTranslation()
-  const chain = () => editor.chain().focus()
+  const act = (axis: Axis, action: LineAction) => () => changeLineAtCursor(editor, axis, action)
   return (
-    <div role="toolbar" aria-label={t('postEdit.table.label')} className={className}>
-      <ToolButton label={t('postEdit.table.addRowAfter')} onClick={() => chain().addRowAfter().run()}>
+    <div role="toolbar" aria-label={t('postEdit.table.label')} className="tooling">
+      <ToolButton label={t('postEdit.table.addRowAfter')} onClick={act('row', 'insertAfter')}>
         <BetweenHorizontalEnd />
       </ToolButton>
-      <ToolButton label={t('postEdit.table.addColumnAfter')} onClick={() => chain().addColumnAfter().run()}>
+      <ToolButton label={t('postEdit.table.addColumnAfter')} onClick={act('column', 'insertAfter')}>
         <BetweenVerticalEnd />
       </ToolButton>
-      <ToolButton label={t('postEdit.table.deleteRow')} onClick={() => chain().deleteRow().run()}>
+      <ToolButton label={t('postEdit.table.deleteRow')} onClick={act('row', 'delete')}>
         <Rows3 />
       </ToolButton>
-      <ToolButton label={t('postEdit.table.deleteColumn')} onClick={() => chain().deleteColumn().run()}>
+      <ToolButton label={t('postEdit.table.deleteColumn')} onClick={act('column', 'delete')}>
         <Columns3 />
       </ToolButton>
-      <ToolButton label={t('postEdit.table.toggleHeaderRow')} onClick={() => chain().toggleHeaderRow().run()}>
+      <ToolButton label={t('postEdit.table.toggleHeaderRow')} onClick={act('row', 'toggleHead')}>
         <PanelTop />
       </ToolButton>
-      <ToolButton label={t('postEdit.table.toggleHeaderColumn')} onClick={() => chain().toggleHeaderColumn().run()}>
+      <ToolButton label={t('postEdit.table.toggleHeaderColumn')} onClick={act('column', 'toggleHead')}>
         <PanelLeft />
       </ToolButton>
-      <ToolButton label={t('postEdit.table.delete')} onClick={() => chain().deleteTable().run()}>
+      <ToolButton label={t('postEdit.table.delete')} onClick={() => editor.chain().focus().deleteTable().run()}>
         <Grid2x2X />
       </ToolButton>
     </div>
@@ -295,6 +276,9 @@ function LinkForm({ editor, onDone }: { editor: Editor; onDone: () => void }) {
   const { t } = useTranslation()
   const [href, setHref] = useState(() => (editor.getAttributes('link').href as string | undefined) ?? '')
   const [invalid, setInvalid] = useState(false)
+  useEffect(() => {
+    editor.commands.setMeta(FORMATTING, 'updatePosition')
+  }, [editor, invalid])
 
   function apply(event: FormEvent) {
     event.preventDefault()
@@ -338,7 +322,7 @@ function LinkForm({ editor, onDone }: { editor: Editor; onDone: () => void }) {
             setInvalid(false)
           }}
         />
-        <Button type="submit" disabled={href.trim() === ''}>
+        <Button type="submit" className="h-11" disabled={href.trim() === ''}>
           {t('postEdit.link.apply')}
         </Button>
         {editor.isActive('link') && (

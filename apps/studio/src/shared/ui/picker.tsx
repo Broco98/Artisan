@@ -1,8 +1,9 @@
 import { cn } from 'cn'
-import { Check, ChevronDown, Search } from 'lucide-react'
+import { Check, ChevronDown, Plus, Search } from 'lucide-react'
 import { Popover } from 'radix-ui'
 import { useId, useRef, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
+import { errorMessage } from '../lib/error-message'
 import { Command, CommandEmpty, CommandInput, CommandItem, CommandList } from './command'
 import './picker.css'
 
@@ -15,6 +16,17 @@ export interface PickerOption {
   disabled?: boolean
 }
 
+export interface PickerCreation {
+  label: string
+  nameLabel: string
+  searchLabel: string
+  saveLabel: string
+  labelOf: (name: string) => string
+  save: (name: string) => Promise<void>
+}
+
+const LONGEST_NAME = 40
+
 export function Picker({
   label,
   value,
@@ -23,6 +35,7 @@ export function Picker({
   disabled = false,
   className = 'picker',
   title,
+  creation,
   children,
 }: {
   label: string
@@ -32,16 +45,50 @@ export function Picker({
   disabled?: boolean
   className?: string
   title?: string
+  creation?: PickerCreation
   children?: ReactNode
 }) {
   const { t } = useTranslation()
   const [open, setOpen] = useState(false)
+  const [typed, setTyped] = useState('')
+  const [naming, setNaming] = useState(false)
+  const [saving, setSaving] = useState(false)
+  const [problem, setProblem] = useState<string | null>(null)
   const listId = useId()
   const command = useRef<HTMLDivElement>(null)
   const chosen = options.find((option) => option.value === value)
-  const searchable = options.length > OPTIONS_WITHOUT_SEARCH
+  const searchable = creation !== undefined || options.length > OPTIONS_WITHOUT_SEARCH
+  const newName = typed.trim().replace(/\s+/g, ' ')
+  const taken = options.some(({ above, name }) => !above && name === newName)
+
+  function show(next: boolean) {
+    setOpen(next)
+    setTyped('')
+    setNaming(false)
+    setProblem(null)
+  }
+
+  async function create({ save }: PickerCreation) {
+    if (!newName) {
+      setNaming(true)
+      command.current?.querySelector('input')?.focus()
+      return
+    }
+    if (saving) return
+    setSaving(true)
+    setProblem(null)
+    try {
+      await save(newName)
+      show(false)
+    } catch (error) {
+      setProblem(errorMessage(error))
+    } finally {
+      setSaving(false)
+    }
+  }
+
   return (
-    <Popover.Root open={open} onOpenChange={setOpen} modal>
+    <Popover.Root open={open} onOpenChange={show} modal>
       <Popover.Trigger
         type="button"
         role="combobox"
@@ -74,20 +121,34 @@ export function Picker({
         >
           <Command
             ref={command}
-            label={label}
+            label={naming ? creation?.nameLabel : label}
             defaultValue={value === '' ? EMPTY : value}
             filter={(_, typed, names) => Number(names?.some((name) => includes(name, typed)) ?? false)}
             className="picker-list"
+            onKeyDown={(event) => {
+              if (event.key !== 'Enter' || event.nativeEvent.isComposing || !creation || !newName) return
+              if (event.target instanceof HTMLButtonElement || command.current?.querySelector('[role="option"]')) return
+              event.preventDefault()
+              void create(creation)
+            }}
           >
             {searchable && (
               <div className="picker-search">
-                <Search />
-                <CommandInput placeholder={t('common.search')} />
+                {naming ? <Plus /> : <Search />}
+                <CommandInput
+                  value={typed}
+                  onValueChange={(next) => {
+                    setTyped(next)
+                    setProblem(null)
+                  }}
+                  maxLength={LONGEST_NAME}
+                  placeholder={naming ? creation?.nameLabel : (creation?.searchLabel ?? t('common.search'))}
+                />
               </div>
             )}
-            <CommandList id={listId} label={label}>
-              <CommandEmpty className="picker-empty">{t('common.nothingFound')}</CommandEmpty>
-              {options.map((option) => (
+            <CommandList id={listId} label={label} className={cn(naming && 'hidden')}>
+              {!creation && <CommandEmpty className="picker-empty">{t('common.nothingFound')}</CommandEmpty>}
+              {(naming ? [] : options).map((option) => (
                 <CommandItem
                   key={option.value}
                   value={option.value === '' ? EMPTY : option.value}
@@ -96,7 +157,7 @@ export function Picker({
                   aria-checked={option.value === value}
                   className={cn(option.disabled && 'cursor-default opacity-50')}
                   onSelect={() => {
-                    setOpen(false)
+                    show(false)
                     if (option.value !== value) onChange(option.value)
                   }}
                 >
@@ -107,6 +168,22 @@ export function Picker({
                 </CommandItem>
               ))}
             </CommandList>
+            {creation && (naming || !taken) && (
+              <button
+                type="button"
+                className="picker-new"
+                disabled={saving || (naming && !newName)}
+                onClick={() => void create(creation)}
+              >
+                <Plus />
+                <span className="name">{newName ? creation.labelOf(newName) : naming ? creation.saveLabel : creation.label}</span>
+              </button>
+            )}
+            {problem && (
+              <p role="alert" className="picker-problem">
+                {problem}
+              </p>
+            )}
           </Command>
         </Popover.Content>
       </Popover.Portal>

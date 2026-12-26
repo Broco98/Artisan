@@ -25,6 +25,12 @@
     },
   }
 
+  const studio = {
+    beforePaint() {
+      if (window.frameElement?.dataset.reader === 'whole') root.dataset.studio = 'whole'
+    },
+  }
+
   const THEME_MEMORY = 'artisan-theme'
   const darkDevice = window.matchMedia('(prefers-color-scheme: dark)')
 
@@ -44,7 +50,7 @@
       const label = root.dataset.theme === 'dark' ? '라이트 모드' : '다크 모드'
       for (const button of document.querySelectorAll('[data-theme-toggle]')) {
         button.setAttribute('aria-label', label)
-        button.title = label
+        button.dataset.hint = label
       }
     },
     beforePaint() {
@@ -115,12 +121,52 @@
     },
   }
 
+  const topics = {
+    isOpen() {
+      return root.dataset.topics === 'open'
+    },
+    toggle() {
+      if (topics.isOpen()) topics.close()
+      else {
+        root.dataset.topics = 'open'
+        topics.showState()
+        sidebar.showCurrentCategory()
+      }
+    },
+    close() {
+      delete root.dataset.topics
+      topics.showState()
+    },
+    showState() {
+      document.querySelector('[data-topics-toggle]')?.setAttribute('aria-expanded', String(topics.isOpen()))
+    },
+    ready() {
+      const button = document.querySelector('[data-topics-toggle]')
+      if (!button) return
+      const panel = document.getElementById(button.getAttribute('aria-controls'))
+      button.addEventListener('click', topics.toggle)
+      document.addEventListener('pointerdown', (event) => {
+        if (!button.contains(event.target) && !panel.contains(event.target)) topics.close()
+      })
+      document.addEventListener('keydown', (event) => {
+        if (event.key !== 'Escape' || !topics.isOpen()) return
+        topics.close()
+        button.focus({ preventScroll: true })
+      })
+      document.addEventListener('focusin', (event) => {
+        if (topics.isOpen() && !button.contains(event.target) && !panel.contains(event.target)) topics.close()
+      })
+      window.addEventListener('blur', topics.close)
+    },
+  }
+
   const SIDEBAR_MEMORY = 'artisan-sidebar'
 
   const sidebar = {
     applyRemembered() {
       if (browserMemory.read(SIDEBAR_MEMORY) === 'closed') root.dataset.sidebar = 'closed'
       else delete root.dataset.sidebar
+      sidebar.showState()
     },
     beforePaint() {
       sidebar.applyRemembered()
@@ -130,26 +176,32 @@
       if (closing) root.dataset.sidebar = 'closed'
       else delete root.dataset.sidebar
       browserMemory.write(SIDEBAR_MEMORY, closing ? 'closed' : 'open')
+      sidebar.showState()
+    },
+    showState() {
+      topics.close()
+      const closed = root.dataset.sidebar === 'closed' && !narrowScreen.matches
+      const label = closed ? '사이드바 펼치기' : '사이드바 접기'
+      for (const button of document.querySelectorAll('[data-sidebar-toggle]')) {
+        button.setAttribute('aria-label', label)
+        button.dataset.hint = `${label} ⌘\\`
+      }
     },
     showCurrentCategory() {
-      const scroller = document.querySelector('[data-side-scroll]')
-      const row = scroller?.querySelector('[aria-label="카테고리"] [aria-current]')
+      const row = document.querySelector('#topics [aria-current]')
       if (!row) return
+      const scroller = topics.isOpen() ? row.closest('#topics') : row.closest('[data-side-scroll]')
       const inside = scroller.getBoundingClientRect()
       const { top, bottom } = row.getBoundingClientRect()
       if (top < inside.top || bottom > inside.bottom) scroller.scrollTop += top - inside.top - inside.height / 3
     },
     ready() {
+      sidebar.showState()
       sidebar.showCurrentCategory()
-      const buttons = [...document.querySelectorAll('[data-sidebar-toggle]')]
-      for (const button of buttons) {
+      for (const button of document.querySelectorAll('[data-sidebar-toggle]')) {
         button.addEventListener('click', () => {
-          if (narrowScreen.matches) {
-            drawer.dismiss()
-            return
-          }
-          sidebar.toggle()
-          buttons.find((other) => other !== button)?.focus({ preventScroll: true })
+          if (narrowScreen.matches) drawer.dismiss()
+          else sidebar.toggle()
         })
       }
       document.addEventListener('keydown', (event) => {
@@ -160,6 +212,10 @@
         else sidebar.toggle()
       })
       window.addEventListener('pageshow', () => sidebar.applyRemembered())
+      window.addEventListener('storage', (event) => {
+        if (event.key === SIDEBAR_MEMORY) sidebar.applyRemembered()
+      })
+      narrowScreen.addEventListener('change', () => sidebar.showState())
     },
   }
 
@@ -465,7 +521,7 @@
     },
   }
 
-  const features = [scripting, theme, drawer, sidebar, postView, postList, writingRecord, copying, readingBar, contents]
+  const features = [scripting, studio, theme, drawer, topics, sidebar, postView, postList, writingRecord, copying, readingBar, contents]
 
   for (const feature of features) feature.beforePaint?.()
 

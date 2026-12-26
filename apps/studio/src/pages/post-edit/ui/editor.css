@@ -8,8 +8,7 @@
   box-shadow: var(--shadow-float);
 }
 
-.floating-tools,
-.table-tools {
+.floating-tools {
   display: flex;
   align-items: center;
   gap: 1px;
@@ -55,6 +54,20 @@
   padding: var(--space-1) var(--space-3);
   overflow-x: auto;
   scrollbar-width: none;
+}
+
+@supports (animation-timeline: scroll()) {
+  .tooling {
+    animation: fade-edges linear;
+    animation-timeline: scroll(self inline);
+    mask: linear-gradient(
+      to right,
+      transparent,
+      #000 var(--fade-top),
+      #000 calc(100% - var(--fade-bottom)),
+      transparent
+    );
+  }
 }
 
 .kept-selection {
@@ -129,7 +142,7 @@
   display: flex;
   flex: none;
   align-items: center;
-  height: 40px;
+  height: var(--control);
   padding: 0 var(--space-4);
   border-top: 1px solid var(--color-line);
   text-align: left;
@@ -157,7 +170,7 @@
 
 .artisan-editor .tiptap {
   min-height: 40dvh;
-  margin-top: var(--space-5);
+  margin-top: var(--space-6);
   outline: none;
 }
 
@@ -165,7 +178,11 @@
   max-width: var(--reading);
 }
 
-.artisan-editor .tiptap > :is(.code-block, .tableWrapper) {
+.artisan-editor .tiptap > :is(h1, h2) {
+  scroll-margin-top: calc(var(--bar) + var(--space-4));
+}
+
+.artisan-editor .tiptap > :is(:has(> .code-block), .tableWrapper) {
   max-width: 100%;
 }
 
@@ -189,7 +206,7 @@
 
 .artisan-editor .tiptap table {
   width: max-content;
-  min-width: min(var(--reading), 100%);
+  min-width: min(var(--reading), 100%) !important;
 }
 
 .artisan-editor .tiptap :is(th, td) > p {
@@ -232,6 +249,7 @@
 .artisan-editor .tiptap td {
   position: relative;
   min-width: 5.5em;
+  height: 46px;
 }
 
 .artisan-editor .tiptap .selectedCell::after {
@@ -242,13 +260,18 @@
   pointer-events: none;
 }
 
+.artisan-editor .tiptap .selectedCell .kept-selection,
+.artisan-editor .tiptap.ProseMirror-hideselection ::selection {
+  background: transparent;
+}
+
 .artisan-editor .tiptap .artisan-figure-caption {
   display: block;
   width: 100%;
   border: none;
   border-radius: 0.25rem;
   background: transparent;
-  padding: 0.125em 0.25em;
+  padding: 0 0.25em;
   outline: none;
 }
 
@@ -278,48 +301,6 @@
   }
 }
 
-.block-handle {
-  display: flex;
-  align-items: center;
-  gap: 2px;
-}
-
-.block-add,
-.block-grip {
-  display: grid;
-  place-items: center;
-  width: 24px;
-  height: 26px;
-  border-radius: var(--radius-small);
-  color: var(--color-text-soft);
-}
-
-.block-grip {
-  width: 18px;
-  cursor: grab;
-}
-
-.block-add:is(:hover, [data-state="open"]),
-.block-grip:hover {
-  background: var(--color-hover);
-  color: var(--color-text);
-}
-
-.block-handle .lucide {
-  width: 16px;
-  height: 16px;
-}
-
-@media (hover: none) {
-  .block-add {
-    display: none;
-  }
-
-  .block-grip {
-    width: 16px;
-  }
-}
-
 .artisan-editor .tiptap .ProseMirror-selectednode {
   border-radius: 0.25rem;
   outline: 2px solid color-mix(in oklch, var(--ring) 50%, transparent);
@@ -332,6 +313,13 @@
 
 .artisan-editor .tiptap p.is-editor-empty:first-child::before {
   content: attr(data-placeholder);
+}
+
+.artisan-editor .tiptap .empty-line::before {
+  content: attr(data-hint-text) / "";
+}
+
+.artisan-editor .tiptap :is(p.is-editor-empty:first-child, .empty-line)::before {
   float: left;
   height: 0;
   pointer-events: none;
@@ -339,6 +327,10 @@
 }
 
 @media (max-width: 959px) {
+  .language-pick {
+    min-height: var(--control);
+  }
+
   .tool {
     min-width: var(--control);
     height: var(--control);

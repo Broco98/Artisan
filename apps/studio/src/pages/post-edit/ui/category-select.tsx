@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { categoriesQuery, flattenCategories } from '@/entities/category'
+import { useCategories } from '@/features/manage-categories'
 import { Picker } from '@/shared/ui/picker'
 
 interface CategoryChoice {
@@ -12,6 +13,7 @@ interface CategoryChoice {
 export function CategorySelect({ value, onChange, className }: CategoryChoice) {
   const { t } = useTranslation()
   const { data } = useQuery(categoriesQuery)
+  const { create } = useCategories()
   const rows = flattenCategories(data?.categories ?? [])
   const uncategorized = { value: '', name: t('postEdit.category.none') }
   const cannotShowChosenCategoryYet = !data
@@ -30,6 +32,14 @@ export function CategorySelect({ value, onChange, className }: CategoryChoice) {
       onChange={(id) => onChange(id || null)}
       disabled={cannotShowChosenCategoryYet}
       className={className}
+      creation={{
+        label: t('categories.new'),
+        nameLabel: t('categories.newLabel'),
+        saveLabel: t('categories.create'),
+        searchLabel: t('postEdit.category.search'),
+        labelOf: (name) => t('postEdit.category.create', { name }),
+        save: async (name) => onChange((await create(name, null)).id),
+      }}
     />
   )
 }

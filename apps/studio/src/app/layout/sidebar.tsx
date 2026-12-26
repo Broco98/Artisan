@@ -6,6 +6,7 @@ import { categoriesQuery } from '@/entities/category'
 import { CategoryTree } from '@/features/manage-categories'
 import { NewPost } from '@/features/new-post'
 import { AccountMenu } from './account-menu'
+import { FOLD_SHORTCUT } from './fold-shortcut'
 import { UNCATEGORIZED, type MenuProps } from './menu-props'
 
 const SEARCH_SHORTCUT = /Mac|iPhone|iPad/.test(navigator.userAgent) ? '⌘ K' : 'Ctrl K'
@@ -51,7 +52,13 @@ export function Sidebar({
           </span>
           <b>{t('app.name')}</b>
         </Link>
-        <button className="round" aria-label={t('admin.closeSidebar')} data-close-sidebar="" onClick={flip}>
+        <button
+          className="round"
+          aria-label={t('admin.closeSidebar')}
+          title={`${t('admin.closeSidebar')} (${FOLD_SHORTCUT})`}
+          data-close-sidebar=""
+          onClick={flip}
+        >
           <PanelLeft />
         </button>
       </div>

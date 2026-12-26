@@ -19,8 +19,8 @@
   margin: 0 0 1.15em;
 }
 
-.post-body:where(:not(.tiptap)) > h2,
-.post-body:where(.tiptap) > h1 {
+.post-body:where(:not(.tiptap)) h2,
+.post-body:where(.tiptap) h1 {
   position: relative;
   margin: 2.3em 0 0.75em;
   font-size: 26px;
@@ -30,8 +30,8 @@
   scroll-margin-top: 72px;
 }
 
-.post-body:where(:not(.tiptap)) > h3,
-.post-body:where(.tiptap) > h2 {
+.post-body:where(:not(.tiptap)) h3,
+.post-body:where(.tiptap) h2 {
   position: relative;
   margin: 1.9em 0 0.6em;
   font-size: 21px;
@@ -41,8 +41,8 @@
   scroll-margin-top: 72px;
 }
 
-.post-body:where(:not(.tiptap)) > h4,
-.post-body:where(.tiptap) > h3 {
+.post-body:where(:not(.tiptap)) h4,
+.post-body:where(.tiptap) h3 {
   margin: 1.8em 0 0.5em;
   font-size: 18px;
   font-weight: 700;
@@ -124,11 +124,13 @@
 }
 
 .post-body :where(aside[data-callout]) {
+  --frame: var(--body-soft);
+
   display: block;
   margin: 1.5em 0;
   padding: 16px 20px;
   border-radius: 10px;
-  background: var(--body-soft);
+  background: var(--frame);
   font-size: 16px;
   line-height: 1.7;
 }
@@ -138,9 +140,22 @@
   margin: 0;
 }
 
-.post-body blockquote > p + p,
-.post-body aside[data-callout] > p + p {
+.post-body :is(li, blockquote, aside[data-callout]) > :not(:first-child, ul, ol) {
   margin-top: 0.7em;
+  margin-bottom: 0;
+}
+
+.post-body :is(blockquote, aside[data-callout]) > :is(ul, ol):not(:first-child) {
+  margin-top: 0.3em;
+  margin-bottom: 0;
+}
+
+.post-body :where(aside[data-callout] aside[data-callout]) {
+  --frame: color-mix(in srgb, var(--body-text) 7%, var(--body-soft));
+}
+
+.post-body [data-nested] > :not(:first-child) {
+  margin-left: 1.45em;
 }
 
 .post-body :where([data-code-block]) {
@@ -256,19 +271,19 @@
   display: none;
 }
 
-@media (max-width: 720px) {
-  .post-body:where(:not(.tiptap)) > h2,
-  .post-body:where(.tiptap) > h1 {
+@container (max-width: 720px) {
+  .post-body:where(:not(.tiptap)) h2,
+  .post-body:where(.tiptap) h1 {
     font-size: 22px;
   }
 
-  .post-body:where(:not(.tiptap)) > h3,
-  .post-body:where(.tiptap) > h2 {
+  .post-body:where(:not(.tiptap)) h3,
+  .post-body:where(.tiptap) h2 {
     font-size: 19px;
   }
 
-  .post-body:where(:not(.tiptap)) > h4,
-  .post-body:where(.tiptap) > h3 {
+  .post-body:where(:not(.tiptap)) h4,
+  .post-body:where(.tiptap) h3 {
     font-size: 17px;
   }
 

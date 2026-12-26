@@ -1,12 +1,13 @@
 import { useQuery } from '@tanstack/react-query'
 import { getRouteApi } from '@tanstack/react-router'
-import { ArrowUpRight, Ellipsis, Eye, ImagePlus, Link2, Trash2 } from 'lucide-react'
+import { ArrowUpRight, Check, Ellipsis, ImagePlus, Link2, RefreshCw, Trash2 } from 'lucide-react'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { categoriesQuery, categoryTrail } from '@/entities/category'
 import { meQuery } from '@/entities/owner'
 import { PostAccess, accessOf, postAddress, postQuery, type Access } from '@/entities/post'
 import { ConflictDialog, useReload } from '@/features/autosave'
+import { LensBar } from '@/features/see-as-reader'
 import type { Post } from '@/shared/api'
 import { errorMessage } from '@/shared/lib/error-message'
 import { formatDate } from '@/shared/lib/format'
@@ -15,14 +16,15 @@ import { Menu, MenuContent, MenuItem, MenuTrigger } from '@/shared/ui/menu'
 import { useNotice } from '@/shared/ui/notice'
 import { PagePath, PathLink } from '@/shared/ui/page-path'
 import { TopBar } from '@/shared/ui/top-bar'
+import { useReaderSight } from '../model/use-reader-sight'
 import { usePostEditing, type Draft } from '../model/use-post-editing'
 import { CategoryPick } from './category-select'
 import { CoverPicker } from './cover-picker'
 import { DeletePost } from './delete-post'
 import './post-edit.css'
 import { PostEditor } from './post-editor'
-import { PostPreview } from './post-preview'
 import { PublishWindow } from './publish-window'
+import { ReaderChoice } from './reader-choice'
 import { TitleBox } from './title-box'
 
 const route = getRouteApi('/owner/posts/$postId')
@@ -59,7 +61,7 @@ export function PostEditPage() {
       </>
     )
   }
-  if (!post.isFetchedAfterMount || !post.data) return null
+  if (!post.isFetchedAfterMount || !post.data) return <LensBar small />
   return <PostForm key={post.data.id} post={post.data} />
 }
 
@@ -90,7 +92,7 @@ function PostForm({ post }: { post: Post }) {
   return <PostFields key={reload.key} initialPost={reload.value} onLoad={reload.load} />
 }
 
-type Window = 'cover' | 'preview' | 'publish' | 'delete'
+type Window = 'cover' | 'publish' | 'delete'
 
 function PostFields({ initialPost, onLoad }: { initialPost: Post; onLoad: (post: Post) => void }) {
   const { t } = useTranslation()
@@ -104,6 +106,7 @@ function PostFields({ initialPost, onLoad }: { initialPost: Post; onLoad: (post:
   const hasUnsaved = ['pending', 'saving', 'error'].includes(autosave.status)
   const access = accessOf({ ...serverPost, has_changes: serverPost.has_changes || hasUnsaved })
   const saveFailed = autosave.status === 'error' || autosave.status === 'conflict'
+  const sight = useReaderSight(editing, access)
   function open(window: Window) {
     publish.reset()
     unpublish.reset()
@@ -124,26 +127,15 @@ function PostFields({ initialPost, onLoad }: { initialPost: Post; onLoad: (post:
   }
   return (
     <>
-      <TopBar always>
-        <PostPath categoryId={categoryId} title={title} />
+      <LensBar small here={<PostPath categoryId={categoryId} title={title} />}>
         <span
           role="status"
           className={'saving ' + (saveFailed ? 'failed' : '')}
           title={autosave.status === 'error' ? t('postEdit.save.retryHelp') : undefined}
         >
-          {editing.status}
+          {!saveFailed && editing.status && (autosave.status === 'saved' ? <Check /> : <RefreshCw />)}
+          <span className="name">{editing.status}</span>
         </span>
-        <Button
-          variant="ghost"
-          size="sm"
-          aria-label={t('postEdit.preview.button')}
-          disabled={editing.uploading}
-          onMouseDown={(event) => event.preventDefault()}
-          onClick={() => open('preview')}
-        >
-          <Eye />
-          <span className="wide-only">{t('postEdit.preview.button')}</span>
-        </Button>
         <PublishButton access={access} disabled={editing.uploading && access === 'private'} open={() => open('publish')} />
         <PostMenu
           address={access === 'private' ? null : address}
@@ -152,7 +144,7 @@ function PostFields({ initialPost, onLoad }: { initialPost: Post; onLoad: (post:
           copy={copy}
           open={open}
         />
-      </TopBar>
+      </LensBar>
       <PostEditor initialContent={initialPost.body} onChange={editing.changeBody} trackUpload={editing.trackUpload}>
         <h1 className="sr-only">{t('posts.new')}</h1>
         {remove.isError && (
@@ -191,20 +183,18 @@ function PostFields({ initialPost, onLoad }: { initialPost: Post; onLoad: (post:
           }}
         />
       )}
-      {opened === 'preview' && (
-        <PostPreview
-          id={initialPost.id}
-          post={snapshot}
-          close={() => setOpened(null)}
-          actions={<PublishButton access={access} open={() => open('publish')} />}
-        />
-      )}
+      <ReaderChoice sight={sight} access={access} address={address} copy={copy} />
       {opened === 'publish' && (
         <PublishWindow
           editing={editing}
           access={access}
           body={snapshot.body}
           address={address}
+          copy={copy}
+          published={() => {
+            setOpened(null)
+            sight.showPublished()
+          }}
           close={() => setOpened(null)}
         />
       )}

@@ -4,6 +4,9 @@ import { ListItem, OrderedList } from '@tiptap/extension-list'
 import { Table, TableCell, TableHeader, TableRow } from '@tiptap/extension-table'
 import { Placeholder, Selection } from '@tiptap/extensions'
 import StarterKit from '@tiptap/starter-kit'
+import { BlockKeys, EarlyBlockKeys, InsideKeys } from '../lib/block-keys'
+import { LineHints } from '../lib/line-hints'
+import { FIRST_LINE_AND_BLOCKS, Nested } from '../lib/nested'
 import { Callout } from './callout'
 import { CodeBlockWithLanguage } from './code-block'
 import { Figure } from './figure'
@@ -18,7 +21,7 @@ export function isAllowedLink(href: string): boolean {
   }
 }
 
-const ArtisanListItem = ListItem.extend({ content: 'paragraph (bulletList | orderedList)*' })
+const ArtisanListItem = ListItem.extend({ content: FIRST_LINE_AND_BLOCKS })
 
 const ArtisanOrderedList = OrderedList.extend({
   addAttributes() {
@@ -27,7 +30,7 @@ const ArtisanOrderedList = OrderedList.extend({
   },
 })
 
-const ArtisanBlockquote = Blockquote.extend({ content: 'paragraph+' })
+const ArtisanBlockquote = Blockquote.extend({ content: FIRST_LINE_AND_BLOCKS })
 
 function cellAttributesWithoutAlignOrMerging(parent: Attributes): Attributes {
   const { align: _align, ...attributes } = parent
@@ -75,6 +78,7 @@ export function postExtensions({ placeholder, images }: PostExtensionsOptions): 
     ArtisanOrderedList,
     ArtisanBlockquote,
     Callout,
+    Nested,
     CodeBlockWithLanguage,
     Table.configure({ resizable: false }),
     TableRow,
@@ -84,6 +88,10 @@ export function postExtensions({ placeholder, images }: PostExtensionsOptions): 
     PostImages.configure(images),
     Placeholder.configure({ placeholder }),
     Selection.configure({ className: 'kept-selection' }),
+    InsideKeys,
     SlashCommand,
+    EarlyBlockKeys,
+    BlockKeys,
+    LineHints,
   ]
 }

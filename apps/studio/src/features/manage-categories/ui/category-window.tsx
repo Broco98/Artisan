@@ -22,19 +22,20 @@ export function CategoryWindow({ close }: { close: () => void }) {
   const { t } = useTranslation()
   const edits = useCategoryEdits()
   const { query, roots, takenWords, treeNow } = edits
-  const [folded, setFolded] = useState<ReadonlySet<string>>(
-    () => new Set(roots.length > FOLD_FROM ? roots.map(({ id }) => id) : []),
-  )
-  const [naming, setNaming] = useState<Naming | null>(() =>
-    query.isSuccess && roots.length === 0 ? { under: null } : null,
-  )
+  const [loaded, setLoaded] = useState(false)
+  const [folded, setFolded] = useState<ReadonlySet<string>>(new Set())
+  const [naming, setNaming] = useState<Naming | null>(null)
+  if (query.isSuccess && !loaded) {
+    setLoaded(true)
+    if (roots.length > FOLD_FROM) setFolded(new Set(roots.map(({ id }) => id)))
+    if (roots.length === 0) setNaming({ under: null })
+  }
   const [deleting, setDeleting] = useState<CategoryTreeNode | null>(null)
   const list = useRef<HTMLUListElement>(null)
   const gripAfterMove = useRef<string | null>(null)
   const newName = useRef<HTMLInputElement>(null)
   const newButton = useRef<HTMLButtonElement>(null)
   const help = useId()
-  const [startsNaming] = useState(naming !== null)
   const addingRoot = naming && 'under' in naming && naming.under === null
   function unfold(id: string) {
     setFolded((before) => new Set([...before].filter((each) => each !== id)))
@@ -168,7 +169,7 @@ export function CategoryWindow({ close }: { close: () => void }) {
       title={t('categories.edit')}
       close={close}
       className="categories"
-      startAt={startsNaming ? newName : undefined}
+      startAt={newName}
       keepOpenOnEscape={(target) => target.closest('.edit-form') !== null}
     >
       <p id={help} className="sr-only">

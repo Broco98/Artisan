@@ -381,7 +381,7 @@ fn category_choices(
             .filter(|top| !top.children.is_empty())
     });
     let shown = top.map_or(categories, |top| &top.children);
-    if top.is_none() && shown.len() < 2 {
+    if top.is_none() && (current.is_some() || shown.len() < 2) {
         return Vec::new();
     }
     let choice = |name: &str, post_count, base: &str, current| CategoryChoice {

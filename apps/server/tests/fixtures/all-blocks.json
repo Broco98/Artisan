@@ -245,6 +245,33 @@
         "caption": ""
       }
     },
+    {
+      "type": "nested",
+      "content": [
+        { "type": "paragraph", "content": [{ "type": "text", "text": "딸린 블록이 있는 문단" }] },
+        { "type": "paragraph", "content": [{ "type": "text", "text": "들여 쓴 문단" }] },
+        { "type": "heading", "attrs": { "level": 2 }, "content": [{ "type": "text", "text": "안쪽 제목" }] },
+        { "type": "heading", "attrs": { "level": 2 } },
+        {
+          "type": "bulletList",
+          "content": [
+            {
+              "type": "listItem",
+              "content": [
+                { "type": "paragraph", "content": [{ "type": "text", "text": "항목" }] },
+                {
+                  "type": "callout",
+                  "content": [
+                    { "type": "paragraph", "content": [{ "type": "text", "text": "항목 안의 콜아웃" }] },
+                    { "type": "codeBlock", "attrs": { "language": null }, "content": [{ "type": "text", "text": "안쪽 코드" }] }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
     { "type": "paragraph" }
   ]
 }

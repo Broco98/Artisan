@@ -220,6 +220,7 @@ async fn 본문_제목의_id는_화면_틀의_id와_겹치지_않는다(pool: Pg
         제목(1, "Sidebar"),
         제목(1, "content"),
         제목(2, "menu close"),
+        제목(1, "Topics"),
     ]);
     본문이_있는_공개_글(&h, &owner, "틀과 같은 이름의 제목", body, &category).await;
 
@@ -232,7 +233,7 @@ async fn 본문_제목의_id는_화면_틀의_id와_겹치지_않는다(pool: Pg
     assert_eq!(ids.len(), all, "{}", page.source);
     assert_eq!(
         본문_제목_id(&page),
-        ["sidebar-2", "content-2", "menu-close-2"]
+        ["sidebar-2", "content-2", "menu-close-2", "topics-2"]
     );
 }
 

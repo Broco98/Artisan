@@ -376,6 +376,11 @@ const ALL_BLOCKS_HTML: &str = concat!(
     "<figcaption>캡션 &lt;b&gt;는&lt;/b&gt; 글자 &amp; &quot;그대로&quot;</figcaption></figure>\n",
     "<figure><img src=\"/media/b1442e85b03bdcaf66dc58c7abb98745dd2687d86350be9a298a1d9382ac849b.gif\" ",
     "width=\"1\" height=\"1\" loading=\"lazy\" alt=\"\"></figure>\n",
+    "<div data-nested><p>딸린 블록이 있는 문단</p><p>들여 쓴 문단</p><h3>안쪽 제목</h3>",
+    "<ul><li><p>항목</p><aside data-callout><p>항목 안의 콜아웃</p>",
+    "<div data-code-block><div data-code-head><span>code</span>",
+    "<button type=\"button\" class=\"needs-js\" data-copy-code>복사</button></div>",
+    "<pre><code>안쪽 코드</code></pre></div></aside></li></ul></div>\n",
     "<p></p>",
 );
 

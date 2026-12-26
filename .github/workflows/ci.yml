@@ -55,3 +55,12 @@ jobs:
 
       - name: 검사
         run: scripts/check.sh
+
+      - name: 실패한 화면 테스트의 기록
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright
+          path: apps/studio/test-results
+          if-no-files-found: ignore
+          retention-days: 7

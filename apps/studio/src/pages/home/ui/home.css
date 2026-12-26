@@ -6,11 +6,6 @@
   margin-bottom: var(--space-6);
 }
 
-.home-head h1 {
-  font: var(--type-title);
-  letter-spacing: -0.035em;
-}
-
 .home-head p {
   color: var(--color-text-soft);
 }
@@ -20,6 +15,7 @@
   align-items: center;
   flex: none;
   gap: var(--space-2);
+  min-height: var(--control);
 }
 
 .home-problem {
@@ -142,6 +138,7 @@
   background: var(--color-page);
   field-sizing: content;
   min-height: 7.5em;
+  font-size: 16px;
   max-height: 16em;
   resize: none;
 }
@@ -158,17 +155,13 @@
 
 .automatic-parts {
   display: block;
-  width: calc(100% + var(--space-3) * 2);
-  margin-inline: calc(var(--space-3) * -1);
+  width: calc(100% + var(--space-6) * 2);
+  margin-inline: calc(var(--space-6) * -1);
 }
 
 @media (max-width: 959px) {
   .home-profile .links a {
     min-height: var(--control);
-  }
-
-  .profile-text {
-    font-size: 16px;
   }
 }
 
@@ -180,6 +173,15 @@
 
   .home-actions {
     width: 100%;
+  }
+
+  .home-actions > :first-child {
+    margin-left: calc(var(--space-3) * -1);
+  }
+
+  .automatic-parts {
+    width: calc(100% + var(--space-4) * 2);
+    margin-inline: calc(var(--space-4) * -1);
   }
 
   .home-profile .mark {
