@@ -33,7 +33,8 @@
 </nav>
 {% endif %}
 </div>
-<div class="side-foot needs-js">
-<button type="button" class="icon-button theme-toggle" aria-label="다크 모드" title="다크 모드" data-theme-toggle><span class="to-dark">{% call icons::icon("moon", 18) %}{% endcall %}</span><span class="to-light">{% call icons::icon("sun", 18) %}{% endcall %}</span></button>
+<div class="side-foot">
+<a class="made" href="{{ crate::reading::http::templates::ARTISAN_REPOSITORY }}">Artisan으로 만든 블로그</a>
+<button type="button" class="icon-button needs-js theme-toggle" aria-label="다크 모드" title="다크 모드" data-theme-toggle><span class="to-dark">{% call icons::icon("moon", 18) %}{% endcall %}</span><span class="to-light">{% call icons::icon("sun", 18) %}{% endcall %}</span></button>
 </div>
 </aside>

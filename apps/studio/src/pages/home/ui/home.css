@@ -56,41 +56,47 @@
   font-weight: 600;
 }
 
-.home-profile textarea {
-  display: block;
-  width: min(100%, 36em);
-  padding: 4px var(--space-3);
-  overflow: hidden;
-  border: 1px solid transparent;
+.home-field {
+  display: grid;
+  width: min(100%, 32em);
+  margin-top: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-line);
   border-radius: var(--radius);
+  cursor: text;
+}
+
+.home-field:hover {
+  border-color: var(--color-line-strong);
+}
+
+.home-field:focus-within {
+  border-color: var(--color-accent);
+}
+
+.home-field span {
+  color: var(--color-text-soft);
+  font: var(--type-caption);
+}
+
+.home-field textarea {
+  display: block;
+  width: 100%;
+  overflow: hidden;
   outline: 0;
+  background: none;
   resize: none;
   font: var(--type-ui);
-  text-align: center;
 }
 
-.home-profile textarea:hover {
-  background: var(--color-hover);
-}
-
-.home-profile textarea:focus {
-  border-color: var(--color-accent);
-  background: var(--color-page);
-}
-
-.home-profile textarea::placeholder {
+.home-field textarea::placeholder {
   color: var(--color-text-soft);
+  font-weight: 400;
   opacity: 1;
 }
 
-.home-profile .home-name {
-  margin-top: var(--space-3);
-  font: var(--type-title);
-  letter-spacing: -0.03em;
-}
-
-.home-profile :is(.home-tagline, .home-description) {
-  color: var(--color-text-soft);
+.home-name textarea {
+  font: var(--type-heading);
 }
 
 .home-links {
@@ -98,7 +104,7 @@
   flex-wrap: wrap;
   justify-content: center;
   gap: var(--space-2);
-  margin-top: var(--space-3);
+  margin-top: var(--space-4);
 }
 
 .link-chip {
@@ -198,7 +204,7 @@
     font-size: 16px;
   }
 
-  .home-profile textarea {
+  .home-field textarea {
     font-size: 16px;
   }
 }
@@ -221,9 +227,5 @@
     width: 72px;
     height: 72px;
     font-size: 28px;
-  }
-
-  .home-profile .home-name {
-    font-size: 22px;
   }
 }

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FocusEvent } from 'react'
+import { useEffect, useRef, useState, type FocusEvent, type RefObject } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/shared/ui/button'
 import { useNotice } from '@/shared/ui/notice'
@@ -21,6 +21,7 @@ export function NameForm({
   initial = '',
   label,
   className,
+  field,
   buttons = false,
   taken,
   save,
@@ -29,6 +30,7 @@ export function NameForm({
   initial?: string
   label: string
   className: string
+  field?: RefObject<HTMLInputElement | null>
   buttons?: boolean
   taken: (name: string) => string | null
   save: (name: string) => void
@@ -36,7 +38,8 @@ export function NameForm({
 }) {
   const { t } = useTranslation()
   const say = useNotice()
-  const input = useRef<HTMLInputElement>(null)
+  const own = useRef<HTMLInputElement>(null)
+  const input = field ?? own
   const settled = useRef(false)
   const [problem, setProblem] = useState<string | null>(null)
   useEffect(() => {
@@ -44,7 +47,7 @@ export function NameForm({
     input.current?.focus({ preventScroll: true })
     input.current?.select()
     input.current?.closest('form')?.scrollIntoView({ block: 'nearest' })
-  }, [])
+  }, [input])
 
   function leave(returnFocus: boolean) {
     settled.current = true
