@@ -81,14 +81,25 @@ pub struct HomePage<'a> {
     pub blog_description: &'a str,
     pub github_url: Option<&'a WebAddress>,
     pub threads_url: Option<&'a WebAddress>,
+    pub sections: HomeSections,
+}
+
+#[derive(Template)]
+#[template(path = "home_sections_page.html")]
+pub struct HomeSectionsPage {
+    pub sections: HomeSections,
+}
+
+pub struct HomeSections {
+    pub total_posts: i64,
     pub blog_info: Vec<BlogInfoItem>,
     pub writing_record: WritingRecordView,
     pub recent_posts: Vec<HomePost>,
 }
 
-impl HomePage<'_> {
+impl HomeSections {
     pub fn has_more_posts(&self) -> bool {
-        usize::try_from(self.frame.total_posts).is_ok_and(|total| total > self.recent_posts.len())
+        usize::try_from(self.total_posts).is_ok_and(|total| total > self.recent_posts.len())
     }
 }
 
@@ -262,58 +273,28 @@ fn highest(weeks: &[RecordWeek], count: impl Fn(&RecordWeek) -> usize) -> usize 
     weeks.iter().map(count).max().unwrap_or(0)
 }
 
-pub struct PostYear {
-    pub year: i32,
-    pub posts: Vec<PostItem>,
-}
-
 pub struct PostItem {
     pub number: i64,
     pub title: String,
     pub excerpt: String,
     pub category_name: String,
     pub published_on: NaiveDate,
-    pub starts_month: bool,
-    pub starts_day: bool,
+    pub published_on_text: String,
     pub cover_image_url: Option<String>,
 }
 
 impl PostItem {
-    pub fn month(&self) -> u32 {
-        self.published_on.month()
-    }
-
-    pub fn day(&self) -> u32 {
-        self.published_on.day()
-    }
-}
-
-pub fn post_years(cards: Vec<PostCard>) -> Vec<PostYear> {
-    let mut years: Vec<PostYear> = Vec::new();
-    for card in cards {
-        let date = card.published_on;
-        if years.last().is_none_or(|group| group.year != date.year()) {
-            years.push(PostYear {
-                year: date.year(),
-                posts: Vec::new(),
-            });
-        }
-        let Some(group) = years.last_mut() else {
-            continue;
-        };
-        let before = group.posts.last().map(|post| post.published_on);
-        group.posts.push(PostItem {
+    pub fn new(card: PostCard, today: NaiveDate) -> Self {
+        Self {
             number: card.number,
             title: post_title(&card.title).to_owned(),
             excerpt: card.excerpt,
             category_name: card.category_name,
-            published_on: date,
-            starts_month: before.is_none_or(|before| before.month() != date.month()),
-            starts_day: before != Some(date),
+            published_on: card.published_on,
+            published_on_text: list_date(card.published_on, today),
             cover_image_url: card.cover,
-        });
+        }
     }
-    years
 }
 
 pub struct ListLink {
@@ -340,7 +321,7 @@ pub struct PostListView {
     pub search_box: Option<SearchBox>,
     pub above: Option<ListLink>,
     pub choices: Vec<CategoryChoice>,
-    pub years: Vec<PostYear>,
+    pub posts: Vec<PostItem>,
     pub shows_category: bool,
     pub as_cards: bool,
     pub oldest_first: bool,

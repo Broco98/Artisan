@@ -8,7 +8,7 @@ use super::{
     store::{self, NewSession},
 };
 use crate::{
-    blog::{self, BlogProfile},
+    blog::{self, BlogProfile, ProfileRefusal},
     blog_id::BlogId,
     clock::Clock,
 };
@@ -27,6 +27,8 @@ pub enum OwnerError {
     SetupLinkInvalid,
     #[error("비밀번호 해시: {0}")]
     Password(String),
+    #[error("블로그를 처음 만들 설정: {0}")]
+    FirstProfile(#[from] ProfileRefusal),
     #[error(transparent)]
     Storage(#[from] sqlx::Error),
 }
@@ -60,13 +62,12 @@ async fn password_matches(password: &str, owner: &OwnerAccount) -> Result<bool, 
 pub async fn prepare_blog(
     pool: &PgPool,
     clock: &dyn Clock,
-    profile: &BlogProfile,
+    first_profile: BlogProfile,
 ) -> Result<BlogId, OwnerError> {
     if let Some(blog) = blog::first(pool).await? {
-        blog::set_profile(pool, blog, profile).await?;
         return Ok(blog);
     }
-    let (blog, _) = create_blog(pool, clock, profile).await?;
+    let (blog, _) = create_blog(pool, clock, &first_profile.tidied()?).await?;
     Ok(blog)
 }
 

@@ -57,14 +57,14 @@ pub struct App {
 
 pub async fn app(config: Config) -> anyhow::Result<App> {
     MIGRATOR.run(&config.pool).await?;
-    let profile = BlogProfile {
+    let first_profile = BlogProfile {
         name: config.blog_name,
         description: config.blog_description,
         tagline: config.blog_tagline,
         threads_url: config.threads_url,
         github_url: config.github_url,
     };
-    let blog = owner::prepare_blog(&config.pool, config.clock.as_ref(), &profile).await?;
+    let blog = owner::prepare_blog(&config.pool, config.clock.as_ref(), first_profile).await?;
     let password_setup_link = if owner::password_is_registered(&config.pool, blog).await? {
         None
     } else {
@@ -112,6 +112,7 @@ fn router(state: AppState, admin_dir: &Path) -> Router {
         .route("/session", delete(owner::log_out))
         .route("/sessions", delete(owner::log_out_everywhere))
         .route("/password", put(owner::change_password))
+        .merge(blog::router())
         .merge(posts::router())
         .merge(images::router())
         .merge(categories::router())

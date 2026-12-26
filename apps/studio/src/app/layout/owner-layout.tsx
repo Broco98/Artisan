@@ -7,9 +7,12 @@ import { logOut, useSessionEnded } from '@/entities/owner'
 import { postQuery } from '@/entities/post'
 import { SaveBeforeLogout } from '@/features/autosave'
 import { LogInAgainDialog } from '@/features/log-in'
+import { CategoryWindow } from '@/features/manage-categories'
 import { useMediaQuery } from '@/shared/lib/use-media-query'
+import { NoticeProvider } from '@/shared/ui/notice'
 import { StudioFrameContext } from '@/shared/ui/top-bar'
 import { PostSearch } from './post-search'
+import { Rail } from './rail'
 import { Sidebar } from './sidebar'
 
 function useCategoryOfOpenPost(): string | undefined {
@@ -31,6 +34,7 @@ export function OwnerLayout() {
   const [besideOpen, setBesideOpen] = useState(true)
   const [drawerOpen, setDrawerOpen] = useState(false)
   const [searching, setSearching] = useState(false)
+  const [editingCategories, setEditingCategories] = useState(false)
   const open = wide ? besideOpen : drawerOpen
   const saveBeforeLogout = useRef<(() => Promise<boolean>) | null>(null)
   const logout = useMutation({
@@ -76,46 +80,54 @@ export function OwnerLayout() {
   }, [location.href])
   const frame = useMemo(
     () => ({
-      sidebarBeside: wide && besideOpen,
+      menuBeside: wide,
       openSidebar: () => showSidebarNow.current(true),
       openSearch: () => setSearching(true),
     }),
-    [wide, besideOpen],
+    [wide],
   )
+  const menu = {
+    category,
+    holding,
+    flip: () => showSidebar(!open),
+    openSearch: () => {
+      setDrawerOpen(false)
+      setSearching(true)
+    },
+    editCategories: () => {
+      setDrawerOpen(false)
+      setEditingCategories(true)
+    },
+    logOut: () => logout.mutate(),
+  }
   return (
-    <div className="shell" data-side={open ? 'open' : 'closed'} inert={logout.isPending}>
-      {open && (
-        <div
-          className="contents"
-          onClick={(event) => {
-            if (event.target instanceof Element && event.target.closest('a')) setDrawerOpen(false)
-          }}
-        >
-          <Sidebar
-            atList={location.pathname.endsWith('/posts')}
-            category={category}
-            holding={holding}
-            close={() => showSidebar(false)}
-            openSearch={() => {
-              setDrawerOpen(false)
-              setSearching(true)
+    <NoticeProvider>
+      <div className="shell" data-side={open ? 'open' : 'closed'} inert={logout.isPending}>
+        {open && (
+          <div
+            className="contents"
+            onClick={(event) => {
+              if (event.target instanceof Element && event.target.closest('a')) setDrawerOpen(false)
             }}
-            logOut={() => logout.mutate()}
-          />
+          >
+            <Sidebar atList={location.pathname.endsWith('/posts')} {...menu} />
+          </div>
+        )}
+        {wide && !open && <Rail {...menu} />}
+        {drawerOpen && (
+          <button className="veil" tabIndex={-1} aria-label={t('admin.closeBackdrop')} onClick={() => showSidebar(false)} />
+        )}
+        <div className="main" inert={drawerOpen}>
+          <StudioFrameContext value={frame}>
+            <SaveBeforeLogout.Provider value={saveBeforeLogout}>
+              <Outlet />
+            </SaveBeforeLogout.Provider>
+          </StudioFrameContext>
         </div>
-      )}
-      {drawerOpen && (
-        <button className="veil" tabIndex={-1} aria-label={t('admin.closeBackdrop')} onClick={() => showSidebar(false)} />
-      )}
-      <div className="main" inert={drawerOpen}>
-        <StudioFrameContext value={frame}>
-          <SaveBeforeLogout.Provider value={saveBeforeLogout}>
-            <Outlet />
-          </SaveBeforeLogout.Provider>
-        </StudioFrameContext>
+        <LogInAgainDialog open={sessionEnded} />
+        {searching && <PostSearch close={() => setSearching(false)} />}
+        {editingCategories && <CategoryWindow close={() => setEditingCategories(false)} />}
       </div>
-      <LogInAgainDialog open={sessionEnded} />
-      {searching && <PostSearch close={() => setSearching(false)} />}
-    </div>
+    </NoticeProvider>
   )
 }

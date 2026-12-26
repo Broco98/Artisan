@@ -30,6 +30,8 @@ export function StudioDialog({
   head,
   hideHead = false,
   titleRef,
+  startAt,
+  keepOpenOnEscape,
 }: {
   title: string
   close: () => void
@@ -38,6 +40,8 @@ export function StudioDialog({
   head?: ReactNode
   hideHead?: boolean
   titleRef?: RefObject<HTMLHeadingElement | null>
+  startAt?: RefObject<HTMLElement | null>
+  keepOpenOnEscape?: (target: Element) => boolean
 }) {
   const [restoreFocus] = useState(rememberFocus)
   const heading = useRef<HTMLHeadingElement>(null)
@@ -56,7 +60,10 @@ export function StudioDialog({
           className={'window ' + className}
           onOpenAutoFocus={(event) => {
             event.preventDefault()
-            ref.current?.focus()
+            ;(startAt ?? ref).current?.focus()
+          }}
+          onEscapeKeyDown={(event) => {
+            if (event.target instanceof Element && keepOpenOnEscape?.(event.target)) event.preventDefault()
           }}
           onCloseAutoFocus={(event) => {
             event.preventDefault()

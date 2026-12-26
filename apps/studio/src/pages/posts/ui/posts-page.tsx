@@ -1,21 +1,25 @@
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import { Link, useNavigate, useSearch } from '@tanstack/react-router'
-import { ArrowDownWideNarrow, ArrowUpWideNarrow, FileText, LayoutGrid, PenLine, Rows3, Search } from 'lucide-react'
-import { useContext, useLayoutEffect } from 'react'
+import { ArrowDownWideNarrow, ArrowUpWideNarrow, FileText, LayoutGrid, Rows3 } from 'lucide-react'
+import { useLayoutEffect, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { categoriesQuery, flattenCategories } from '@/entities/category'
 import { PostAccess, accessOf, postsQuery } from '@/entities/post'
-import { NewPost } from '@/features/new-post'
 import type { PostSummary } from '@/shared/api'
 import { errorMessage } from '@/shared/lib/error-message'
-import { Button, buttonVariants } from '@/shared/ui/button'
+import { formatListDate } from '@/shared/lib/format'
+import { Button } from '@/shared/ui/button'
 import { Choices } from '@/shared/ui/choices'
-import { StudioFrameContext, TopBar } from '@/shared/ui/top-bar'
+import { LoadOnScroll } from '@/shared/ui/load-on-scroll'
+import { StudioBar } from '@/widgets/studio-bar'
+import { useDecide } from '../model/use-decide'
+import { usePicking } from '../model/use-picking'
+import { PickedBar } from './picked-bar'
 import './posts.css'
-import { inYears, type DatedPost } from '../model/years'
+
+const SHOWN = [undefined, 'public', 'private'] as const
 
 const positions = new Map<string, number>()
-const POSTS_AT_ONCE = 20
 
 function useRememberedScroll(key: string, ready: boolean) {
   useLayoutEffect(() => {
@@ -30,39 +34,42 @@ function useRememberedScroll(key: string, ready: boolean) {
 export function PostsPage() {
   const { t } = useTranslation()
   const navigate = useNavigate()
-  const { openSearch } = useContext(StudioFrameContext)
   const search = useSearch({ from: '/owner' })
-  const { grid, oldest, category } = search
+  const { grid, oldest, category, show } = search
   const tree = useQuery(categoriesQuery)
   const rows = flattenCategories(tree.data?.categories ?? [])
   const selected = rows.find((item) => item.category.id === category)?.category
   const parent = rows.find((item) => item.category.id === selected?.parent_id)?.category
   const name = category === 'none' ? t('postEdit.category.none') : (selected?.name ?? t('posts.title'))
-  const list = useInfiniteQuery(postsQuery({ category, oldest }))
+  const list = useInfiniteQuery(postsQuery({ category, oldest, show }))
   const posts = list.data?.pages.flatMap((page) => page.posts) ?? []
-  const total = list.data?.pages[0].total ?? 0
-  const left = total - posts.length
+  const { public_total = 0, private_total = 0 } = list.data?.pages[0] ?? {}
+  const total = public_total + private_total
+  const counts = { all: total, public: public_total, private: private_total }
+  const picking = usePicking(JSON.stringify({ category, show }))
+  const decide = useDecide(picking.keepOnly)
+  const picked = posts.filter((post) => picking.ids.has(post.id))
   const showsCategory = !category || !!selected?.children.length
   const categoryName = (post: PostSummary) =>
     showsCategory
       ? (rows.find((item) => item.category.id === post.category_id)?.category.name ?? t('postEdit.category.none'))
       : undefined
   useRememberedScroll(JSON.stringify(search), !list.isPending)
-  const newPost = (
-    <NewPost category={category} className={buttonVariants()}>
-      <PenLine />
-      {t('posts.new')}
-    </NewPost>
+  const pickBox = (post: PostSummary) => (
+    <label className="pick-post">
+      <input
+        type="checkbox"
+        aria-label={t('posts.pick.one', { title: post.title.trim() || t('posts.untitled') })}
+        checked={picking.ids.has(post.id)}
+        disabled={decide.busy}
+        onChange={() => picking.flip(post.id)}
+      />
+    </label>
   )
   return (
     <>
-      <TopBar>
-        <span className="bar-name">{t('app.name')}</span>
-        <button className="round" aria-label={t('posts.search.title')} onClick={openSearch}>
-          <Search />
-        </button>
-      </TopBar>
-      <main className="page posts">
+      <StudioBar category={category} />
+      <main className="page posts" data-picking={picking.on || undefined}>
         {parent && (
           <p className="posts-above">
             <Link to="/posts" search={(now) => ({ ...now, category: parent.id })} className="name">
@@ -75,39 +82,55 @@ export function PostsPage() {
             <span className="name">{name}</span>
             <span className="count">{list.isSuccess && total}</span>
           </h1>
-          {posts.length > 0 && (
-            <>
-              <div className="posts-tools">
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  className="posts-sort"
-                  onClick={() =>
-                    navigate({ to: '/posts', search: { ...search, oldest: !oldest || undefined }, replace: true })
-                  }
-                >
-                  {oldest ? <ArrowUpWideNarrow /> : <ArrowDownWideNarrow />}
-                  {oldest ? t('posts.oldest') : t('posts.newest')}
-                </Button>
-                <Choices
-                  label={t('posts.view')}
-                  chosen={!!grid}
-                  choose={(value) =>
-                    navigate({ to: '/posts', search: { ...search, grid: value || undefined }, replace: true })
-                  }
-                  choices={[
-                    { value: false, name: t('posts.list'), icon: <Rows3 /> },
-                    { value: true, name: t('posts.grid'), icon: <LayoutGrid /> },
-                  ]}
-                />
-              </div>
-              {newPost}
-            </>
+          {total > 0 && (
+            <div className="posts-tools">
+              <Button
+                variant="ghost"
+                size="sm"
+                className="posts-sort"
+                onClick={() =>
+                  navigate({ to: '/posts', search: { ...search, oldest: !oldest || undefined }, replace: true })
+                }
+              >
+                {oldest ? <ArrowUpWideNarrow /> : <ArrowDownWideNarrow />}
+                {oldest ? t('posts.oldest') : t('posts.newest')}
+              </Button>
+              <Choices
+                label={t('posts.view')}
+                chosen={!!grid}
+                choose={(value) =>
+                  navigate({ to: '/posts', search: { ...search, grid: value || undefined }, replace: true })
+                }
+                choices={[
+                  { value: false, name: t('posts.list'), icon: <Rows3 /> },
+                  { value: true, name: t('posts.grid'), icon: <LayoutGrid /> },
+                ]}
+              />
+            </div>
           )}
         </header>
+        {total > 0 && (
+          <div className="posts-filters">
+            <div role="group" aria-label={t('posts.show.label')}>
+              {SHOWN.map((value) => (
+                <button
+                  key={value ?? 'all'}
+                  aria-pressed={show === value}
+                  onClick={() => navigate({ to: '/posts', search: { ...search, show: value }, replace: true })}
+                >
+                  {t(`posts.show.${value ?? 'all'}`)}
+                  <span className="count">{counts[value ?? 'all']}</span>
+                </button>
+              ))}
+            </div>
+            <button aria-pressed={picking.on} onClick={picking.on ? picking.stop : picking.start}>
+              {t(picking.on ? 'posts.pick.stop' : 'posts.pick.start')}
+            </button>
+          </div>
+        )}
         {list.isPending ? (
           <p className="posts-nothing">{t('common.loading')}</p>
-        ) : list.isError ? (
+        ) : list.isLoadingError ? (
           <div role="alert" className="posts-nothing">
             <p>{errorMessage(list.error)}</p>
             <Button variant="outline" onClick={() => list.refetch()}>
@@ -115,40 +138,20 @@ export function PostsPage() {
             </Button>
           </div>
         ) : posts.length === 0 ? (
-          <div className="posts-nothing">
-            <p>{t('posts.empty')}</p>
-            {newPost}
-          </div>
+          <p className="posts-nothing">{t(total > 0 && show ? `posts.nothing.${show}` : 'posts.empty')}</p>
         ) : (
-          inYears(posts).map((group) => (
-            <section className={'year ' + (grid ? 'in-cards' : '')} key={group.year}>
-              <h2>
-                {group.year}
-                <span className="unit">{t('posts.yearUnit')}</span>
-              </h2>
-              <ul className={grid ? 'cards' : 'rows'}>
-                {group.posts.map((dated) =>
-                  grid ? (
-                    <Card key={dated.post.id} {...dated} category={categoryName(dated.post)} />
-                  ) : (
-                    <Row key={dated.post.id} {...dated} category={categoryName(dated.post)} />
-                  ),
-                )}
-              </ul>
-            </section>
-          ))
+          <ul className={grid ? 'cards' : 'rows'}>
+            {posts.map((post) =>
+              grid ? (
+                <Card key={post.id} post={post} category={categoryName(post)} pick={pickBox(post)} />
+              ) : (
+                <Row key={post.id} post={post} category={categoryName(post)} pick={pickBox(post)} />
+              ),
+            )}
+          </ul>
         )}
-        {list.hasNextPage && (
-          <Button
-            variant="outline"
-            className="mt-4 h-11 w-full"
-            disabled={list.isFetchingNextPage}
-            onClick={() => list.fetchNextPage()}
-          >
-            {t('posts.more', { count: Math.min(left, POSTS_AT_ONCE) })}
-            <span className="count">{t('posts.left', { count: left })}</span>
-          </Button>
-        )}
+        <LoadOnScroll pages={list} />
+        {picked.length > 0 && <PickedBar posts={picked} decide={decide} stop={picking.stop} />}
       </main>
     </>
   )
@@ -159,34 +162,37 @@ function Title({ title }: { title: string }) {
   return title.trim() ? title : <span className="untitled">{t('posts.untitled')}</span>
 }
 
-function Row({ post, month, day, startsMonth, startsDay, category }: DatedPost & { category?: string }) {
-  const { t } = useTranslation()
+interface ItemProps {
+  post: PostSummary
+  category?: string
+  pick: ReactNode
+}
+
+function Row({ post, category, pick }: ItemProps) {
   const access = accessOf(post)
   return (
-    <li className={startsMonth ? 'starts-month' : undefined}>
+    <li>
+      {pick}
       <Link to="/posts/$postId" params={{ postId: post.id }} search={true}>
-        <time dateTime={post.created_at}>
-          <span className={startsMonth ? undefined : 'same'}>{t('posts.month', { month })}</span>{' '}
-          <span className={startsDay ? undefined : 'same'}>{t('posts.day', { day })}</span>
-        </time>
         <span className="what">
-          <h3>
+          <h2>
             <Title title={post.title} />
-          </h3>
-          {access !== 'public' && <PostAccess access={access} />}
+          </h2>
+          {access !== 'private' && <PostAccess access={access} />}
           <span className="excerpt">{post.excerpt}</span>
         </span>
         {category && <span className="where">{category}</span>}
+        <time dateTime={post.created_at}>{formatListDate(post.created_at)}</time>
       </Link>
     </li>
   )
 }
 
-function Card({ post, month, day, category }: DatedPost & { category?: string }) {
-  const { t } = useTranslation()
+function Card({ post, category, pick }: ItemProps) {
   const access = accessOf(post)
   return (
     <li>
+      {pick}
       <Link to="/posts/$postId" params={{ postId: post.id }} search={true}>
         <span className="front">
           {post.cover ? (
@@ -197,16 +203,14 @@ function Card({ post, month, day, category }: DatedPost & { category?: string })
             <FileText />
           )}
         </span>
-        <h3>
+        <h2>
           <Title title={post.title} />
-        </h3>
+        </h2>
         <span className="about">
           {category && <span className="name">{category}</span>}
-          <time dateTime={post.created_at}>
-            {t('posts.month', { month })} {t('posts.day', { day })}
-          </time>
+          <time dateTime={post.created_at}>{formatListDate(post.created_at)}</time>
         </span>
-        {access !== 'public' && <PostAccess access={access} />}
+        {access !== 'private' && <PostAccess access={access} />}
       </Link>
     </li>
   )

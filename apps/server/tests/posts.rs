@@ -148,8 +148,8 @@ async fn 글_목록은_최근_만든_순이고_상태를_함께_준다(pool: PgP
     assert_eq!(saved.status, StatusCode::OK, "{}", saved.text());
 
     let all = h.get("/api/posts").session(&owner).await;
-    let drafts = h.get("/api/posts?state=draft").session(&owner).await;
-    let public = h.get("/api/posts?state=public").session(&owner).await;
+    let private = h.get("/api/posts?public=false").session(&owner).await;
+    let public = h.get("/api/posts?public=true").session(&owner).await;
 
     let id = |p: &Value| p["id"].as_str().unwrap().to_owned();
     let expected = vec![
@@ -157,16 +157,16 @@ async fn 글_목록은_최근_만든_순이고_상태를_함께_준다(pool: PgP
         (id(&first), "먼저 만든 글".to_owned(), "draft".to_owned()),
     ];
     assert_eq!(목록(&all), expected);
-    assert_eq!(목록(&drafts), expected);
+    assert_eq!(목록(&private), expected);
     assert_eq!(목록(&public), vec![]);
 }
 
 #[sqlx::test]
-async fn 모르는_상태로_거르면_validation이다(pool: PgPool) {
+async fn 공개_여부를_참_거짓이_아닌_값으로_거르면_validation이다(pool: PgPool) {
     let h = Harness::new(pool).await;
     let owner = h.log_in().await;
 
-    let reply = h.get("/api/posts?state=published").session(&owner).await;
+    let reply = h.get("/api/posts?public=maybe").session(&owner).await;
 
     assert_eq!(reply.status, StatusCode::BAD_REQUEST, "{}", reply.text());
     assert_eq!(reply.error_code(), "validation");
@@ -376,7 +376,7 @@ async fn 내_글_검색은_코드까지_찾고_링크_주소는_찾지_않으며
     );
     let page = h.get("/api/posts").session(&owner).await.json();
     assert_eq!(page["has_more"], true);
-    assert_eq!(page["total"], 21);
+    assert_eq!(page["private_total"], 21);
     assert_eq!(page["posts"].as_array().unwrap().len(), 20);
     assert_eq!(
         h.get("/api/posts?page=2").session(&owner).await.json()["posts"][0]["id"],
@@ -409,7 +409,7 @@ async fn 내_글_검색은_제목과_본문과_카테고리에_낱말이_모두_
         .session(&owner)
         .await
         .json();
-    assert_eq!(found["total"], 1);
+    assert_eq!(found["private_total"], 1);
     assert_eq!(found["posts"][0]["id"], post["id"]);
     assert_eq!(
         found["posts"][0]["excerpt"],
@@ -417,7 +417,92 @@ async fn 내_글_검색은_제목과_본문과_카테고리에_낱말이_모두_
     );
 
     let both = h.get("/api/posts?q=백업").session(&owner).await.json();
-    assert_eq!(both["total"], 2);
+    assert_eq!(both["private_total"], 2);
     let nothing = h.get("/api/posts?q=없는말").session(&owner).await.json();
-    assert_eq!(nothing["total"], 0);
+    assert_eq!(nothing["private_total"], 0);
+}
+
+#[sqlx::test]
+async fn 공개로_거르면_비공개_글이_빠지고_편수는_거르기와_상관없이_같은_범위의_것이다(
+    pool: PgPool,
+) {
+    let h = Harness::new(pool).await;
+    let owner = h.log_in().await;
+    let dev = 카테고리(&h, &owner, "개발").await;
+    let life = 카테고리(&h, &owner, "일상").await;
+    let shown = 본문을_쓴_공개_글(&h, &owner, &dev, 10).await;
+    let hidden = 본문을_쓴_공개_글(&h, &owner, &dev, 10).await;
+    let hidden = 비공개로_바꾼다(&h, &owner, &hidden).await.json();
+    let draft = 새_초안(&h, &owner).await;
+    본문을_쓴_공개_글(&h, &owner, &life, 10).await;
+
+    let ids = |list: &Value| -> Vec<String> {
+        list["posts"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|p| p["id"].as_str().unwrap().to_owned())
+            .collect()
+    };
+    let id = |p: &Value| p["id"].as_str().unwrap().to_owned();
+    for (query, found) in [
+        ("public=true", vec![id(&shown)]),
+        ("public=false", vec![id(&hidden)]),
+    ] {
+        let list = h
+            .get(&format!("/api/posts?category={dev}&{query}"))
+            .session(&owner)
+            .await
+            .json();
+        assert_eq!(ids(&list), found, "{query}");
+        assert_eq!(list["public_total"], 1, "{query}");
+        assert_eq!(list["private_total"], 1, "{query}");
+    }
+
+    let other = h.another_blog().await;
+    let others = h.get("/api/posts").session(&other.owner).await.json();
+    assert_eq!(others["public_total"], 0);
+    assert_eq!(others["private_total"], 0);
+
+    let private = h
+        .get("/api/posts?public=false")
+        .session(&owner)
+        .await
+        .json();
+    let mut found = ids(&private);
+    let mut expected = vec![id(&hidden), id(&draft)];
+    found.sort();
+    expected.sort();
+    assert_eq!(found, expected, "초안과 비공개로 돌린 글이 함께 나온다");
+    assert_eq!(private["public_total"], 2);
+    assert_eq!(private["private_total"], 2);
+}
+
+#[sqlx::test]
+async fn 목록은_발행하려면_무엇이_모자란지와_version을_함께_준다(
+    pool: PgPool,
+) {
+    let h = Harness::new(pool).await;
+    let owner = h.log_in().await;
+    let category = 카테고리(&h, &owner, "개발").await;
+    let post = 새_초안(&h, &owner).await;
+
+    let listed = |reply: Reply| reply.json()["posts"][0].clone();
+    let empty = listed(h.get("/api/posts").session(&owner).await);
+    assert_eq!(empty["publish_needs"], json!(["title", "body", "category"]));
+
+    let saved = 글을_저장한다(
+        &h,
+        &owner,
+        &post,
+        json!({ "title": "제목", "body": 글자_본문(3), "category_id": category }),
+    )
+    .await
+    .json();
+    let ready = listed(h.get("/api/posts").session(&owner).await);
+    assert_eq!(ready["publish_needs"], json!([]));
+    assert_eq!(ready["version"], saved["version"]);
+
+    let published = 발행한다(&h, &owner, &ready).await;
+    assert_eq!(published.status, StatusCode::OK, "{}", published.text());
 }

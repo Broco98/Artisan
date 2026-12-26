@@ -46,7 +46,7 @@ fn 본문(text: &str) -> Value {
 }
 
 fn 글_목록(page: &Page) -> Vec<(String, String)> {
-    let texts = page.texts("main .post-item h3");
+    let texts = page.texts("main .post-item h2");
     let hrefs = page.attrs("main .post-item a", "href");
     texts.into_iter().zip(hrefs).collect()
 }

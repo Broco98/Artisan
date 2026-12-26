@@ -29,23 +29,18 @@
 <p class="empty">{% if let Some(text) = list.searched_text() %}‘{{ text }}’에 맞는 글이 없어요.{% else %}아직 공개한 글이 없어요.{% endif %}</p>
 {% else %}
 <div class="post-list" data-post-list{% if let Some(text) = list.searched_text() %} data-search-text="{{ text }}"{% endif %} data-sort="{{ list.sort_name() }}" data-first="{{ list.first_page }}" data-loaded="{{ list.last_page }}">
-{% for group in list.years %}
-<section class="year" data-year="{{ group.year }}">
-<h2>{{ group.year }}<span>년</span></h2>
 <ul>
-{% for post in group.posts %}
-<li class="post-item{% if post.starts_month %} starts-month{% endif %}{% if post.starts_day %} starts-day{% endif %}">
+{% for post in list.posts %}
+<li class="post-item">
 <a href="/posts/{{ post.number }}">
-<time datetime="{{ post.published_on }}"><span class="month">{{ post.month() }}월</span> <span class="day">{{ post.day() }}일</span></time>
-<h3>{{ post.title }}</h3>
+<h2>{{ post.title }}</h2>
 {% if list.shows_category %}<span class="where">{{ post.category_name }}</span>{% endif %}
+<time datetime="{{ post.published_on }}">{{ post.published_on_text }}</time>
 <span class="front" aria-hidden="true">{% if let Some(url) = post.cover_image_url %}<img src="{{ url }}" alt="" loading="lazy">{% else if !post.excerpt.is_empty() %}<span class="glimpse">{{ post.excerpt }}</span>{% else %}{% call icons::icon("posts", 22) %}{% endcall %}{% endif %}</span>
 </a>
 </li>
 {% endfor %}
 </ul>
-</section>
-{% endfor %}
 </div>
 {% if list.more_href.is_some() || list.show_end %}
 <div class="more-zone" data-more-zone>

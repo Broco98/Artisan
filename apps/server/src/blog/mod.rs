@@ -1,5 +1,8 @@
 mod domain;
+mod http;
 mod store;
+mod usecases;
 
-pub use domain::BlogProfile;
-pub use store::{first, insert, profile, set_profile, take_post_number};
+pub use domain::{BlogProfile, ProfileRefusal};
+pub use http::router;
+pub use store::{first, insert, profile, take_post_number};

@@ -61,7 +61,7 @@ async fn 찾은_글(h: &Harness, query: &str) -> Vec<String> {
     let reply = h.get(&format!("/posts?{query}")).await;
     assert_eq!(reply.status, StatusCode::OK, "{query}");
     let page = reply.page();
-    let titles = page.texts("main .post-item h3");
+    let titles = page.texts("main .post-item h2");
     assert_eq!(
         page.texts("main .list-head .count"),
         [titles.len().to_string()],
@@ -237,7 +237,7 @@ async fn 검색_결과의_정렬과_더_보기는_검색어를_이어_가고_지
         first.attrs("main a.search-clear", "href"),
         ["/posts?sort=old&view=card"]
     );
-    assert_eq!(second.texts("main .post-item h3"), ["글 21"]);
+    assert_eq!(second.texts("main .post-item h2"), ["글 21"]);
     assert_eq!(second.texts(".end-mark"), ["21편을 모두 봤어요"]);
     assert_eq!(
         h.get(&format!("/posts?{word}&page=3")).await.status,
@@ -264,7 +264,7 @@ async fn 빈_검색어는_전체_글을_보이고_검색창은_공개_글이_있
     for path in ["/posts", "/posts?q=", "/posts?q=+%20"] {
         let page = h.get(path).await.page();
         assert_eq!(page.texts("h1"), ["전체 글"], "{path}");
-        assert_eq!(page.texts("main .post-item h3"), ["첫 글"], "{path}");
+        assert_eq!(page.texts("main .post-item h2"), ["첫 글"], "{path}");
         assert_eq!(page.attrs("main form", "action"), ["/posts"], "{path}");
         assert!(
             page.attrs("main a.search-clear", "href").is_empty(),

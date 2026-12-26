@@ -104,7 +104,7 @@ fn 표시(name: &str, mark: &str) -> (String, String) {
 
 #[sqlx::test]
 async fn 한_줄_소개와_바깥_링크는_홈에만_있고_비운_것은_빠진다(pool: PgPool) {
-    let mut h = Harness::with(
+    let h = Harness::with(
         pool,
         Setup {
             threads_url: Some("https://www.threads.net/@broco"),
@@ -132,11 +132,12 @@ async fn 한_줄_소개와_바깥_링크는_홈에만_있고_비운_것은_빠�
         assert!(page.texts(".links a").is_empty(), "{path}");
     }
 
-    h.restart(Setup {
-        blog_tagline: String::new(),
-        ..Setup::default()
-    })
-    .await;
+    let emptied = h
+        .put("/api/blog")
+        .session(&owner)
+        .json(json!({ "name": BLOG_NAME, "tagline": "", "description": "", "github_url": "", "threads_url": "" }))
+        .await;
+    assert_eq!(emptied.status, StatusCode::OK, "{}", emptied.text());
 
     let home = h.get("/").await.page();
     assert!(home.texts("main .tagline").is_empty(), "{}", home.source);

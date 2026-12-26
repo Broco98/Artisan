@@ -2,7 +2,6 @@ import { useQuery } from '@tanstack/react-query'
 import { getRouteApi, Link, useSearch } from '@tanstack/react-router'
 import { ArrowLeft, ArrowUpRight, Ellipsis, Eye, ImagePlus, Link2, Trash2 } from 'lucide-react'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 import { categoriesQuery, flattenCategories } from '@/entities/category'
 import { meQuery } from '@/entities/owner'
@@ -13,6 +12,7 @@ import { errorMessage } from '@/shared/lib/error-message'
 import { formatDate } from '@/shared/lib/format'
 import { Button } from '@/shared/ui/button'
 import { Menu, MenuContent, MenuItem, MenuTrigger } from '@/shared/ui/menu'
+import { useNotice } from '@/shared/ui/notice'
 import { TopBar } from '@/shared/ui/top-bar'
 import { usePostEditing, type Draft } from '../model/use-post-editing'
 import { CategoryPick } from './category-select'
@@ -88,7 +88,7 @@ function PostFields({ initialPost, onLoad }: { initialPost: Post; onLoad: (post:
   const address = serverPost.number && me ? postAddress(me.public_url, serverPost.number) : null
   const [opened, setOpened] = useState<Window | null>(null)
   const [snapshot, setSnapshot] = useState<Draft>(editing.snapshot)
-  const [copied, setCopied] = useState(false)
+  const say = useNotice()
   const hasUnsaved = ['pending', 'saving', 'error'].includes(autosave.status)
   const access = accessOf({ ...serverPost, has_changes: serverPost.has_changes || hasUnsaved })
   const saveFailed = autosave.status === 'error' || autosave.status === 'conflict'
@@ -105,8 +105,7 @@ function PostFields({ initialPost, onLoad }: { initialPost: Post; onLoad: (post:
     if (!address) return
     try {
       await navigator.clipboard.writeText(address)
-      setCopied(true)
-      setTimeout(() => setCopied(false), 2000)
+      say(t('postEdit.publish.copied'))
     } catch {
       window.prompt(t('postEdit.publish.address'), address)
     }
@@ -170,13 +169,6 @@ function PostFields({ initialPost, onLoad }: { initialPost: Post; onLoad: (post:
           </button>
         )}
       </PostEditor>
-      {copied &&
-        createPortal(
-          <div role="status" className="toast">
-            {t('postEdit.publish.copied')}
-          </div>,
-          document.body,
-        )}
       {opened === 'cover' && (
         <CoverPicker
           post={snapshot}
@@ -229,7 +221,7 @@ function PostFields({ initialPost, onLoad }: { initialPost: Post; onLoad: (post:
 function PublishButton({ access, disabled, open }: { access: Access; disabled?: boolean; open: () => void }) {
   const { t } = useTranslation()
   return (
-    <Button variant={access === 'public' ? 'ghost' : 'default'} disabled={disabled} onClick={open}>
+    <Button variant={access === 'changed' ? 'default' : 'secondary'} disabled={disabled} onClick={open}>
       {t(`postEdit.publish.${access}`)}
     </Button>
   )

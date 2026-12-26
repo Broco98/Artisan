@@ -187,27 +187,12 @@ html[data-post-view="card"] .view-switch [data-view-link="card"] {
   margin-top: var(--space-3);
 }
 
-.year {
-  display: grid;
-  grid-template-columns: 88px minmax(0, 1fr);
-  padding: var(--space-3) 0;
+.post-list ul {
+  padding-top: var(--space-2);
   border-top: 1px solid var(--color-line);
 }
 
-.year h2 {
-  position: sticky;
-  top: var(--bar);
-  align-self: start;
-  padding: 9px 0;
-  font: 600 16px/1.5 var(--font-sans);
-  font-variant-numeric: tabular-nums;
-}
-
-.year h2 span {
-  font-weight: 500;
-}
-
-.post-item h3 {
+.post-item h2 {
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
@@ -218,6 +203,7 @@ html[data-post-view="card"] .view-switch [data-view-link="card"] {
 
 .post-item time {
   color: var(--color-text-soft);
+  font: var(--type-caption);
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
@@ -236,12 +222,12 @@ html[data-post-view="list"] .front {
 
 html[data-post-view="list"] .post-item a {
   display: grid;
-  grid-template-columns: 72px minmax(0, 1fr) fit-content(10em);
+  grid-template-columns: minmax(0, 1fr) fit-content(10em) minmax(108px, auto);
   align-items: baseline;
   gap: var(--space-4);
   min-height: var(--control);
-  margin-right: calc(var(--space-3) * -1);
-  padding: 9px var(--space-3) 9px 0;
+  margin-inline: calc(var(--space-3) * -1);
+  padding: 9px var(--space-3);
   border-radius: var(--radius);
 }
 
@@ -250,53 +236,31 @@ html[data-post-view="list"] .post-item a:hover {
 }
 
 html[data-post-view="list"] .post-item time {
+  grid-column: 3;
   text-align: right;
 }
 
-html[data-post-view="list"] .post-item.starts-month:not(:first-child) {
-  padding-top: var(--space-3);
-}
-
-html[data-post-view="list"] .post-item:not(.starts-month) .month,
-html[data-post-view="list"] .post-item:not(.starts-day) .day {
-  opacity: 0;
-}
-
-html[data-post-view="card"] .year {
-  grid-template-columns: minmax(0, 1fr);
-  padding: var(--space-3) 0 var(--space-6);
-}
-
-html[data-post-view="card"] .year h2 {
-  position: static;
-  padding: var(--space-1) 0 var(--space-3);
-}
-
-html[data-post-view="card"] .year ul {
+html[data-post-view="card"] .post-list ul {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(220px, 100%), 1fr));
   gap: var(--space-5) var(--space-4);
+  padding-top: var(--space-4);
 }
 
 html[data-post-view="card"] .post-item a {
   display: grid;
-  grid-template-columns: fit-content(calc(100% - 5.5em)) minmax(0, 1fr);
+  grid-template-columns: fit-content(calc(100% - 108px - var(--space-2))) minmax(0, 1fr);
   column-gap: var(--space-2);
 }
 
-html[data-post-view="card"] .post-item :is(.front, h3) {
+html[data-post-view="card"] .post-item :is(.front, h2) {
   grid-column: 1 / -1;
 }
 
-html[data-post-view="card"] .post-item h3 {
+html[data-post-view="card"] .post-item h2 {
   margin: var(--space-3) 0 var(--space-1);
   font-weight: 600;
   line-height: 1.45;
-}
-
-html[data-post-view="card"] .post-item time {
-  order: 1;
-  font: var(--type-caption);
 }
 
 .front {
@@ -439,27 +403,21 @@ html[data-js] .more-zone:not([data-failed]) > .more-button {
     max-width: 12em;
   }
 
-  .year {
-    grid-template-columns: minmax(0, 1fr);
-    padding-top: 0;
-  }
-
-  .year h2 {
-    z-index: 1;
-    padding: var(--space-3) 0 var(--space-1);
-    background: var(--color-page);
-  }
-
   html[data-post-view="list"] .post-item a {
-    grid-template-columns: 64px minmax(0, 1fr);
-    gap: 0 var(--space-3);
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 2px var(--space-3);
+  }
+
+  html[data-post-view="list"] .post-item h2 {
+    grid-column: 1 / -1;
   }
 
   html[data-post-view="list"] .post-item time {
-    font-size: 14px;
+    grid-column: 2;
   }
 
-  html[data-post-view="list"] .where {
-    grid-column: 2;
+  html[data-post-view="list"] .post-item h2 + time {
+    grid-column: 1;
+    text-align: left;
   }
 }

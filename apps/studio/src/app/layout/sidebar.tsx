@@ -1,40 +1,24 @@
 import { useQuery } from '@tanstack/react-query'
-import { Link, useNavigate } from '@tanstack/react-router'
-import {
-  ArrowUpRight,
-  Ellipsis,
-  Inbox,
-  LogOut,
-  Moon,
-  PanelLeft,
-  PenLine,
-  Rows3,
-  Search,
-  Settings2,
-  Sun,
-  type LucideIcon,
-} from 'lucide-react'
+import { Link } from '@tanstack/react-router'
+import { House, Inbox, PanelLeft, PenLine, Rows3, Search, type LucideIcon } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { categoriesQuery } from '@/entities/category'
-import { meQuery } from '@/entities/owner'
 import { CategoryTree } from '@/features/manage-categories'
 import { NewPost } from '@/features/new-post'
-import { useTheme } from '@/shared/lib/theme'
-import { Menu, MenuContent, MenuItem, MenuTrigger } from '@/shared/ui/menu'
+import { AccountMenu } from './account-menu'
+import { UNCATEGORIZED, type MenuProps } from './menu-props'
 
 const SEARCH_SHORTCUT = /Mac|iPhone|iPad/.test(navigator.userAgent) ? '⌘ K' : 'Ctrl K'
-const UNCATEGORIZED = 'none'
 
-interface SidebarProps {
-  atList: boolean
-  category?: string
-  holding?: string
-  close: () => void
-  openSearch: () => void
-  logOut: () => void
-}
-
-export function Sidebar({ atList, category, holding, close, openSearch, logOut }: SidebarProps) {
+export function Sidebar({
+  atList,
+  category,
+  holding,
+  flip,
+  openSearch,
+  editCategories,
+  logOut,
+}: MenuProps & { atList: boolean }) {
   const { t } = useTranslation()
   const { data: tree } = useQuery(categoriesQuery)
   function shelf(id: string | undefined, name: string, Icon: LucideIcon, count?: number) {
@@ -67,7 +51,7 @@ export function Sidebar({ atList, category, holding, close, openSearch, logOut }
           </span>
           <b>{t('app.name')}</b>
         </Link>
-        <button className="round" aria-label={t('admin.closeSidebar')} data-close-sidebar="" onClick={close}>
+        <button className="round" aria-label={t('admin.closeSidebar')} data-close-sidebar="" onClick={flip}>
           <PanelLeft />
         </button>
       </div>
@@ -82,58 +66,22 @@ export function Sidebar({ atList, category, holding, close, openSearch, logOut }
           <kbd>{SEARCH_SHORTCUT}</kbd>
         </button>
       </div>
-      <div className="side-scroll">
+      <div className="side-scroll" data-drag-scroll="">
+        <Link to="/home" search={(now) => ({ ...now, category: undefined })} className="side-row">
+          <House />
+          <span className="name">{t('home.title')}</span>
+        </Link>
         {shelf(undefined, t('posts.title'), Rows3, tree?.total)}
         {shelf(UNCATEGORIZED, t('postEdit.category.none'), Inbox, tree?.uncategorized)}
-        <CategoryTree active={atList ? chosen : undefined} holding={holding === UNCATEGORIZED ? undefined : holding} />
+        <CategoryTree
+          active={atList ? chosen : undefined}
+          holding={holding === UNCATEGORIZED ? undefined : holding}
+          editAll={editCategories}
+        />
       </div>
       <div className="side-foot">
         <AccountMenu logOut={logOut} />
       </div>
     </aside>
-  )
-}
-
-function AccountMenu({ logOut }: { logOut: () => void }) {
-  const { t } = useTranslation()
-  const navigate = useNavigate()
-  const { theme, flip } = useTheme()
-  const { data: me } = useQuery(meQuery)
-  const [initial = ''] = me?.blog_name ?? ''
-  return (
-    <Menu>
-      <MenuTrigger className="who" aria-label={t('admin.account', { name: me?.blog_name ?? '' })}>
-        <span className="mark" aria-hidden="true">
-          {initial.toUpperCase()}
-        </span>
-        <b className="name">{me?.blog_name}</b>
-        <Ellipsis />
-      </MenuTrigger>
-      <MenuContent side="top" align="start" className="min-w-(--radix-dropdown-menu-trigger-width)">
-        <MenuItem asChild>
-          <a href={me?.public_url} target="_blank" rel="noopener">
-            <ArrowUpRight />
-            {t('admin.myBlog')}
-          </a>
-        </MenuItem>
-        <MenuItem onSelect={() => void navigate({ to: '/settings', search: true })}>
-          <Settings2 />
-          {t('admin.settings')}
-        </MenuItem>
-        <MenuItem
-          onSelect={(event) => {
-            event.preventDefault()
-            flip()
-          }}
-        >
-          {theme === 'dark' ? <Sun /> : <Moon />}
-          {t(theme === 'dark' ? 'admin.lightTheme' : 'admin.darkTheme')}
-        </MenuItem>
-        <MenuItem onSelect={logOut}>
-          <LogOut />
-          {t('admin.logout')}
-        </MenuItem>
-      </MenuContent>
-    </Menu>
   )
 }

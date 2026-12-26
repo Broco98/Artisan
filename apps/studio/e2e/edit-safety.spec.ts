@@ -114,7 +114,7 @@ test('비공개 전환 시 다른 기기의 수정본을 발견하면 발행 전
 test('공개 경로 조회 중이거나 지정한 카테고리가 사라지면 발행할 수 없다', async ({ page }) => {
   const { id, categoryId } = await preparePost(page, '사라진 경로 확인')
   await page.goto(`/admin/posts/${id}`)
-  await expect(page.getByRole('combobox', { name: ko.postEdit.category.label })).toHaveValue(categoryId)
+  await expect(page.getByRole('combobox', { name: ko.postEdit.category.label })).toHaveText('사라진 경로 확인')
   const load = gate()
   await page.route('**/api/categories', async (route) => {
     await load.wait
@@ -172,9 +172,9 @@ test('본문 그림을 올리는 동안에는 미리보기와 발행을 기다�
 })
 
 test('공개 경로 조회가 실패하면 이전 경로로 발행할 수 없고 다시 불러온 뒤에 발행할 수 있다', async ({ page }) => {
-  const { id, categoryId } = await preparePost(page, '경로 다시 불러오기')
+  const { id } = await preparePost(page, '경로 다시 불러오기')
   await page.goto(`/admin/posts/${id}`)
-  await expect(page.getByRole('combobox', { name: ko.postEdit.category.label })).toHaveValue(categoryId)
+  await expect(page.getByRole('combobox', { name: ko.postEdit.category.label })).toHaveText('경로 다시 불러오기')
   await page.route('**/api/categories', (route) => route.abort())
   const dialog = await openPublishWindow(page, publish.private)
   const submit = dialog.getByRole('button', { name: publish.private, exact: true })

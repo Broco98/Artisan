@@ -8,11 +8,13 @@ import { errorMessage } from '@/shared/lib/error-message'
 export function NewPost({
   category,
   children,
-  className = 'new',
+  className,
+  label,
 }: {
   category?: string
   children: ReactNode
-  className?: string
+  className: string
+  label?: string
 }) {
   const cache = useQueryClient()
   const navigate = useNavigate()
@@ -27,10 +29,10 @@ export function NewPost({
   })
   return (
     <>
-      <button className={className} disabled={create.isPending} onClick={() => create.mutate()}>
+      <button className={className} aria-label={label} disabled={create.isPending} onClick={() => create.mutate()}>
         {children}
       </button>
-      {create.isError && <p role="alert">{errorMessage(create.error)}</p>}
+      {create.isError && <p role="alert" className="write-failed">{errorMessage(create.error)}</p>}
     </>
   )
 }

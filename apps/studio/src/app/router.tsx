@@ -3,14 +3,14 @@ import { Outlet, createRootRouteWithContext, createRoute, createRouter, redirect
 import { meQuery, passwordSetupStatus, resumeSession } from '@/entities/owner'
 import { CardEditPage } from '@/pages/card-edit'
 import { CardsPage, cardsSearch } from '@/pages/cards'
-import { OwnerLayout } from './layout/owner-layout'
+import { HomePage } from '@/pages/home'
 import { LoginPage } from '@/pages/login'
-
 import { PostEditPage } from '@/pages/post-edit'
 import { PostsPage } from '@/pages/posts'
 import { SettingsPage } from '@/pages/settings'
 import { SetupPage } from '@/pages/setup'
 import { isUnauthorized, type Me } from '@/shared/api'
+import { OwnerLayout } from './layout/owner-layout'
 
 export interface RouterContext {
   queryClient: QueryClient
@@ -44,14 +44,22 @@ export const setupRoute = createRoute({
   component: SetupPage,
 })
 
+interface OwnerSearch {
+  category?: string
+  show?: 'public' | 'private'
+  grid?: boolean
+  oldest?: boolean
+}
+
 export const ownerRoute = createRoute({
   getParentRoute: () => rootRoute,
   id: 'owner',
-  validateSearch: (search: Record<string, unknown>): { category?: string; grid?: boolean; oldest?: boolean } => ({
+  validateSearch: (search: Record<string, unknown>): OwnerSearch => ({
     category:
       typeof search.category === 'string' && /^(none|[a-f0-9-]{36})$/.test(search.category)
         ? search.category
         : undefined,
+    show: search.show === 'public' || search.show === 'private' ? search.show : undefined,
     grid: search.grid === true || undefined,
     oldest: search.oldest === true || undefined,
   }),
@@ -72,6 +80,12 @@ export const menuRoute = createRoute({
   beforeLoad: () => {
     throw redirect({ to: '/posts', replace: true })
   },
+})
+
+export const homeRoute = createRoute({
+  getParentRoute: () => ownerRoute,
+  path: 'home',
+  component: HomePage,
 })
 
 export const settingsRoute = createRoute({
@@ -118,6 +132,7 @@ const routeTree = rootRoute.addChildren([
   setupRoute,
   ownerRoute.addChildren([
     menuRoute,
+    homeRoute,
     settingsRoute,
     cardsRoute,
     cardEditRoute,

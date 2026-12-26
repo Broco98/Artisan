@@ -15,6 +15,7 @@ export const postsKey = ['posts'] as const
 export interface ListOptions {
   category?: string
   oldest?: boolean
+  show?: 'public' | 'private'
   q?: string
 }
 
@@ -27,6 +28,7 @@ export function postsQuery(options: ListOptions = {}) {
       if (options.category === 'none') params.set('uncategorized', 'true')
       else if (options.category) params.set('category', options.category)
       if (options.oldest) params.set('oldest', 'true')
+      if (options.show) params.set('public', String(options.show === 'public'))
       if (options.q) params.set('q', options.q)
       return api<PostList>('GET', '/api/posts?' + params)
     },

@@ -1,4 +1,3 @@
-import { useTranslation } from 'react-i18next'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   categoriesKey,
@@ -11,57 +10,51 @@ import {
 } from '@/entities/category'
 import { postsKey } from '@/entities/post'
 import type { Category, CategoryTreeNode } from '@/shared/api'
+import { moved, positionOf, renamed, type Goal } from './tree'
 
-export interface Destination {
-  parentId: string | null
-  position: number
+const ONE_AT_A_TIME = { id: 'categories' }
+
+interface Change {
+  send: () => Promise<Category | void>
+  ahead?: (tree: CategoryTreeNode[]) => CategoryTreeNode[]
 }
 
 export function useCategories() {
-  const { t } = useTranslation()
   const cache = useQueryClient()
   const query = useQuery(categoriesQuery)
   const roots = query.data?.categories ?? []
-  const rows = flattenCategories(roots)
-  const find = (id: string | null) => rows.find((row) => row.category.id === id)
-  const siblings = (parentId: string | null) => (parentId ? (find(parentId)?.category.children ?? []) : roots)
   const mutation = useMutation({
-    mutationFn: (action: () => Promise<Category | void>) => action(),
-    onSuccess: async () => {
-      await Promise.all([
+    scope: ONE_AT_A_TIME,
+    mutationFn: ({ send }: Change) => send(),
+    onMutate: async ({ ahead }) => {
+      if (!ahead) return
+      await cache.cancelQueries({ queryKey: categoriesKey })
+      cache.setQueryData(categoriesQuery.queryKey, (tree) => tree && { ...tree, categories: ahead(tree.categories) })
+    },
+    onSettled: () =>
+      Promise.all([
         cache.invalidateQueries({ queryKey: categoriesKey }),
         cache.invalidateQueries({ queryKey: postsKey }),
-      ])
-    },
+      ]),
   })
-  function canMove(node: CategoryTreeNode, parentId: string | null) {
-    if (parentId && (node.children.length || node.id === parentId || find(parentId)?.category.parent_id !== null))
-      return false
-    return !siblings(parentId).some((c) => c.id !== node.id && c.name === node.name)
-  }
-  function move(node: CategoryTreeNode, { parentId, position }: Destination) {
-    if (!canMove(node, parentId)) return
-    const newPath = [...(find(parentId)?.path ?? []), node.name].join(' › ')
-    if (
-      node.published &&
-      node.parent_id !== parentId &&
-      !window.confirm(t('categories.confirmMove', { path: newPath }))
-    )
-      return
-    mutation.mutate(() => moveCategory(node.id, { parent_id: parentId, position }))
-  }
+  const treeNow = () => cache.getQueryData(categoriesQuery.queryKey)?.categories ?? []
   return {
     query,
     roots,
-    rows,
-    find,
-    siblings,
-    canMove,
-    move,
+    rows: flattenCategories(roots),
+    treeNow,
     mutation,
     create: (name: string, parent: string | null) =>
-      mutation.mutateAsync(() => createCategory(name, parent ?? undefined)),
-    rename: (id: string, name: string) => mutation.mutateAsync(() => renameCategory(id, name)),
-    remove: (id: string) => mutation.mutateAsync(() => deleteCategory(id)),
+      mutation.mutateAsync({ send: () => createCategory(name, parent ?? undefined) }) as Promise<Category>,
+    rename: (id: string, name: string) =>
+      mutation.mutateAsync({ send: () => renameCategory(id, name), ahead: (tree) => renamed(tree, id, name) }),
+    move: (id: string, goal: Goal) => {
+      const position = positionOf(treeNow(), id, goal)
+      return mutation.mutateAsync({
+        send: () => moveCategory(id, { parent_id: goal.parentId, position }),
+        ahead: (tree) => moved(tree, id, goal),
+      })
+    },
+    remove: (id: string) => mutation.mutateAsync({ send: () => deleteCategory(id) }),
   }
 }

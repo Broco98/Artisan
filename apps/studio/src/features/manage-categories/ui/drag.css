@@ -1,0 +1,69 @@
+.category-ghost {
+  position: fixed;
+  z-index: 60;
+  top: 0;
+  left: 0;
+  display: grid;
+  max-width: 300px;
+  padding: 7px var(--space-3);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius);
+  background: var(--color-page);
+  box-shadow: var(--shadow-float);
+  pointer-events: none;
+}
+
+.category-ghost b {
+  overflow: hidden;
+  font: 600 14px/1.5 var(--font-sans);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.category-ghost span {
+  color: var(--color-accent-text);
+  font: var(--type-caption);
+}
+
+.category-ghost[data-refused] span {
+  color: var(--color-danger);
+}
+
+.category-line {
+  position: fixed;
+  z-index: 59;
+  height: 2px;
+  margin-top: -1px;
+  border-radius: 2px;
+  background: var(--color-accent);
+  pointer-events: none;
+}
+
+.category-line::before {
+  position: absolute;
+  top: -3px;
+  left: -4px;
+  width: 8px;
+  height: 8px;
+  border: 2px solid var(--color-accent);
+  border-radius: 50%;
+  background: var(--color-page);
+  content: "";
+}
+
+[data-dragging],
+[data-dragging] * {
+  cursor: grabbing !important;
+  user-select: none;
+}
+
+[data-lifted],
+li:has(> [data-lifted]) > ul {
+  opacity: 0.35;
+}
+
+[data-dragging] .edit-row[data-row][data-into],
+[data-dragging] .topic[data-row][data-into] .side-row {
+  border-radius: var(--radius);
+  background: var(--color-accent-soft);
+}

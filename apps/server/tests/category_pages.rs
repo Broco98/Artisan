@@ -42,7 +42,7 @@ async fn 공개_글(h: &Harness, owner: &Session, title: &str, category: &str) -
 }
 
 fn 글_제목(page: &Page) -> Vec<String> {
-    page.texts("main .post-item h3")
+    page.texts("main .post-item h2")
 }
 
 fn 카테고리_목록(page: &Page) -> Vec<(String, String)> {

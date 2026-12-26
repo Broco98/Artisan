@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import type { Card } from '../src/shared/api/types/Card.ts'
 import { ko } from '../src/shared/i18n/ko.ts'
+import { pick } from './studio.ts'
 import { E2E } from './env.ts'
 
 const thisRun = Date.now().toString(36)
@@ -80,7 +81,7 @@ test('카드 목록에서 태그를 골라 거르고, 스크롤하면 이어 받
   await expect(cards.nth(1)).toHaveAccessibleName(title(1))
 
   const sort = page.getByRole('combobox', { name: ko.cards.sort.label })
-  await sort.selectOption({ label: ko.cards.sort.created_asc })
+  await pick(sort, ko.cards.sort.created_asc)
   await expect(cards.nth(0)).toHaveAccessibleName(title(1))
   await expect(cards.nth(1)).toHaveAccessibleName(title(2))
 
@@ -89,10 +90,10 @@ test('카드 목록에서 태그를 골라 거르고, 스크롤하면 이어 받
     data: { title: first!.title, tags: first!.tags, memo: first!.memo, version: first!.version },
   })
   expect(firstCardEdited.status()).toBe(200)
-  await sort.selectOption({ label: ko.cards.sort.updated_desc })
+  await pick(sort, ko.cards.sort.updated_desc)
   await expect(cards.nth(0)).toHaveAccessibleName(title(1))
   await expect(cards.nth(1)).toHaveAccessibleName(title(2))
-  await sort.selectOption({ label: ko.cards.sort.created_desc })
+  await pick(sort, ko.cards.sort.created_desc)
   await expect(cards.nth(0)).toHaveAccessibleName(title(2))
   await expect(cards.nth(1)).toHaveAccessibleName(title(1))
 

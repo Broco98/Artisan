@@ -97,7 +97,9 @@ fn api_error(e: OwnerError) -> ApiError {
         }
         OwnerError::PasswordTooShort => ApiError::validation(e.to_string()),
         OwnerError::SetupLinkInvalid => ApiError::new(ErrorCode::SetupLinkInvalid, e.to_string()),
-        OwnerError::Password(_) | OwnerError::Storage(_) => ApiError::internal(e),
+        OwnerError::FirstProfile(_) | OwnerError::Password(_) | OwnerError::Storage(_) => {
+            ApiError::internal(e)
+        }
     }
 }
 

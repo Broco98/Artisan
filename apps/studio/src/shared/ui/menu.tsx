@@ -5,9 +5,13 @@ import type { ComponentProps } from 'react'
 export const Menu = DropdownMenu.Root
 export const MenuTrigger = DropdownMenu.Trigger
 
-export function MenuContent({ className, ...props }: ComponentProps<typeof DropdownMenu.Content>) {
+export function MenuContent({
+  className,
+  container,
+  ...props
+}: ComponentProps<typeof DropdownMenu.Content> & { container?: HTMLElement | null }) {
   return (
-    <DropdownMenu.Portal>
+    <DropdownMenu.Portal container={container}>
       <DropdownMenu.Content
         sideOffset={4}
         collisionPadding={8}
@@ -19,6 +23,10 @@ export function MenuContent({ className, ...props }: ComponentProps<typeof Dropd
       />
     </DropdownMenu.Portal>
   )
+}
+
+export function MenuSeparator() {
+  return <DropdownMenu.Separator className="-mx-1 my-1 h-px bg-border" />
 }
 
 export function MenuItem({

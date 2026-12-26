@@ -1,52 +1,39 @@
 import { useQuery } from '@tanstack/react-query'
-import { ChevronDown } from 'lucide-react'
-import type { ComponentProps } from 'react'
 import { useTranslation } from 'react-i18next'
-import { categoriesQuery, categoryPath, flattenCategories } from '@/entities/category'
-import { SelectBox } from '@/shared/ui/select-box'
+import { categoriesQuery, flattenCategories } from '@/entities/category'
+import { Picker } from '@/shared/ui/picker'
 
 interface CategoryChoice {
   value: string | null
   onChange: (categoryId: string | null) => void
+  className?: string
 }
 
-function useCategorySelect({ value, onChange }: CategoryChoice) {
+export function CategorySelect({ value, onChange, className }: CategoryChoice) {
   const { t } = useTranslation()
-  const categories = useQuery(categoriesQuery)
-  const rows = flattenCategories(categories.data?.categories ?? [])
-  const cannotShowChosenCategoryYet = !categories.data
-  const select: ComponentProps<'select'> = {
-    'aria-label': t('postEdit.category.label'),
-    disabled: cannotShowChosenCategoryYet,
-    value: value ?? '',
-    onChange: (event) => onChange(event.target.value || null),
-    children: (
-      <>
-        <option value="">{t('postEdit.category.none')}</option>
-        {rows.map(({ category, path }) => (
-          <option key={category.id} value={category.id}>
-            {path.join(' › ')}
-          </option>
-        ))}
-      </>
-    ),
-  }
-  return { select, path: categoryPath(rows, value) ?? t('postEdit.category.none') }
-}
-
-export function CategorySelect(choice: CategoryChoice) {
-  return <SelectBox {...useCategorySelect(choice).select} />
+  const { data } = useQuery(categoriesQuery)
+  const rows = flattenCategories(data?.categories ?? [])
+  const uncategorized = { value: '', name: t('postEdit.category.none') }
+  const cannotShowChosenCategoryYet = !data
+  return (
+    <Picker
+      label={t('postEdit.category.label')}
+      value={value ?? ''}
+      options={[
+        uncategorized,
+        ...rows.map(({ category, path }) => ({
+          value: category.id,
+          name: category.name,
+          above: path.length > 1 ? `${path[0]} › ` : undefined,
+        })),
+      ]}
+      onChange={(id) => onChange(id || null)}
+      disabled={cannotShowChosenCategoryYet}
+      className={className}
+    />
+  )
 }
 
 export function CategoryPick(choice: CategoryChoice) {
-  const { select, path } = useCategorySelect(choice)
-  return (
-    <span className="category-pick" title={path}>
-      <span className="name" aria-hidden="true">
-        {path}
-      </span>
-      <ChevronDown />
-      <select {...select} />
-    </span>
-  )
+  return <CategorySelect {...choice} className="category-pick" />
 }

@@ -12,3 +12,7 @@
   width: 14px;
   height: 14px;
 }
+
+.access.changed {
+  color: var(--color-accent-text);
+}

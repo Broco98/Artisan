@@ -148,7 +148,7 @@ fn 글의_줄(page: &Page) -> Vec<String> {
 }
 
 #[sqlx::test]
-async fn 목록은_글을_발행한_해로_묶고_달과_날이_바뀐_글을_표시한다(
+async fn 목록은_묶지_않고_이어지며_올해가_아닌_발행일에만_연도를_붙인다(
     pool: PgPool,
 ) {
     let h = Harness::new(pool).await;
@@ -172,24 +172,17 @@ async fn 목록은_글을_발행한_해로_묶고_달과_날이_바뀐_글을_�
 
     let page = h.get("/posts?sort=old").await.page();
 
-    assert_eq!(page.texts("main .year h2"), ["2026년", "2027년"]);
-    assert_eq!(page.attrs("main .year", "data-year"), ["2026", "2027"]);
+    assert_eq!(
+        page.texts("main .post-list :is(h2, h3)"),
+        ["작년 첫 글", "같은 날 글", "다음 날 글", "올해 글"]
+    );
     assert_eq!(
         글의_줄(&page),
         [
-            "12월 4일 작년 첫 글 회고 본문",
-            "12월 4일 같은 날 글 회고 본문",
-            "12월 5일 다음 날 글 회고 본문",
-            "1월 13일 올해 글 회고 본문",
-        ]
-    );
-    assert_eq!(
-        page.attrs("main .post-item", "class"),
-        [
-            "post-item starts-month starts-day",
-            "post-item",
-            "post-item starts-day",
-            "post-item starts-month starts-day",
+            "작년 첫 글 회고 2026년 12월 4일 본문",
+            "같은 날 글 회고 2026년 12월 4일 본문",
+            "다음 날 글 회고 2026년 12월 5일 본문",
+            "올해 글 회고 1월 13일 본문",
         ]
     );
 }

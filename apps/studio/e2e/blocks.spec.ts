@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { devices, expect, test, type Page } from '@playwright/test'
 import { ko } from '../src/shared/i18n/ko.ts'
 import { E2E } from './env.ts'
-import { openPublishWindow, publishPost } from './studio.ts'
+import { openPublishWindow, pick, publishPost } from './studio.ts'
 
 const allBlocks = JSON.parse(
   readFileSync(new URL('../../server/tests/fixtures/all-blocks.json', import.meta.url), 'utf8'),
@@ -112,7 +112,7 @@ test('주인은 / 메뉴로 지원 블록을 모두 넣고 카테고리를 골�
   await pickFromSlashMenu(page, '표', blocks.table)
   await page.keyboard.type('머리글')
 
-  await page.getByRole('combobox', { name: ko.postEdit.code.language }).selectOption('rust')
+  await pick(page.getByRole('combobox', { name: ko.postEdit.code.language }), 'rust')
 
   await expect(page.getByRole('status')).toHaveText(ko.postEdit.save.saved)
   const saved = await savedBody(page, postId(page))
@@ -147,7 +147,7 @@ test('주인은 / 메뉴로 지원 블록을 모두 넣고 카테고리를 골�
   await expect(reopened.locator('blockquote')).toHaveText('인용한 말')
   await expect(reopened.locator('aside[data-callout]')).toHaveText('눈에 띄게 둘 말')
   await expect(reopened.locator('pre')).toHaveText('let x = 1;')
-  await expect(page.getByRole('combobox', { name: ko.postEdit.code.language })).toHaveValue('rust')
+  await expect(page.getByRole('combobox', { name: ko.postEdit.code.language })).toHaveText('rust')
   await expect(reopened.locator('hr')).toHaveCount(1)
   await expect(reopened.locator('th').first()).toHaveText('머리글')
 
@@ -158,9 +158,7 @@ test('주인은 / 메뉴로 지원 블록을 모두 넣고 카테고리를 골�
   await page.keyboard.press('Escape')
 
   await page.getByRole('textbox', { name: ko.postEdit.titleLabel, exact: true }).fill('모든 블록이 든 글')
-  await page
-    .getByRole('combobox', { name: ko.postEdit.category.label, exact: true })
-    .selectOption({ label: '블록 발행' })
+  await pick(page.getByRole('combobox', { name: ko.postEdit.category.label, exact: true }), '블록 발행')
   const url = new URL(await publishPost(page))
   await expect(page.getByText(ko.posts.access.public, { exact: true })).toBeVisible()
   expect(url.origin).toBe(new URL(page.url()).origin)
