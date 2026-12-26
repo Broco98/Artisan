@@ -164,35 +164,51 @@ pub fn may_delete(post: &Post) -> Result<(), PostRefusal> {
 pub struct PresetCover {
     pub url: &'static str,
     pub svg: &'static str,
+    pub share_url: &'static str,
+    pub share_jpeg: &'static [u8],
 }
 
 macro_rules! preset {
     ($name:literal) => {
         PresetCover {
-            url: concat!("/covers/", $name),
-            svg: include_str!(concat!("../../static/covers/", $name)),
+            url: concat!("/covers/", $name, ".svg"),
+            svg: include_str!(concat!("../../static/covers/", $name, ".svg")),
+            share_url: concat!("/covers/", $name, ".jpg"),
+            share_jpeg: include_bytes!(concat!("../../static/covers/", $name, ".jpg")),
         }
     };
 }
 
 pub const PRESET_COVERS: &[PresetCover] = &[
-    preset!("sea.svg"),
-    preset!("lake.svg"),
-    preset!("sunset.svg"),
-    preset!("forest.svg"),
+    preset!("sea"),
+    preset!("lake"),
+    preset!("sunset"),
+    preset!("forest"),
 ];
 
+fn preset_cover(url: &str) -> Option<&'static PresetCover> {
+    PRESET_COVERS.iter().find(|cover| cover.url == url)
+}
+
 pub fn preset_svg(url: &str) -> Option<&'static str> {
+    preset_cover(url).map(|cover| cover.svg)
+}
+
+pub fn preset_share_jpeg(url: &str) -> Option<&'static [u8]> {
     PRESET_COVERS
         .iter()
-        .find(|cover| cover.url == url)
-        .map(|cover| cover.svg)
+        .find(|cover| cover.share_url == url)
+        .map(|cover| cover.share_jpeg)
+}
+
+pub fn share_image_url(cover: &str) -> &str {
+    preset_cover(cover).map_or(cover, |preset| preset.share_url)
 }
 
 pub fn uploaded_cover(cover: Option<&str>) -> Result<Option<ImageFile>, PostRefusal> {
     match cover {
         None => Ok(None),
-        Some(url) if preset_svg(url).is_some() => Ok(None),
+        Some(url) if preset_cover(url).is_some() => Ok(None),
         Some(url) => ImageFile::from_url(url)
             .map(Some)
             .ok_or(PostRefusal::InvalidCover),

@@ -6,10 +6,10 @@ use uuid::Uuid;
 
 use super::{
     domain::{
-        self, BlogInfo, Draft, HOME_POSTS, OTHER_POSTS_IN_CATEGORY, Order, PageRange, PostCardPage,
-        PostEnd, PublishedCard, PublishedPost, PublishedSummary, PublishedVersion, RECENT_POSTS,
-        ReaderCategory, SearchResults, UnreadablePublicBody, UnreadablePublishedBody,
-        WritingRecordYear,
+        self, BlogInfo, Draft, HOME_POSTS, LastPublication, OTHER_POSTS_IN_CATEGORY, Order,
+        PageRange, PostCard, PostCardPage, PostEnd, PublishedCard, PublishedPost, PublishedSummary,
+        PublishedVersion, RECENT_POSTS, ReaderCategory, SearchResults, UnreadablePublicBody,
+        UnreadablePublishedBody, WritingRecordYear,
     },
     store,
 };
@@ -105,6 +105,15 @@ pub async fn home_posts(pool: &PgPool, blog: BlogId) -> sqlx::Result<Vec<Publish
 
 pub async fn recent_posts(pool: &PgPool, blog: BlogId) -> sqlx::Result<Vec<PublishedSummary>> {
     store::published_list(pool, blog, RECENT_POSTS, 0).await
+}
+
+pub async fn feed_posts(pool: &PgPool, blog: BlogId) -> Result<Vec<PostCard>, ReadingError> {
+    let newest = PageRange::new(1, None);
+    Ok(all_posts(pool, blog, Order::Newest, &newest).await?.cards)
+}
+
+pub async fn last_publications(pool: &PgPool, blog: BlogId) -> sqlx::Result<Vec<LastPublication>> {
+    store::last_publications(pool, blog).await
 }
 
 async fn post_end(

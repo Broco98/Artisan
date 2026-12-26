@@ -6,6 +6,32 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
 <title>{% block title %}{{ frame.blog_name }}{% endblock %}</title>
+{% if let Some(preview) = frame.link_preview %}
+{% if !preview.description.is_empty() %}
+<meta name="description" content="{{ preview.description }}">
+<meta property="og:description" content="{{ preview.description }}">
+{% endif %}
+<link rel="canonical" href="{{ preview.address }}">
+<meta property="og:url" content="{{ preview.address }}">
+<meta property="og:site_name" content="{{ frame.blog_name }}">
+<meta property="og:locale" content="ko_KR">
+<meta property="og:title" content="{{ preview.title }}">
+{% if let Some(date) = preview.published_on %}
+<meta property="og:type" content="article">
+<meta property="article:published_time" content="{{ date }}">
+{% else %}
+<meta property="og:type" content="website">
+{% endif %}
+{% if let Some(image) = preview.image %}
+<meta property="og:image" content="{{ image }}">
+<meta name="twitter:card" content="summary_large_image">
+{% else %}
+<meta name="twitter:card" content="summary">
+{% endif %}
+{% else %}
+<meta name="robots" content="noindex">
+{% endif %}
+<link rel="alternate" type="application/rss+xml" title="{{ frame.blog_name }}" href="{{ frame.feed_address }}">
 <link rel="stylesheet" href="{{ crate::reading::http::templates::FONT_STYLESHEET }}">
 <link rel="stylesheet" href="{{ crate::reading::http::templates::stylesheet_href() }}">
 <script src="{{ crate::reading::http::templates::script_href() }}"></script>

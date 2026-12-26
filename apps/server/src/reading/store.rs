@@ -3,7 +3,7 @@ use sqlx::PgExecutor;
 use uuid::Uuid;
 
 use super::domain::{
-    Publication, PublishedBody, PublishedCard, PublishedSummary, PublishedVersion,
+    LastPublication, Publication, PublishedBody, PublishedCard, PublishedSummary, PublishedVersion,
 };
 use crate::blog_id::BlogId;
 
@@ -61,6 +61,22 @@ pub async fn published_list(
         blog.as_uuid(),
         limit,
         offset,
+    )
+    .fetch_all(db)
+    .await
+}
+
+pub async fn last_publications(
+    db: impl PgExecutor<'_>,
+    blog: BlogId,
+) -> sqlx::Result<Vec<LastPublication>> {
+    sqlx::query_as!(
+        LastPublication,
+        r#"SELECT number AS "number!", published_at AS "published_at!"
+           FROM posts
+           WHERE blog_id = $1 AND state = 'public'
+           ORDER BY published_on DESC, number DESC"#,
+        blog.as_uuid(),
     )
     .fetch_all(db)
     .await

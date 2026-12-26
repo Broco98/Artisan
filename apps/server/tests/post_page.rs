@@ -499,15 +499,21 @@ async fn 미리보기는_저장하지_않은_내용으로_발행한_뒤와_똑�
             .get(&format!("/posts/{}", published["number"]))
             .await
             .text();
-        let without_copy_button = |page: &str| {
+        let shown_without_copy_button = |page: &str| {
             page.lines()
+                .skip_while(|line| !line.contains("<body>"))
                 .filter(|line| !line.contains("data-copy-link"))
                 .map(str::trim)
                 .filter(|line| !line.is_empty())
                 .collect::<Vec<_>>()
                 .join("\n")
         };
-        assert_eq!(without_copy_button(&seen), without_copy_button(&page));
+        assert_eq!(
+            shown_without_copy_button(&seen),
+            shown_without_copy_button(&page)
+        );
+        let title = |page: &str| Page::parse(page.to_owned()).texts("title");
+        assert_eq!(title(&seen), title(&page));
     }
 }
 
