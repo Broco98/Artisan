@@ -266,3 +266,15 @@ test('글 바로 옆의 여백에서도 끌면 블록이, 누르면 그 줄 끝�
   await page.keyboard.type('째')
   await expect(line(page, '셋째')).toBeVisible()
 })
+
+test.describe('휴대폰', () => {
+  test.use({ viewport: { width: 412, height: 839 }, isMobile: true, hasTouch: true })
+
+  test('줄을 누르면 손잡이가 나와 그대로 있고, 손잡이를 누르면 블록을 골라 메뉴를 연다', async ({ page }) => {
+    await open(page, paragraph('첫 줄'), paragraph('둘째 줄'))
+    await line(page, '둘째 줄').tap()
+    await grip(page).tap()
+    await expect(chosen(page)).toHaveText('둘째 줄')
+    await expect(page.getByRole('menuitem', { name: words.blockMenu.delete })).toBeVisible()
+  })
+})

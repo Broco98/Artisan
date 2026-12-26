@@ -99,7 +99,7 @@ export function TableHandles({ editor, area }: { editor: Editor; area: HTMLEleme
     }
     const redraw = () => shown.current && show(shown.current)
     area.addEventListener('mousemove', move)
-    area.addEventListener('mouseleave', hide)
+    if (!byTouch) area.addEventListener('mouseleave', hide)
     area.addEventListener('scroll', redraw, true)
     window.addEventListener('resize', redraw)
     return () => {
@@ -109,7 +109,7 @@ export function TableHandles({ editor, area }: { editor: Editor; area: HTMLEleme
       area.removeEventListener('scroll', redraw, true)
       window.removeEventListener('resize', redraw)
     }
-  }, [area, editor, show])
+  }, [area, byTouch, editor, show])
 
   useEffect(() => {
     const follow = ({ transaction }: { transaction: Transaction }) => {

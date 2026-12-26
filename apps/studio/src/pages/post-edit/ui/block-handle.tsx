@@ -3,6 +3,7 @@ import type { Transaction } from '@tiptap/pm/state'
 import { GripVertical, Plus } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState, type PointerEvent } from 'react'
 import { useTranslation } from 'react-i18next'
+import { useMediaQuery } from '@/shared/lib/use-media-query'
 import { blockBeside, elementOf, leftEdge } from '../lib/block-area'
 import { chooseBlocks, chosenBlocks, leaveChosen } from '../lib/block-keys'
 import { BlockSelection } from '../lib/block-selection'
@@ -25,6 +26,7 @@ const OPTION = isApple ? '⌥' : 'Alt+'
 
 export function BlockHandle({ editor, area }: { editor: Editor; area: HTMLElement | null }) {
   const { t } = useTranslation()
+  const byTouch = useMediaQuery('(hover: none)')
   const [place, setPlace] = useState<Place | null>(null)
   const [open, setOpen] = useState(false)
   const handle = useRef<HTMLDivElement>(null)
@@ -79,7 +81,7 @@ export function BlockHandle({ editor, area }: { editor: Editor; area: HTMLElemen
       leaveChosen(editor)
     }
     area.addEventListener('mousemove', move)
-    area.addEventListener('mouseleave', hide)
+    if (!byTouch) area.addEventListener('mouseleave', hide)
     document.addEventListener('pointerdown', press, true)
     return () => {
       cancelAnimationFrame(frame)
@@ -87,7 +89,7 @@ export function BlockHandle({ editor, area }: { editor: Editor; area: HTMLElemen
       area.removeEventListener('mouseleave', hide)
       document.removeEventListener('pointerdown', press, true)
     }
-  }, [area, editor, show])
+  }, [area, byTouch, editor, show])
 
   useEffect(() => {
     const follow = ({ transaction }: { transaction: Transaction }) => {
