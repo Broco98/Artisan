@@ -1,12 +1,18 @@
-import { useTranslation } from 'react-i18next'
-import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
+import { keepPreviousData, useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
-import { useState, useEffect } from 'react'
-import { FileText, Search } from 'lucide-react'
+import { Search } from 'lucide-react'
+import { useEffect, useState, type KeyboardEvent } from 'react'
+import { useTranslation } from 'react-i18next'
 import { categoriesQuery, categoryPath, flattenCategories } from '@/entities/category'
-import { postsQuery } from '@/entities/post'
-import { StudioDialog } from '@/shared/ui/studio-dialog'
+import { PostAccess, accessOf, postsQuery } from '@/entities/post'
 import { errorMessage } from '@/shared/lib/error-message'
+import { formatDate } from '@/shared/lib/format'
+import { DialogCloseButton } from '@/shared/ui/dialog'
+import { StudioDialog } from '@/shared/ui/studio-dialog'
+import './post-search.css'
+
+const TYPING_PAUSE_MS = 150
+const RECENT_POSTS = 6
 
 export function PostSearch({ close }: { close: () => void }) {
   const { t } = useTranslation()
@@ -15,63 +21,123 @@ export function PostSearch({ close }: { close: () => void }) {
   const [selected, setSelected] = useState(0)
   const navigate = useNavigate()
   useEffect(() => {
-    const timer = setTimeout(() => setQuery(input.trim()), 150)
+    const timer = setTimeout(() => setQuery(input.trim()), TYPING_PAUSE_MS)
     return () => clearTimeout(timer)
   }, [input])
-  const list = useInfiniteQuery(postsQuery({ q: query }))
+  const list = useInfiniteQuery({ ...postsQuery({ q: query }), placeholderData: keepPreviousData })
   const paths = flattenCategories(useQuery(categoriesQuery).data?.categories ?? [])
-  const results = list.data?.pages.flatMap((page) => page.posts) ?? []
+  const found = list.data?.pages[0]
+  const results = (query ? found?.posts : found?.posts.slice(0, RECENT_POSTS)) ?? []
+  const total = found?.total ?? 0
+  const words = query.split(/\s+/).filter(Boolean)
+  const upToDate = query === input.trim() && !list.isPlaceholderData
+
   function open(postId: string) {
     close()
     void navigate({ to: '/posts/$postId', params: { postId }, search: true })
   }
+
+  function choose(event: KeyboardEvent) {
+    if (event.nativeEvent.isComposing) return
+    if (event.key === 'Enter' && results[selected] && upToDate) open(results[selected].id)
+    if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return
+    event.preventDefault()
+    const next = Math.max(0, Math.min(results.length - 1, selected + (event.key === 'ArrowUp' ? -1 : 1)))
+    setSelected(next)
+    document.getElementById(resultId(next))?.scrollIntoView({ block: 'nearest' })
+  }
+
+  const summary = !query
+    ? t('posts.search.recent')
+    : total > results.length
+      ? t('posts.search.first', { total, count: results.length })
+      : t('posts.search.count', { count: total })
+
   return (
-    <StudioDialog title={t('posts.search.title')} close={close}>
-      <div className="search">
+    <StudioDialog title={t('posts.search.title')} close={close} hideHead className="search">
+      <div className="search-line">
         <Search />
         <input
+          type="text"
+          role="combobox"
           aria-label={t('posts.search.label')}
+          aria-expanded={results.length > 0}
+          aria-controls="search-results"
+          aria-autocomplete="list"
+          aria-activedescendant={results.length > 0 ? resultId(selected) : undefined}
+          autoComplete="off"
+          enterKeyHint="go"
           autoFocus
           placeholder={t('posts.search.placeholder')}
           value={input}
-          onChange={(e) => {
-            setInput(e.target.value)
+          onChange={(event) => {
+            setInput(event.target.value)
             setSelected(0)
           }}
-          onKeyDown={(event) => {
-            if (event.nativeEvent.isComposing) return
-            if (event.key === 'Enter' && results[selected] && query === input.trim()) open(results[selected].id)
-            if (['ArrowUp', 'ArrowDown'].includes(event.key)) {
-              event.preventDefault()
-              const next = Math.max(0, Math.min(results.length - 1, selected + (event.key === 'ArrowUp' ? -1 : 1)))
-              setSelected(next)
-              document.getElementById('search-result-' + next)?.scrollIntoView({ block: 'nearest' })
-            }
-          }}
+          onKeyDown={choose}
         />
+        <DialogCloseButton />
       </div>
-      <div className="results">
-        {list.isError ? (
-          <p role="alert">{errorMessage(list.error)}</p>
-        ) : list.isPending ? (
-          <p>{t('posts.search.searching')}</p>
-        ) : (
-          !results.length && <p>{t('posts.search.noMatch')}</p>
-        )}
-        {results.map((post, index) => (
-          <button
-            id={'search-result-' + index}
-            className={'result ' + (index === selected ? 'active' : '')}
-            key={post.id}
-            onClick={() => open(post.id)}
-          >
-            <FileText />
-            {post.title || t('posts.untitled')}
-            <small>{categoryPath(paths, post.category_id) ?? t('postEdit.category.none')}</small>
-          </button>
-        ))}
-        {list.hasNextPage && <button onClick={() => list.fetchNextPage()}>{t('common.more')}</button>}
+      {results.length > 0 && <p className="search-summary">{summary}</p>}
+      {list.isError ? (
+        <p role="alert" className="search-nothing">
+          {errorMessage(list.error)}
+        </p>
+      ) : list.isPending ? (
+        <p className="search-nothing">{t('posts.search.searching')}</p>
+      ) : (
+        results.length === 0 && (
+          <p className="search-nothing">{query ? t('posts.search.noMatch', { query }) : t('posts.empty')}</p>
+        )
+      )}
+      <div className="search-results" role="listbox" id="search-results" aria-label={t('posts.search.results')}>
+        {results.map((post, index) => {
+          const access = accessOf(post)
+          return (
+            <button
+              id={resultId(index)}
+              role="option"
+              aria-selected={index === selected}
+              tabIndex={-1}
+              key={post.id}
+              onClick={() => open(post.id)}
+            >
+              <b>
+                {post.title.trim() ? (
+                  <Highlighted text={post.title} words={words} />
+                ) : (
+                  <span className="untitled">{t('posts.untitled')}</span>
+                )}
+              </b>
+              <span className="excerpt">
+                <Highlighted text={post.excerpt} words={words} />
+              </span>
+              <span className="about">
+                {access !== 'public' && <PostAccess access={access} />}
+                <span className="name">
+                  <Highlighted
+                    text={categoryPath(paths, post.category_id) ?? t('postEdit.category.none')}
+                    words={words}
+                  />
+                </span>
+                <time dateTime={post.created_at}>{formatDate(post.created_at)}</time>
+              </span>
+            </button>
+          )
+        })}
       </div>
     </StudioDialog>
   )
+}
+
+const resultId = (index: number) => 'search-result-' + index
+
+function Highlighted({ text, words }: { text: string; words: string[] }) {
+  if (words.length === 0) return text
+  const anyWord = new RegExp(`(${words.map(escapeForRegExp).join('|')})`, 'gi')
+  return text.split(anyWord).map((part, index) => (index % 2 === 1 ? <mark key={index}>{part}</mark> : part))
+}
+
+function escapeForRegExp(word: string): string {
+  return word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 }

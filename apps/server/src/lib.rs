@@ -117,6 +117,7 @@ fn router(state: AppState, admin_dir: &Path) -> Router {
         .merge(categories::router())
         .merge(cards::router())
         .merge(link_previews::router())
+        .merge(reading::owner_router())
         .route_layer(middleware::from_fn_with_state(
             state.clone(),
             owner::require_owner,

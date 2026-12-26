@@ -25,13 +25,12 @@ export function PasswordField({
         id={id}
         type="password"
         required
-        className="h-11 px-3"
         onChange={(event) => onChange(event.target.value)}
         aria-invalid={invalid}
         aria-describedby={help ? `${id}-help` : undefined}
       />
       {help && (
-        <p id={`${id}-help`} className="text-sm break-keep text-muted-foreground">
+        <p id={`${id}-help`} className="text-[13px] text-muted-foreground">
           {help}
         </p>
       )}

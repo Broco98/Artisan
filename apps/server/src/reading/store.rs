@@ -2,7 +2,9 @@ use chrono::NaiveDate;
 use sqlx::PgExecutor;
 use uuid::Uuid;
 
-use super::domain::{PublishedBody, PublishedCard, PublishedSummary, PublishedVersion};
+use super::domain::{
+    Publication, PublishedBody, PublishedCard, PublishedSummary, PublishedVersion,
+};
 use crate::blog_id::BlogId;
 
 pub async fn published_by_number(
@@ -14,12 +16,29 @@ pub async fn published_by_number(
         PublishedVersion,
         r#"SELECT p.published_title AS "title!", p.published_body AS "body!", p.published_cover AS cover,
                   p.published_on AS "published_on!", p.published_at AS "published_at!",
-                  c.number AS category_number
+                  p.published_category_id AS category_id
            FROM posts p
-           JOIN categories c ON c.blog_id = p.blog_id AND c.id = p.published_category_id
            WHERE p.blog_id = $1 AND p.number = $2 AND p.state = 'public'"#,
         blog.as_uuid(),
         number,
+    )
+    .fetch_optional(db)
+    .await
+}
+
+pub async fn publication_of(
+    db: impl PgExecutor<'_>,
+    blog: BlogId,
+    post_id: Uuid,
+) -> sqlx::Result<Option<Publication>> {
+    sqlx::query_as!(
+        Publication,
+        r#"SELECT number, published_on,
+                  CASE WHEN state = 'public' THEN published_category_id END AS public_category_id
+           FROM posts
+           WHERE blog_id = $1 AND id = $2"#,
+        blog.as_uuid(),
+        post_id,
     )
     .fetch_optional(db)
     .await

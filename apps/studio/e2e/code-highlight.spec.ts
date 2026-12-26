@@ -127,7 +127,7 @@ test('글쓰기 화면의 코드 블록도 공개 글과 같은 색으로 칠하
   await expect(editorCode).toHaveText(RUST)
 })
 
-test('글쓰기 화면과 미리보기의 코드는 바탕과 4.5:1 이상이고, 미리보기 제목에 링크 기호가 없다', async ({ page }) => {
+test('글쓰기 화면과 미리보기의 코드는 바탕과 4.5:1 이상이다', async ({ page }) => {
   const inlineCode = { type: 'text', text: 'sessions', marks: [{ type: 'code' }] }
   const post = await publishedPost(page, '코드 대비', [
     { type: 'heading', attrs: { level: 1 }, content: [{ type: 'text', text: '제목' }] },
@@ -143,12 +143,10 @@ test('글쓰기 화면과 미리보기의 코드는 바탕과 4.5:1 이상이고
       expect(await textContrast(body.locator(text).first()), text).toBeGreaterThanOrEqual(4.5)
   }
   await expectReadable(editor)
-  await page.getByRole('button', { name: ko.postEdit.preview.button }).click()
-  const preview = page.getByRole('dialog').locator('.post-body')
+  await page.getByRole('button', { name: ko.postEdit.preview.button, exact: true }).click()
+  const preview = page.getByRole('dialog').locator('iframe').contentFrame().locator('article')
   await expect(preview.locator('.hl-keyword').first()).toBeVisible()
   await expectReadable(preview)
-  await expect(preview.getByRole('heading', { name: '제목' })).toBeVisible()
-  await expect(preview.locator('[data-anchor]')).toBeHidden()
 })
 
 test('글쓰기 화면에서 고를 수 있는 언어는 모두 공개 글과 글쓰기 화면에서 칠해진다', async ({ page }) => {

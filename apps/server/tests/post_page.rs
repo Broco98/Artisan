@@ -451,3 +451,114 @@ async fn 링크_복사_단추는_자바스크립트가_있을_때만_보이고_�
     );
     assert_eq!(page.attrs(button, "aria-label"), ["링크 복사"]);
 }
+
+async fn 미리보기(h: &Harness, owner: &Session, post: &Value, draft: Value) -> Reply {
+    h.post(&format!(
+        "/api/posts/{}/preview",
+        post["id"].as_str().unwrap()
+    ))
+    .session(owner)
+    .json(draft)
+    .await
+}
+
+#[sqlx::test]
+async fn 미리보기는_저장하지_않은_내용으로_발행한_뒤와_똑같은_글_페이지를_그린다(
+    pool: PgPool,
+) {
+    let h = Harness::new(pool).await;
+    let owner = h.log_in().await;
+    let empty = 카테고리(&h, &owner, "처음 쓰는 곳").await;
+    let used = 카테고리(&h, &owner, "이미 쓴 곳").await;
+    공개_글(&h, &owner, "앞 글", &used).await;
+    let post = 새_초안(&h, &owner).await;
+    for category in [&empty, &used] {
+        let draft = json!({
+            "title": format!("새 글 {category}"),
+            "body": 문서(vec![제목(1, "첫 단락"), 문단("하나"), 제목(1, "둘째 단락"), 문단("둘")]),
+            "cover": "/covers/sea.svg",
+            "category_id": category,
+        });
+
+        let reply = 미리보기(&h, &owner, &post, draft.clone()).await;
+        assert_eq!(reply.status, StatusCode::OK, "{}", reply.text());
+        let seen = reply.json()["page"].as_str().unwrap().to_owned();
+        let stored = h
+            .get(&format!("/api/posts/{}", post["id"].as_str().unwrap()))
+            .session(&owner)
+            .await
+            .json();
+        assert_ne!(
+            stored["title"], draft["title"],
+            "미리보기는 저장하지 않는다"
+        );
+
+        let saved = 글을_저장한다(&h, &owner, &stored, draft).await.json();
+        let published = 발행했다(&h, &owner, &saved).await;
+        let page = h
+            .get(&format!("/posts/{}", published["number"]))
+            .await
+            .text();
+        let without_copy_button = |page: &str| {
+            page.lines()
+                .filter(|line| !line.contains("data-copy-link"))
+                .map(str::trim)
+                .filter(|line| !line.is_empty())
+                .collect::<Vec<_>>()
+                .join("\n")
+        };
+        assert_eq!(without_copy_button(&seen), without_copy_button(&page));
+    }
+}
+
+#[sqlx::test]
+async fn 제목도_카테고리도_없는_글을_미리_보면_독자가_볼_빈_자리가_그대로_보인다(
+    pool: PgPool,
+) {
+    let h = Harness::new(pool).await;
+    let owner = h.log_in().await;
+    let post = 새_초안(&h, &owner).await;
+    let draft = json!({ "title": " ", "body": 문서(vec![문단("본문")]), "cover": null, "category_id": null });
+
+    let page = support::Page::parse(
+        미리보기(&h, &owner, &post, draft).await.json()["page"]
+            .as_str()
+            .unwrap()
+            .to_owned(),
+    );
+
+    assert_eq!(page.texts("h1"), ["제목 없음"]);
+    assert!(page.texts(".post-path").is_empty());
+    assert_eq!(page.texts(".post-body p"), ["본문"]);
+    assert!(page.attrs("[data-copy-link]", "data-copy-link").is_empty());
+}
+
+#[sqlx::test]
+async fn 미리보기는_주인만_자기_블로그의_글로_보고_모르는_본문은_거절한다(
+    pool: PgPool,
+) {
+    let h = Harness::new(pool).await;
+    let owner = h.log_in().await;
+    let post = 새_초안(&h, &owner).await;
+    let path = format!("/api/posts/{}/preview", post["id"].as_str().unwrap());
+    let draft = json!({ "title": "", "body": 문서(vec![문단("본문")]), "cover": null, "category_id": null });
+
+    let stranger = h.post(&path).json(draft.clone()).await;
+    assert_eq!(stranger.status, StatusCode::UNAUTHORIZED);
+
+    let missing = json!({ "id": "00000000-0000-0000-0000-000000000000" });
+    assert_eq!(
+        미리보기(&h, &owner, &missing, draft.clone()).await.status,
+        StatusCode::NOT_FOUND
+    );
+    let other = h.another_blog().await;
+    assert_eq!(
+        미리보기(&h, &other.owner, &post, draft).await.status,
+        StatusCode::NOT_FOUND
+    );
+    let unknown = json!({ "title": "", "body": 문서(vec![json!({ "type": "video" })]), "cover": null, "category_id": null });
+    assert_eq!(
+        미리보기(&h, &owner, &post, unknown).await.error_code(),
+        "validation"
+    );
+}

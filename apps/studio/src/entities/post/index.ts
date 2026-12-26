@@ -11,3 +11,4 @@ export {
   unpublishPost,
   updatePost,
 } from './api/posts'
+export { PostAccess, accessOf, type Access } from './ui/post-access'

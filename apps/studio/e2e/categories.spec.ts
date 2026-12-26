@@ -32,7 +32,7 @@ test('사이드바에서 두 단계의 카테고리를 만들고 이동, 이름 
   await page.getByRole('button', { name: 'Rust 설정' }).click()
   await expect(page.getByRole('button', { name: '하위 카테고리 추가' })).toHaveCount(0)
   await page.getByLabel('상위 카테고리').selectOption({ label: '디자인' })
-  await expect(page.locator('.booklist')).toHaveText(/개발.*TypeScript.*디자인.*Rust/)
+  await expect(page.getByRole('navigation', { name: ko.categories.title })).toHaveText(/개발.*TypeScript.*디자인.*Rust/)
   await page.getByRole('button', { name: 'Rust 설정' }).click()
   await page.getByLabel('카테고리 이름').fill('러스트')
   await page.getByRole('button', { name: '저장' }).click()
@@ -58,11 +58,11 @@ test('글의 카테고리를 지정하거나 미분류로 돌릴 수 있다', as
   const category = page.getByRole('combobox', { name: ko.postEdit.category.label })
   await expect(category).toHaveValue('')
 
-  await category.selectOption({ label: '일상 / 여행' })
+  await category.selectOption({ label: '일상 › 여행' })
   await expect(page.getByRole('status')).toHaveText(ko.postEdit.save.saved)
   await page.reload()
   await expect(page.getByRole('combobox', { name: ko.postEdit.category.label }).locator('option:checked')).toHaveText(
-    '일상 / 여행',
+    '일상 › 여행',
   )
 
   await page

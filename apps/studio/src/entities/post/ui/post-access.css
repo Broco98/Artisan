@@ -1,0 +1,14 @@
+.access {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  gap: 5px;
+  color: var(--color-text-soft);
+  font: var(--type-caption);
+  white-space: nowrap;
+}
+
+.access .lucide {
+  width: 14px;
+  height: 14px;
+}

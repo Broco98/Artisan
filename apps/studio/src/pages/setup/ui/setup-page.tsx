@@ -17,7 +17,7 @@ export function SetupPage() {
   if (setup.isError) {
     return (
       <EntryPage title={t('setup.title')}>
-        <p role="alert" className="text-sm break-keep text-destructive">
+        <p role="alert" className="text-destructive">
           {errorMessage(setup.error)}
         </p>
         <Button variant="outline" onClick={() => void setup.refetch()}>
@@ -31,23 +31,23 @@ export function SetupPage() {
   if (link === 'usable') return <RegisterPassword key={code} code={code} registered={registered} />
   return (
     <EntryPage title={link === 'unusable' ? t('setup.unusableTitle') : t(registered ? 'setup.doneTitle' : 'setup.title')}>
-      {link === 'unusable' && <p className="text-sm break-keep">{t('setup.unusableHelp')}</p>}
+      {link === 'unusable' && <p>{t('setup.unusableHelp')}</p>}
       {registered ? <LoginInstead /> : <FindLink />}
     </EntryPage>
   )
 }
 
 function Command({ children }: { children: string }) {
-  return <code className="block overflow-x-auto rounded-md bg-muted p-2 text-sm">{children}</code>
+  return <code className="block overflow-x-auto rounded-[10px] bg-[var(--color-surface)] px-3 py-2.5 font-(family-name:--font-code) text-[13px]">{children}</code>
 }
 
 function FindLink() {
   const { t } = useTranslation()
   return (
     <div className="flex flex-col gap-3">
-      <p className="text-sm break-keep text-muted-foreground">{t('setup.findLink')}</p>
+      <p className="text-muted-foreground">{t('setup.findLink')}</p>
       <Command>{t('setup.logsCommand')}</Command>
-      <p className="text-sm break-keep text-muted-foreground">{t('setup.expiredLink')}</p>
+      <p className="text-muted-foreground">{t('setup.expiredLink')}</p>
       <Command>{t('setup.restartCommand')}</Command>
     </div>
   )
@@ -57,7 +57,7 @@ function LoginInstead() {
   const { t } = useTranslation()
   return (
     <div className="flex flex-col gap-3">
-      <p className="text-sm break-keep text-muted-foreground">{t('setup.done')}</p>
+      <p className="text-muted-foreground">{t('setup.done')}</p>
       <Button size="xl" asChild>
         <Link to="/login">{t('login.submit')}</Link>
       </Button>
@@ -92,11 +92,11 @@ function RegisterPassword({ code, registered }: { code: string; registered: bool
 
   return (
     <EntryPage title={t(registered ? 'setup.resetTitle' : 'setup.title')}>
-      <p className="text-sm break-keep text-muted-foreground">{t(registered ? 'setup.resetHelp' : 'setup.help')}</p>
+      <p className="text-muted-foreground">{t(registered ? 'setup.resetHelp' : 'setup.help')}</p>
       <form className="flex flex-col gap-4" onSubmit={submit}>
         <NewPasswordFields fields={fields} autoFocus />
         {register.error && (
-          <p role="alert" className="text-sm break-keep text-destructive">
+          <p role="alert" className="text-destructive">
             {errorMessage(register.error)}
           </p>
         )}

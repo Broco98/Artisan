@@ -348,35 +348,12 @@ async fn 링크는_http_https_mailto만_받는다(pool: PgPool) {
 }
 
 #[sqlx::test]
-async fn 작성_중인_본문을_저장하지_않고_미리_보고_검색은_저장한_내용만_찾는다(
+async fn 내_글_검색은_코드까지_찾고_링크_주소는_찾지_않으며_목록은_스무_편씩_나온다(
     pool: PgPool,
 ) {
     let h = Harness::new(pool).await;
     let owner = h.log_in().await;
     let body = json!({"type":"doc","content":[{"type":"codeBlock","content":[{"type":"text","text":"find_my_function"}]},{"type":"paragraph","content":[{"type":"text","text":"only label","marks":[{"type":"link","attrs":{"href":"https://example.com/hidden_path"}}]}]}]});
-    let preview = h
-        .post("/api/posts/preview")
-        .session(&owner)
-        .json(body.clone())
-        .await;
-    assert_eq!(preview.status, StatusCode::OK, "{}", preview.text());
-    assert!(
-        preview.json()["html"]
-            .as_str()
-            .unwrap()
-            .contains("find_my_function")
-    );
-    assert!(
-        h.post("/api/posts/preview")
-            .json(body.clone())
-            .await
-            .status
-            .is_client_error()
-    );
-    assert_eq!(
-        h.get("/api/posts").session(&owner).await.json()["posts"],
-        json!([])
-    );
     let draft = 새_초안(&h, &owner).await;
     let saved = 글을_저장한다(&h, &owner, &draft, json!({"body":body}))
         .await
@@ -399,9 +376,48 @@ async fn 작성_중인_본문을_저장하지_않고_미리_보고_검색은_저
     );
     let page = h.get("/api/posts").session(&owner).await.json();
     assert_eq!(page["has_more"], true);
+    assert_eq!(page["total"], 21);
     assert_eq!(page["posts"].as_array().unwrap().len(), 20);
     assert_eq!(
         h.get("/api/posts?page=2").session(&owner).await.json()["posts"][0]["id"],
         draft["id"]
     );
+}
+
+#[sqlx::test]
+async fn 내_글_검색은_제목과_본문과_카테고리에_낱말이_모두_있는_글을_맞은_곳과_함께_찾는다(
+    pool: PgPool,
+) {
+    let h = Harness::new(pool).await;
+    let owner = h.log_in().await;
+    let parent = 카테고리(&h, &owner, "개발").await;
+    let category = 하위_카테고리(&h, &owner, "러스트", &parent).await;
+    let long = format!("{}세션을 되살린다", "가".repeat(300));
+    let post = 새_초안(&h, &owner).await;
+    글을_저장한다(
+        &h,
+        &owner,
+        &post,
+        json!({ "title": "백업 순서", "body": {"type":"doc","content":[{"type":"paragraph","content":[{"type":"text","text":long}]}]}, "category_id": category }),
+    )
+    .await;
+    let other = 새_초안(&h, &owner).await;
+    글을_저장한다(&h, &owner, &other, json!({ "title": "백업" })).await;
+
+    let found = h
+        .get("/api/posts?q=개발%20세션%20백업")
+        .session(&owner)
+        .await
+        .json();
+    assert_eq!(found["total"], 1);
+    assert_eq!(found["posts"][0]["id"], post["id"]);
+    assert_eq!(
+        found["posts"][0]["excerpt"],
+        format!("…{}세션을 되살린다", "가".repeat(24))
+    );
+
+    let both = h.get("/api/posts?q=백업").session(&owner).await.json();
+    assert_eq!(both["total"], 2);
+    let nothing = h.get("/api/posts?q=없는말").session(&owner).await.json();
+    assert_eq!(nothing["total"], 0);
 }

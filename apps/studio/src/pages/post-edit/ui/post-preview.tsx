@@ -1,74 +1,88 @@
-import { useTranslation } from 'react-i18next'
 import { useQuery } from '@tanstack/react-query'
 import { Monitor, Smartphone } from 'lucide-react'
-import { useState } from 'react'
-import { meQuery } from '@/entities/owner'
+import { useState, type ReactNode } from 'react'
+import { useTranslation } from 'react-i18next'
 import { previewPost } from '@/entities/post'
-import { StudioDialog } from '@/shared/ui/studio-dialog'
 import { errorMessage } from '@/shared/lib/error-message'
+import { Choices } from '@/shared/ui/choices'
+import { StudioDialog } from '@/shared/ui/studio-dialog'
 import type { Draft } from '../model/use-post-editing'
 
 export function PostPreview({
+  id,
   post,
-  path,
   close,
-  publish,
+  actions,
 }: {
+  id: string
   post: Draft
-  path?: string
   close: () => void
-  publish: () => void
+  actions: ReactNode
 }) {
   const { t } = useTranslation()
-  const [phone, setPhone] = useState(false)
-  const owner = useQuery(meQuery)
+  const [onPhone, setOnPhone] = useState(false)
   const preview = useQuery({
-    queryKey: ['posts', 'preview', post.body],
-    queryFn: () => previewPost(post.body),
+    queryKey: ['post-preview', id, post],
+    queryFn: () =>
+      previewPost(id, { title: post.title, body: post.body, cover: post.cover, category_id: post.categoryId }),
     gcTime: 0,
     staleTime: Infinity,
     retry: false,
   })
   return (
-    <StudioDialog wide title={t('postEdit.preview.title')} close={close}>
-      <div className="row previewModes">
-        <div className="views">
-          <button
-            className={'icon ' + (!phone ? 'active' : '')}
-            aria-label={t('postEdit.preview.desktop')}
-            onClick={() => setPhone(false)}
-          >
-            <Monitor />
-          </button>
-          <button
-            className={'icon ' + (phone ? 'active' : '')}
-            aria-label={t('postEdit.preview.phone')}
-            onClick={() => setPhone(true)}
-          >
-            <Smartphone />
-          </button>
-        </div>
-        <button className="primary" onClick={publish} disabled={!preview.data}>
-          {t('postEdit.publish.start')}
-        </button>
-      </div>
-      <div className="scroll">
+    <StudioDialog
+      title={t('postEdit.preview.title')}
+      close={close}
+      className={'preview ' + (onPhone ? 'on-phone' : '')}
+      head={
+        <>
+          <Choices
+            label={t('postEdit.preview.width')}
+            chosen={onPhone}
+            choose={setOnPhone}
+            choices={[
+              { value: false, name: t('postEdit.preview.desktop'), icon: <Monitor /> },
+              { value: true, name: t('postEdit.preview.phone'), icon: <Smartphone /> },
+            ]}
+          />
+          {actions}
+        </>
+      }
+    >
+      <div className="glass">
         {preview.isPending ? (
-          <p>{t('postEdit.preview.loading')}</p>
+          <p className="m-auto text-muted-foreground">{t('postEdit.preview.loading')}</p>
         ) : preview.isError ? (
-          <p role="alert">{errorMessage(preview.error)}</p>
+          <p role="alert" className="m-auto text-destructive">
+            {errorMessage(preview.error)}
+          </p>
         ) : (
-          <article className={'paper artisan-editor ' + (phone ? 'phone' : '')}>
-            {post.cover && <img src={post.cover} alt="" className="hero" />}
-            <div className="meta">{path ?? t('postEdit.category.none')}</div>
-            <h1>{post.title || t('posts.untitled')}</h1>
-            <div className="byline">
-              {owner.data?.blog_name} · {t('posts.readingTime', { minutes: preview.data.reading_minutes })}
-            </div>
-            <div className="post-body" dangerouslySetInnerHTML={{ __html: preview.data.html }} />
-          </article>
+          <iframe
+            title={t('postEdit.preview.frame')}
+            srcDoc={preview.data.page}
+            onLoad={(event) => {
+              const page = event.currentTarget.contentDocument
+              if (page) stayOnPage(page, close)
+            }}
+          />
         )}
       </div>
     </StudioDialog>
   )
+}
+
+function stayOnPage(page: Document, close: () => void) {
+  const keepLinksInside = (event: Event) => {
+    if (!(event.target instanceof page.defaultView!.Element)) return
+    if (event.target.closest('[data-copy-link]')) event.stopPropagation()
+    const href = event.target.closest('a')?.getAttribute('href')
+    if (href === null || href === undefined) return
+    event.preventDefault()
+    if (href.startsWith('#')) page.getElementById(decodeURIComponent(href.slice(1)))?.scrollIntoView()
+  }
+  page.addEventListener('click', keepLinksInside, true)
+  page.addEventListener('auxclick', keepLinksInside, true)
+  page.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && page.documentElement.dataset.drawer !== 'open') close()
+  })
 }

@@ -64,7 +64,7 @@ export function TagInput({ tags, onChange }: TagInputProps) {
         {tags.map((tag) => (
           <li
             key={tag}
-            className="flex items-center gap-0.5 rounded-md bg-secondary py-0.5 pr-0.5 pl-2 text-sm text-secondary-foreground"
+            className="flex items-center gap-0.5 rounded-md bg-secondary py-0.5 pr-0.5 pl-2 text-[14px] text-secondary-foreground"
           >
             {tag}
             <Button
@@ -83,7 +83,7 @@ export function TagInput({ tags, onChange }: TagInputProps) {
           aria-label={t('cardEdit.tags.label')}
           placeholder={t('cardEdit.tags.placeholder')}
           enterKeyHint="enter"
-          className="min-w-0 flex-1 bg-transparent py-1 text-sm outline-none placeholder:text-muted-foreground"
+          className="min-w-0 flex-1 bg-transparent py-1 outline-none placeholder:text-muted-foreground"
           value={text}
           onChange={(e) => changeText(e.target.value)}
           onKeyDown={onKeyDown}

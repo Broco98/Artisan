@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 import { devices, expect, test, type Page } from '@playwright/test'
 import { ko } from '../src/shared/i18n/ko.ts'
 import { E2E } from './env.ts'
+import { openPublishWindow, publishPost } from './studio.ts'
 
 const allBlocks = JSON.parse(
   readFileSync(new URL('../../server/tests/fixtures/all-blocks.json', import.meta.url), 'utf8'),
@@ -150,23 +151,18 @@ test('주인은 / 메뉴로 지원 블록을 모두 넣고 카테고리를 골�
   await expect(reopened.locator('hr')).toHaveCount(1)
   await expect(reopened.locator('th').first()).toHaveText('머리글')
 
-  const publish = page.getByRole('button', { name: '발행하기', exact: true })
-  await publish.click()
-  await expect(page.getByText(ko.postEdit.publish.needCategory)).toBeVisible()
+  const publish = ko.postEdit.publish.private
+  const unready = await openPublishWindow(page, publish)
+  await expect(unready.getByRole('alert')).toHaveText('발행하려면 제목, 카테고리가 있어야 해요.')
+  await expect(unready.getByRole('button', { name: publish, exact: true })).toBeDisabled()
   await page.keyboard.press('Escape')
 
   await page.getByRole('textbox', { name: ko.postEdit.titleLabel, exact: true }).fill('모든 블록이 든 글')
   await page
     .getByRole('combobox', { name: ko.postEdit.category.label, exact: true })
     .selectOption({ label: '블록 발행' })
-  await publish.click()
-  await page.getByRole('dialog').getByRole('button', { name: '발행', exact: true }).click()
-
-  const address = page.getByRole('link', { name: /\/posts\/\d+$/ })
-  await expect(address).toBeVisible()
-  await expect(page.getByText(ko.posts.state.public, { exact: true })).toBeVisible()
-  const href = await address.getAttribute('href')
-  const url = new URL(href!)
+  const url = new URL(await publishPost(page))
+  await expect(page.getByText(ko.posts.access.public, { exact: true })).toBeVisible()
   expect(url.origin).toBe(new URL(page.url()).origin)
   expect(url.pathname).toMatch(/^\/posts\/\d+$/)
 
@@ -190,12 +186,11 @@ test('주인은 / 메뉴로 지원 블록을 모두 넣고 카테고리를 골�
   }
 
   await page.getByRole('textbox', { name: ko.postEdit.titleLabel, exact: true }).fill('고친 제목')
-  const changed = page.getByText(ko.postEdit.publish.changed, { exact: true })
+  const changed = page.getByText(ko.posts.access.changed, { exact: true })
   await expect(changed).toBeVisible()
   await readerPage.reload()
   await expect(readerPage.locator('h1')).toHaveText('모든 블록이 든 글')
-  await page.getByRole('button', { name: '발행 관리' }).click()
-  await page.getByRole('button', { name: ko.postEdit.publish.republish, exact: true }).click()
+  await publishPost(page, ko.postEdit.publish.changed)
   await expect(changed).toBeHidden()
   await readerPage.reload()
   await expect(readerPage.locator('h1')).toHaveText('고친 제목')

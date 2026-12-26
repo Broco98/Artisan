@@ -7,6 +7,8 @@ use crate::image_file::ImageFile;
 
 pub const FRAME_IDS: [&str; 3] = ["sidebar", "content", "menu-close"];
 
+pub(super) const SUMMARY_CHARS: usize = 200;
+
 pub struct Document(Vec<Block>);
 
 pub fn parse(body: &serde_json::Value) -> Result<Document, ContentError> {
@@ -21,7 +23,7 @@ impl Document {
     pub fn summary(&self) -> (String, u32) {
         let text = ir::first_paragraph_text(&self.0).unwrap_or_default();
         (
-            text.chars().take(200).collect(),
+            text.chars().take(SUMMARY_CHARS).collect(),
             ir::reading_minutes(&self.0),
         )
     }

@@ -42,7 +42,7 @@ export function MemoEditor({ initialContent, onChange, autoFocus = false }: Memo
   if (!initialContentFits) {
     return (
       <div className="flex flex-col gap-2">
-        <p role="alert" className="text-sm break-keep text-destructive">
+        <p role="alert" className="text-destructive">
           {t('cardEdit.unknownContent')}
         </p>
         <EditorContent editor={editor} className="artisan-memo" />
@@ -64,7 +64,7 @@ export function MemoEditor({ initialContent, onChange, autoFocus = false }: Memo
     <div className="flex flex-col gap-2">
       <div>
         <Button type="button" variant="outline" size="sm" onClick={() => fileInput.current?.click()}>
-          <ImagePlus data-icon="inline-start" />
+          <ImagePlus />
           {t('cardEdit.image.add')}
         </Button>
         <input
@@ -80,7 +80,7 @@ export function MemoEditor({ initialContent, onChange, autoFocus = false }: Memo
         />
       </div>
       {imageError && (
-        <p role="alert" className="text-sm text-destructive">
+        <p role="alert" className="text-destructive">
           {imageError}
         </p>
       )}

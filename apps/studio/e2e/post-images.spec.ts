@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 import { devices, expect, test, type Page } from '@playwright/test'
 import { ko } from '../src/shared/i18n/ko.ts'
 import { E2E } from './env.ts'
+import { publishPost } from './studio.ts'
 import { hasExif, photoWithLocation } from './photo.ts'
 
 const png = readFileSync(new URL('../../server/tests/fixtures/images/ownership.png', import.meta.url))
@@ -119,14 +120,11 @@ test('주인은 / 메뉴로 사진을 골라 글에 넣고 캡션을 달아 발�
 
   await page.getByRole('button', { name: '표지 추가' }).click()
   await page.getByRole('button', { name: '본문 이미지 1' }).click()
-  await expect(page.getByRole('button', { name: '표지 교체' }).locator('img')).toHaveAttribute('src', src)
-  await page.getByRole('button', { name: '발행하기' }).click()
-  await page.getByRole('dialog').getByRole('button', { name: ko.postEdit.publish.button, exact: true }).click()
-  const address = page.getByRole('link', { name: /\/posts\/\d+$/ })
-  await expect(address).toBeVisible()
+  await expect(page.getByRole('button', { name: '표지 바꾸기' }).locator('img')).toHaveAttribute('src', src)
+  const address = await publishPost(page)
   const reader = await browser.newContext({ ...devices['Pixel 7'], javaScriptEnabled: false })
   const readerPage = await reader.newPage()
-  await readerPage.goto(new URL((await address.getAttribute('href')) ?? '', page.url()).toString())
+  await readerPage.goto(address)
   await expect(readerPage.locator('img.post-cover')).toHaveAttribute('src', src)
   const published = readerPage.locator('article figure')
   await expect(published.locator('img')).toHaveAttribute('src', src)

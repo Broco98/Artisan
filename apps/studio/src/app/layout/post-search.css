@@ -1,0 +1,132 @@
+.window.search {
+  display: flex;
+  flex-direction: column;
+  width: min(640px, calc(100vw - 32px));
+  max-height: min(560px, calc(100dvh - min(12dvh, 96px) - 16px));
+  margin-top: min(12dvh, 96px);
+  padding: 0;
+  overflow: hidden;
+}
+
+.search-line {
+  display: flex;
+  align-items: center;
+  flex: none;
+  gap: var(--space-3);
+  padding: 6px 10px 6px var(--space-5);
+  border-bottom: 1px solid var(--color-line);
+}
+
+.search-line > .lucide {
+  color: var(--color-text-soft);
+}
+
+.search-line input {
+  flex: 1;
+  min-width: 0;
+  height: var(--control);
+  outline: 0;
+  background: none;
+  font: 500 17px/1.5 var(--font-sans);
+  letter-spacing: -0.02em;
+}
+
+.search-line input::placeholder {
+  color: var(--color-text-soft);
+}
+
+.search-summary {
+  flex: none;
+  padding: var(--space-3) var(--space-5) var(--space-1);
+  color: var(--color-text-soft);
+  font: var(--type-caption);
+}
+
+.search-nothing {
+  padding: var(--space-5);
+  color: var(--color-text-soft);
+}
+
+.search-results {
+  flex: 1;
+  min-height: 0;
+  padding: 0 var(--space-2) var(--space-2);
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+
+.search-results:empty {
+  display: none;
+}
+
+.search-results button {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  width: 100%;
+  padding: 9px var(--space-3);
+  border-radius: var(--radius);
+  text-align: left;
+}
+
+.search-results button:hover {
+  background: var(--color-surface);
+}
+
+.search-results [aria-selected="true"] {
+  background: var(--color-hover);
+}
+
+.search-results b,
+.search-results .excerpt {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.search-results b {
+  font: 560 15px/1.5 var(--font-sans);
+  letter-spacing: -0.02em;
+}
+
+.search-results .excerpt {
+  color: var(--color-text-soft);
+  font: var(--type-caption);
+}
+
+.search-results .about {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: 2px;
+  color: var(--color-text-soft);
+  font: var(--type-caption);
+}
+
+.search-results time {
+  flex: none;
+}
+
+.search mark {
+  border-radius: 3px;
+  background: var(--color-accent-soft);
+  color: var(--color-accent-text);
+}
+
+@media (max-width: 720px) {
+  .window.search {
+    width: 100vw;
+    height: 100dvh;
+    max-height: none;
+    margin: 0;
+    border: 0;
+    border-radius: 0;
+  }
+
+  .search-line {
+    padding-left: var(--space-4);
+  }
+
+  .search-summary {
+    padding-inline: var(--space-4);
+  }
+}

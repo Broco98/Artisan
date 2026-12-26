@@ -27,9 +27,9 @@ export function ChangePassword() {
   }
 
   return (
-    <section className="flex flex-col gap-4 border-t border-[#e7ebea] pt-7">
-      <h2 className="text-lg font-bold tracking-tight">{t('settings.password.title')}</h2>
-      <p className="text-sm break-keep text-muted-foreground">{t('settings.password.help')}</p>
+    <section className="flex flex-col gap-4 border-t pt-6">
+      <h2 className="text-xl font-[650] tracking-[-0.025em]">{t('settings.password.title')}</h2>
+      <p className="text-muted-foreground">{t('settings.password.help')}</p>
       <form className="flex max-w-md flex-col gap-4" onSubmit={submit}>
         <PasswordField
           label={t('settings.password.current')}
@@ -39,12 +39,12 @@ export function ChangePassword() {
         />
         <NewPasswordFields fields={fields} />
         {change.error && (
-          <p role="alert" className="text-sm break-keep text-destructive">
+          <p role="alert" className="text-destructive">
             {errorMessage(change.error)}
           </p>
         )}
         {change.isSuccess && (
-          <p role="status" className="text-sm break-keep">
+          <p role="status">
             {t('settings.password.changed')}
           </p>
         )}

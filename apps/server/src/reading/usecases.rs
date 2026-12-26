@@ -2,17 +2,24 @@ use std::collections::HashMap;
 
 use chrono::NaiveDate;
 use sqlx::PgPool;
+use uuid::Uuid;
 
 use super::{
     domain::{
-        self, BlogInfo, HOME_POSTS, OTHER_POSTS_IN_CATEGORY, Order, PageRange, PostCardPage,
-        PostEnd, PublishedCard, PublishedPost, PublishedSummary, RECENT_POSTS, ReaderCategory,
-        SearchResults, SearchWords, UnreadablePublicBody, UnreadablePublishedBody,
+        self, BlogInfo, Draft, HOME_POSTS, OTHER_POSTS_IN_CATEGORY, Order, PageRange, PostCardPage,
+        PostEnd, PublishedCard, PublishedPost, PublishedSummary, PublishedVersion, RECENT_POSTS,
+        ReaderCategory, SearchResults, UnreadablePublicBody, UnreadablePublishedBody,
         WritingRecordYear,
     },
     store,
 };
-use crate::{blog_id::BlogId, categories, writing_records};
+use crate::{
+    blog_id::BlogId,
+    categories,
+    clock::Clock,
+    content::{self, SearchWords},
+    writing_records,
+};
 
 #[derive(Debug, thiserror::Error)]
 pub enum ReadingError {
@@ -26,11 +33,15 @@ pub enum ReadingError {
 
 pub async fn categories(pool: &PgPool, blog: BlogId) -> sqlx::Result<Vec<ReaderCategory>> {
     let tree = categories::tree(pool, blog).await?;
-    let counts: HashMap<_, _> = store::public_count_by_category(pool, blog)
+    let counts = public_counts(pool, blog).await?;
+    Ok(domain::reader_categories(tree, &counts))
+}
+
+async fn public_counts(pool: &PgPool, blog: BlogId) -> sqlx::Result<HashMap<Uuid, i64>> {
+    Ok(store::public_count_by_category(pool, blog)
         .await?
         .into_iter()
-        .collect();
-    Ok(domain::reader_categories(tree, &counts))
+        .collect())
 }
 
 pub async fn all_posts(
@@ -96,32 +107,25 @@ pub async fn recent_posts(pool: &PgPool, blog: BlogId) -> sqlx::Result<Vec<Publi
     store::published_list(pool, blog, RECENT_POSTS, 0).await
 }
 
-async fn post(
-    pool: &PgPool,
-    blog: BlogId,
-    number: i64,
-    taken_ids: &[&str],
-) -> Result<Option<PublishedPost>, ReadingError> {
-    let Some(version) = store::published_by_number(pool, blog, number).await? else {
-        return Ok(None);
-    };
-    Ok(Some(domain::published_post(number, version, taken_ids)?))
-}
-
 async fn post_end(
     pool: &PgPool,
     blog: BlogId,
     post: &PublishedPost,
-    category: &ReaderCategory,
+    category: Option<&ReaderCategory>,
 ) -> sqlx::Result<PostEnd> {
-    let other_posts = store::published_list_in_category_except(
-        pool,
-        blog,
-        category.id,
-        post.number,
-        OTHER_POSTS_IN_CATEGORY,
-    )
-    .await?;
+    let other_posts = match category {
+        Some(category) => {
+            store::published_list_in_category_except(
+                pool,
+                blog,
+                category.id,
+                post.number,
+                OTHER_POSTS_IN_CATEGORY,
+            )
+            .await?
+        }
+        None => Vec::new(),
+    };
     let previous = store::published_just_before(pool, blog, post.published_on, post.number).await?;
     let next = store::published_just_after(pool, blog, post.published_on, post.number).await?;
     Ok(PostEnd {
@@ -154,26 +158,70 @@ pub async fn blog_info_and_writing_record(
 }
 
 pub struct PostDetail {
+    pub number: Option<i64>,
     pub post: PublishedPost,
+    pub category_number: Option<i64>,
     pub categories: Vec<ReaderCategory>,
     pub end: PostEnd,
 }
+
 pub async fn post_detail(
     pool: &PgPool,
     blog: BlogId,
     number: i64,
 ) -> Result<Option<PostDetail>, ReadingError> {
-    let Some(post) = post(pool, blog, number, &crate::content::FRAME_IDS).await? else {
+    let Some(version) = store::published_by_number(pool, blog, number).await? else {
         return Ok(None);
     };
     let categories = categories(pool, blog).await?;
-    let Some(category) = domain::find_category(&categories, post.category_number) else {
+    let detail = detail(pool, blog, Some(number), version, categories).await?;
+    Ok(detail.category_number.is_some().then_some(detail))
+}
+
+pub async fn draft_as_published(
+    pool: &PgPool,
+    clock: &dyn Clock,
+    blog: BlogId,
+    post_id: Uuid,
+    draft: Draft,
+) -> Result<Option<PostDetail>, ReadingError> {
+    let Some(publication) = store::publication_of(pool, blog, post_id).await? else {
         return Ok(None);
     };
+    let tree = categories::tree(pool, blog).await?;
+    let mut counts = public_counts(pool, blog).await?;
+    domain::count_as_public(
+        &mut counts,
+        publication.public_category_id,
+        draft.category_id,
+    );
+    let categories = domain::reader_categories(tree, &counts);
+    let version = draft.published_now(&publication, clock.now());
+    Ok(Some(
+        detail(pool, blog, publication.number, version, categories).await?,
+    ))
+}
+
+const AFTER_EVERY_POST: i64 = i64::MAX;
+
+async fn detail(
+    pool: &PgPool,
+    blog: BlogId,
+    number: Option<i64>,
+    version: PublishedVersion,
+    categories: Vec<ReaderCategory>,
+) -> Result<PostDetail, ReadingError> {
+    let category = version
+        .category_id
+        .and_then(|id| domain::find_category_by_id(&categories, id));
+    let place = number.unwrap_or(AFTER_EVERY_POST);
+    let post = domain::published_post(place, version, &content::FRAME_IDS)?;
     let end = post_end(pool, blog, &post, category).await?;
-    Ok(Some(PostDetail {
+    Ok(PostDetail {
+        number,
+        category_number: category.map(|category| category.number),
         post,
         categories,
         end,
-    }))
+    })
 }

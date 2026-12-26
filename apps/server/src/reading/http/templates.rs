@@ -391,7 +391,7 @@ pub struct PostPage<'a> {
     pub republished: Option<DateText>,
     pub safe_body_html: &'a str,
     pub contents: Option<Contents>,
-    pub link_to_copy: String,
+    pub link_to_copy: Option<String>,
     pub other_posts: Option<OtherPosts>,
     pub previous: Option<PostLink>,
     pub next: Option<PostLink>,
