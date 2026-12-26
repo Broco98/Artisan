@@ -41,6 +41,12 @@ export async function savedBlocks(page: Page, id: string): Promise<Doc[]> {
   return ((await reply.json()) as { body: Doc }).body.content ?? []
 }
 
+export async function pick(picker: Locator, name: string) {
+  await picker.click()
+  await picker.page().getByRole('option', { name, exact: true }).click()
+  await expect(picker).toHaveText(name)
+}
+
 export async function openAccountMenu(page: Page) {
   const openSidebar = page.getByRole('button', { name: ko.admin.openSidebar })
   if (await openSidebar.isVisible()) await openSidebar.click()

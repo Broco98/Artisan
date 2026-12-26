@@ -1,0 +1,229 @@
+.window.categories {
+  display: flex;
+  flex-direction: column;
+  width: min(520px, calc(100vw - 32px));
+  height: min(680px, calc(100dvh - 64px));
+  padding: 0;
+  overflow: hidden;
+}
+
+.categories .window-head {
+  flex: none;
+  padding: var(--space-4) var(--space-5) 0;
+}
+
+.edit-scroll {
+  flex: 1;
+  min-height: 0;
+  padding: var(--space-2) var(--space-4);
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+
+.edit-none {
+  padding: var(--space-6) var(--space-2);
+  color: var(--color-text-soft);
+  text-align: center;
+}
+
+.edit-row {
+  --edit: 34px;
+
+  display: grid;
+  grid-template-columns: 28px 26px minmax(0, 1fr) auto auto;
+  align-items: center;
+  min-height: 42px;
+  border-radius: var(--radius);
+}
+
+.edit-row:is(:hover, :focus-within) {
+  background: var(--color-surface);
+}
+
+.edit-list ul {
+  margin-left: 26px;
+}
+
+.grip {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 36px;
+  border-radius: var(--radius-small);
+  color: var(--color-line-strong);
+  cursor: grab;
+  touch-action: none;
+}
+
+.grip:hover {
+  background: var(--color-hover);
+  color: var(--color-text);
+}
+
+.grip .lucide {
+  width: 16px;
+  height: 16px;
+}
+
+.turn-slot,
+.turn-slot button {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 36px;
+  border-radius: var(--radius-small);
+  color: var(--color-text-soft);
+}
+
+.turn-slot .lucide {
+  width: 15px;
+  height: 15px;
+  transition: rotate 0.15s;
+}
+
+.turn-slot [aria-expanded="true"] .lucide {
+  rotate: 90deg;
+}
+
+.edit-row > .name {
+  padding: 0 var(--space-2) 0 4px;
+}
+
+.edit-list > li > .edit-row > .name {
+  font-weight: 600;
+}
+
+.tally {
+  padding: 0 var(--space-2);
+  color: var(--color-text-soft);
+  font: var(--type-caption);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.edit-actions {
+  display: flex;
+}
+
+.edit-actions .round {
+  width: var(--edit);
+  height: 36px;
+}
+
+.edit-actions .lucide {
+  width: 17px;
+  height: 17px;
+}
+
+.edit-form {
+  display: grid;
+  grid-column: 3 / -1;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: 0 var(--space-1);
+  padding: 3px var(--space-1) 3px 0;
+}
+
+.edit-form input {
+  width: 100%;
+  height: 36px;
+  padding: 0 var(--space-2);
+  border: 1px solid var(--color-accent);
+  border-radius: var(--radius-small);
+  outline: 0;
+  background: var(--color-page);
+}
+
+.edit-form input[aria-invalid] {
+  border-color: var(--color-danger);
+}
+
+.edit-form p,
+.add-line p {
+  grid-column: 1 / -1;
+  padding: 2px var(--space-2);
+  color: var(--color-danger);
+  font: var(--type-caption);
+}
+
+.edit-form input::placeholder,
+.add-line input::placeholder {
+  color: var(--color-text-soft);
+  opacity: 1;
+}
+
+.add-line {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr) auto;
+  align-items: center;
+  flex: none;
+  gap: 0 var(--space-2);
+  padding: var(--space-2) var(--space-5);
+  border-top: 1px solid var(--color-line);
+}
+
+.add-line > .lucide {
+  color: var(--color-text-soft);
+}
+
+.add-line input {
+  width: 100%;
+  height: var(--control);
+  outline: 0;
+  font: 500 16px/1.5 var(--font-sans);
+}
+
+.add-line:not(:focus-within) button {
+  visibility: hidden;
+}
+
+@media (max-width: 959px) {
+  .edit-row {
+    --edit: 40px;
+
+    grid-template-columns: 32px 28px minmax(0, 1fr) auto auto;
+    min-height: var(--control);
+  }
+
+  .edit-actions .round,
+  .grip,
+  .turn-slot,
+  .turn-slot button {
+    height: var(--control);
+  }
+
+  .grip {
+    width: 32px;
+  }
+
+  .edit-form input {
+    height: var(--control);
+    font-size: 16px;
+  }
+}
+
+@media (max-width: 720px) {
+  .window.categories {
+    width: 100vw;
+    height: 100dvh;
+    max-height: none;
+    margin: 0;
+    border: 0;
+    border-radius: 0;
+  }
+
+  .categories .window-head {
+    padding: var(--space-3) var(--space-4) 0;
+  }
+
+  .edit-scroll {
+    padding-inline: var(--space-1);
+  }
+
+  .edit-list ul {
+    margin-left: 18px;
+  }
+
+  .add-line {
+    padding-inline: var(--space-4);
+  }
+}

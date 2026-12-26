@@ -1,3 +1,4 @@
+import { offset, type ComputePositionConfig } from '@floating-ui/dom'
 import type { JSONContent } from '@tiptap/core'
 import { DragHandle } from '@tiptap/extension-drag-handle-react'
 import { EditorContent, useEditor } from '@tiptap/react'
@@ -8,8 +9,15 @@ import { imageErrorMessage } from '@/features/image-upload'
 import { fitsExtensions } from '@/shared/lib/fits-extensions'
 import { BlockMenu } from './block-menu'
 import './editor.css'
+import { firstLineOf } from './first-line'
 import { postExtensions } from './post-extensions'
 import { Toolbar } from './toolbar'
+
+const HANDLE_GAP = 6
+const besideFirstLine: Partial<ComputePositionConfig> = {
+  placement: 'left',
+  middleware: [offset(() => (window.matchMedia('(hover: hover)').matches ? HANDLE_GAP : 0))],
+}
 
 interface PostEditorProps {
   initialContent: JSONContent
@@ -70,6 +78,8 @@ export function PostEditor({ initialContent, onChange, trackUpload, children }: 
           <DragHandle
             editor={editor}
             className="block-handle"
+            computePositionConfig={besideFirstLine}
+            getReferencedVirtualElement={() => firstLineOf(editor, hoveredBlock.current)}
             onNodeChange={({ node, pos }) => {
               if (node) hoveredBlock.current = pos
             }}

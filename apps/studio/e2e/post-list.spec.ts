@@ -61,14 +61,15 @@ test('전체 글은 끝까지 스크롤하면 20편씩 붙고, 다 받으면 모
   await expect(page.getByText(`${all}편을 모두 봤어요`)).toBeVisible()
 })
 
-test('이어 붙은 글은 같은 해의 묶음에 들어가고, 앞 글과 같은 날이면 날짜를 되풀이하지 않는다', async ({ page }) => {
-  await publishMany(page, '해로 묶기', POSTS)
+test('이어 붙은 글도 묶지 않은 한 목록에 들어가고, 글마다 날짜가 보인다', async ({ page }) => {
+  await publishMany(page, '한 목록', POSTS)
   await page.goto('/posts')
   await scrollToEnd(page)
   await expect(items(page)).toHaveCount(40)
 
-  await expect(page.locator('[data-post-list] .year')).toHaveCount(1)
-  await expect(page.locator('[data-post-list] .starts-day')).toHaveCount(1)
+  await expect(page.locator('[data-post-list] > ul')).toHaveCount(1)
+  await expect(page.locator('[data-post-list]').getByRole('heading')).toHaveCount(40)
+  for (const time of await items(page).locator('time').all()) await expect(time).toHaveText(/^\d+월 \d+일$/)
 })
 
 test('정렬을 바꾸면 첫 20편부터 다시 보이고, 보기만 바꾸면 받은 글이 그대로다', async ({ page }) => {

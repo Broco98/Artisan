@@ -1,8 +1,12 @@
-import type { Editor } from '@tiptap/core'
+import { isNodeSelection, type Editor } from '@tiptap/core'
+import { CellSelection } from '@tiptap/pm/tables'
 import { useEditorState } from '@tiptap/react'
+import { BubbleMenu } from '@tiptap/react/menus'
 import {
   BetweenHorizontalEnd,
   BetweenVerticalEnd,
+  Check,
+  ChevronDown,
   Code,
   Columns3,
   Grid2x2X,
@@ -13,37 +17,46 @@ import {
   Rows3,
   Unlink,
 } from 'lucide-react'
-import { useState, type FormEvent, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
+import { useMediaQuery } from '@/shared/lib/use-media-query'
 import { Button } from '@/shared/ui/button'
 import { Input } from '@/shared/ui/input'
+import { Menu, MenuContent, MenuItem, MenuTrigger } from '@/shared/ui/menu'
 import { BlockMenu } from './block-menu'
-import { writingBlockPosition } from './blocks'
+import { TEXT_BLOCKS, blockAround, turnInto, writingBlockPosition } from './blocks'
 import { isAllowedLink } from './post-extensions'
 
 export function Toolbar({ editor }: { editor: Editor }) {
+  const touching = useMediaQuery('(hover: none), (max-width: 720px)')
+  return touching ? <KeyboardToolbar editor={editor} /> : <SelectionToolbar editor={editor} />
+}
+
+function KeyboardToolbar({ editor }: { editor: Editor }) {
   const { t } = useTranslation()
   const [linkOpen, setLinkOpen] = useState(false)
-  const active = useEditorState({
-    editor,
-    selector: ({ editor }) => ({
-      heading1: editor.isActive('heading', { level: 1 }),
-      heading2: editor.isActive('heading', { level: 2 }),
-      heading3: editor.isActive('heading', { level: 3 }),
-      bold: editor.isActive('bold'),
-      italic: editor.isActive('italic'),
-      underline: editor.isActive('underline'),
-      strike: editor.isActive('strike'),
-      code: editor.isActive('code'),
-      link: editor.isActive('link'),
-      table: editor.isActive('table'),
-    }),
-  })
-
-  const chain = () => editor.chain().focus()
-
-  return (
-    <div className="toolbars">
+  const inTable = useEditorState({ editor, selector: ({ editor }) => editor.isActive('table') })
+  const strip = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const viewport = window.visualViewport
+    if (!viewport) return
+    const stayAboveKeyboard = () => {
+      const covered = window.innerHeight - viewport.height - viewport.offsetTop
+      strip.current?.style.setProperty('--keyboard', `${Math.max(0, covered)}px`)
+    }
+    stayAboveKeyboard()
+    viewport.addEventListener('resize', stayAboveKeyboard)
+    viewport.addEventListener('scroll', stayAboveKeyboard)
+    return () => {
+      viewport.removeEventListener('resize', stayAboveKeyboard)
+      viewport.removeEventListener('scroll', stayAboveKeyboard)
+    }
+  }, [])
+  return createPortal(
+    <div ref={strip} className="keyboard-tools">
+      {linkOpen && <LinkForm editor={editor} onDone={() => setLinkOpen(false)} />}
+      {inTable && <TableTools editor={editor} className="tooling" />}
       <div role="toolbar" aria-label={t('postEdit.toolbar.label')} className="tooling">
         <BlockMenu
           editor={editor}
@@ -55,38 +68,178 @@ export function Toolbar({ editor }: { editor: Editor }) {
           {t('postEdit.toolbar.block')}
         </BlockMenu>
         <span aria-hidden className="gap" />
-        <ToolButton label={t('postEdit.toolbar.heading1')} pressed={active.heading1} onClick={() => chain().toggleHeading({ level: 1 }).run()}>
-          H1
-        </ToolButton>
-        <ToolButton label={t('postEdit.toolbar.heading2')} pressed={active.heading2} onClick={() => chain().toggleHeading({ level: 2 }).run()}>
-          H2
-        </ToolButton>
-        <ToolButton label={t('postEdit.toolbar.heading3')} pressed={active.heading3} onClick={() => chain().toggleHeading({ level: 3 }).run()}>
-          H3
-        </ToolButton>
+        <HeadingTools editor={editor} />
         <span aria-hidden className="gap" />
-        <ToolButton label={t('postEdit.toolbar.bold')} pressed={active.bold} onClick={() => chain().toggleBold().run()}>
-          <b>B</b>
-        </ToolButton>
-        <ToolButton label={t('postEdit.toolbar.italic')} pressed={active.italic} onClick={() => chain().toggleItalic().run()}>
-          <i>I</i>
-        </ToolButton>
-        <ToolButton label={t('postEdit.toolbar.underline')} pressed={active.underline} onClick={() => chain().toggleUnderline().run()}>
-          <u>U</u>
-        </ToolButton>
-        <ToolButton label={t('postEdit.toolbar.strike')} pressed={active.strike} onClick={() => chain().toggleStrike().run()}>
-          <s>S</s>
-        </ToolButton>
-        <ToolButton label={t('postEdit.toolbar.code')} pressed={active.code} onClick={() => chain().toggleCode().run()}>
-          <Code />
-        </ToolButton>
-        <ToolButton label={t('postEdit.toolbar.link')} pressed={active.link || linkOpen} onClick={() => setLinkOpen((open) => !open)}>
-          <Link />
-        </ToolButton>
+        <MarkTools editor={editor} linkOpen={linkOpen} openLink={() => setLinkOpen((open) => !open)} />
       </div>
-      {active.table && <TableTools editor={editor} />}
-      {linkOpen && <LinkForm editor={editor} onDone={() => setLinkOpen(false)} />}
-    </div>
+    </div>,
+    document.body,
+  )
+}
+
+const ABOVE_SELECTION = { placement: 'top-start', offset: 8, shift: { padding: 8 }, flip: { padding: 64 } } as const
+const ABOVE_TABLE = { placement: 'top-end', offset: 4, shift: { padding: 8 }, flip: { padding: 64 } } as const
+
+const FORMATTING = 'formatting'
+
+function SelectionToolbar({ editor }: { editor: Editor }) {
+  const { t } = useTranslation()
+  const [linkOpen, setLinkOpen] = useState(false)
+  const [formatting, setFormatting] = useState<HTMLDivElement | null>(null)
+  useEffect(() => {
+    editor.commands.setMeta(FORMATTING, 'updatePosition')
+  }, [editor, linkOpen])
+  const choosingBlock = useRef(false)
+  return (
+    <>
+      <BubbleMenu
+        ref={setFormatting}
+        editor={editor}
+        pluginKey={FORMATTING}
+        role="toolbar"
+        aria-label={t('postEdit.toolbar.label')}
+        className="floating-tools"
+        updateDelay={100}
+        options={{ ...ABOVE_SELECTION, onHide: () => setLinkOpen(false) }}
+        shouldShow={({ editor, element, view, state, from, to }) => {
+          const writing = view.hasFocus() || element.contains(document.activeElement) || choosingBlock.current
+          const { selection } = state
+          const wholeBlockOrCells = isNodeSelection(selection) || selection instanceof CellSelection
+          const chosen = !wholeBlockOrCells && state.doc.textBetween(from, to).trim() !== ''
+          return writing && chosen && editor.isEditable && !editor.isActive('codeBlock')
+        }}
+      >
+        {linkOpen ? (
+          <LinkForm editor={editor} onDone={() => setLinkOpen(false)} />
+        ) : (
+          <>
+            <BlockKind
+              editor={editor}
+              stayInside={formatting}
+              onOpenChange={(open) => (choosingBlock.current = open)}
+            />
+            <span aria-hidden className="gap" />
+            <MarkTools editor={editor} linkOpen={false} openLink={() => setLinkOpen(true)} />
+          </>
+        )}
+      </BubbleMenu>
+      <BubbleMenu
+        editor={editor}
+        className="floating-tools"
+        updateDelay={0}
+        options={ABOVE_TABLE}
+        getReferencedVirtualElement={() => tableAround(editor)}
+        shouldShow={({ editor, element, view, state }) => {
+          const writing = view.hasFocus() || element.contains(document.activeElement)
+          const textChosen = !state.selection.empty && !(state.selection instanceof CellSelection)
+          return writing && !textChosen && editor.isEditable && editor.isActive('table')
+        }}
+      >
+        <TableTools editor={editor} />
+      </BubbleMenu>
+    </>
+  )
+}
+
+function tableAround(editor: Editor): Element | null {
+  const { node } = editor.view.domAtPos(editor.state.selection.from)
+  const element = node instanceof Element ? node : node.parentElement
+  return element?.closest('.tableWrapper') ?? null
+}
+
+function BlockKind({
+  editor,
+  stayInside,
+  onOpenChange,
+}: {
+  editor: Editor
+  stayInside: HTMLElement | null
+  onOpenChange: (open: boolean) => void
+}) {
+  const { t } = useTranslation()
+  const current = useEditorState({ editor, selector: ({ editor }) => blockAround(editor).id })
+  return (
+    <Menu onOpenChange={onOpenChange}>
+      <MenuTrigger className="tool kind" aria-label={t('postEdit.toolbar.turnInto')} title={t('postEdit.toolbar.turnInto')}>
+        {t(`postEdit.blocks.${current}`)}
+        <ChevronDown />
+      </MenuTrigger>
+      <MenuContent
+        container={stayInside}
+        align="start"
+        aria-label={t('postEdit.toolbar.turnInto')}
+        onCloseAutoFocus={(event) => {
+          event.preventDefault()
+          editor.view.focus()
+        }}
+      >
+        {TEXT_BLOCKS.map((block) => (
+          <MenuItem key={block.id} onSelect={() => turnInto(editor, block)}>
+            <block.icon />
+            {t(`postEdit.blocks.${block.id}`)}
+            {block.id === current && <Check className="ml-auto" />}
+          </MenuItem>
+        ))}
+      </MenuContent>
+    </Menu>
+  )
+}
+
+const LEVELS = [1, 2, 3] as const
+
+function HeadingTools({ editor }: { editor: Editor }) {
+  const { t } = useTranslation()
+  const level = useEditorState({
+    editor,
+    selector: ({ editor }) => LEVELS.find((level) => editor.isActive('heading', { level })),
+  })
+  return LEVELS.map((each) => (
+    <ToolButton
+      key={each}
+      label={t(`postEdit.toolbar.heading${each}`)}
+      pressed={level === each}
+      onClick={() => editor.chain().focus().toggleHeading({ level: each }).run()}
+    >
+      H{each}
+    </ToolButton>
+  ))
+}
+
+function MarkTools({ editor, linkOpen, openLink }: { editor: Editor; linkOpen: boolean; openLink: () => void }) {
+  const { t } = useTranslation()
+  const active = useEditorState({
+    editor,
+    selector: ({ editor }) => ({
+      bold: editor.isActive('bold'),
+      italic: editor.isActive('italic'),
+      underline: editor.isActive('underline'),
+      strike: editor.isActive('strike'),
+      code: editor.isActive('code'),
+      link: editor.isActive('link'),
+    }),
+  })
+  const chain = () => editor.chain().focus()
+  return (
+    <>
+      <ToolButton label={t('postEdit.toolbar.bold')} pressed={active.bold} onClick={() => chain().toggleBold().run()}>
+        <b>B</b>
+      </ToolButton>
+      <ToolButton label={t('postEdit.toolbar.italic')} pressed={active.italic} onClick={() => chain().toggleItalic().run()}>
+        <i>I</i>
+      </ToolButton>
+      <ToolButton label={t('postEdit.toolbar.underline')} pressed={active.underline} onClick={() => chain().toggleUnderline().run()}>
+        <u>U</u>
+      </ToolButton>
+      <ToolButton label={t('postEdit.toolbar.strike')} pressed={active.strike} onClick={() => chain().toggleStrike().run()}>
+        <s>S</s>
+      </ToolButton>
+      <ToolButton label={t('postEdit.toolbar.code')} pressed={active.code} onClick={() => chain().toggleCode().run()}>
+        <Code />
+      </ToolButton>
+      <ToolButton label={t('postEdit.toolbar.link')} pressed={active.link || linkOpen} onClick={openLink}>
+        <Link />
+      </ToolButton>
+    </>
   )
 }
 
@@ -108,11 +261,11 @@ function ToolButton({
   )
 }
 
-function TableTools({ editor }: { editor: Editor }) {
+function TableTools({ editor, className = 'table-tools' }: { editor: Editor; className?: string }) {
   const { t } = useTranslation()
   const chain = () => editor.chain().focus()
   return (
-    <div role="toolbar" aria-label={t('postEdit.table.label')} className="tooling">
+    <div role="toolbar" aria-label={t('postEdit.table.label')} className={className}>
       <ToolButton label={t('postEdit.table.addRowAfter')} onClick={() => chain().addRowAfter().run()}>
         <BetweenHorizontalEnd />
       </ToolButton>

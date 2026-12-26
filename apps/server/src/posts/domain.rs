@@ -31,7 +31,7 @@ pub struct Post {
 }
 
 pub struct ListFilter {
-    pub state: Option<PostState>,
+    pub public: Option<bool>,
     pub category: Option<Uuid>,
     pub uncategorized: bool,
     pub search: Option<SearchWords>,
@@ -51,10 +51,17 @@ pub struct PostSummary {
     pub updated_at: DateTime<Utc>,
     pub number: Option<i64>,
     pub has_changes: bool,
+    pub version: i64,
+    pub publish_needs: Vec<PublishNeed>,
+}
+
+pub struct PostCounts {
+    pub public: i64,
+    pub private: i64,
 }
 
 pub struct PostListPage {
-    pub total: i64,
+    pub counts: PostCounts,
     pub posts: Vec<PostSummary>,
 }
 
@@ -77,6 +84,29 @@ pub enum PostRefusal {
     InvalidCover,
     NotPublic,
     StillPublic,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PublishNeed {
+    Title,
+    Body,
+    Category,
+}
+
+pub fn publish_needs(
+    title: &str,
+    document: &Document,
+    category_id: Option<Uuid>,
+) -> Vec<PublishNeed> {
+    let empty_body = document.search_text().trim().is_empty() && document.images().is_empty();
+    [
+        (title.trim().is_empty(), PublishNeed::Title),
+        (empty_body, PublishNeed::Body),
+        (category_id.is_none(), PublishNeed::Category),
+    ]
+    .into_iter()
+    .filter_map(|(missing, need)| missing.then_some(need))
+    .collect()
 }
 
 pub fn empty_body() -> Value {
@@ -102,12 +132,11 @@ pub fn publication(
     document: &Document,
     today: NaiveDate,
 ) -> Result<Publication, PostRefusal> {
-    if post.category_id.is_none() {
+    let needs = publish_needs(&post.title, document, post.category_id);
+    if needs.contains(&PublishNeed::Category) {
         return Err(PostRefusal::CategoryRequired);
     }
-    if post.title.trim().is_empty()
-        || (document.search_text().trim().is_empty() && document.images().is_empty())
-    {
+    if !needs.is_empty() {
         return Err(PostRefusal::MissingContent);
     }
     Ok(Publication {

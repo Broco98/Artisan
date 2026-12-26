@@ -1,5 +1,8 @@
-.shell {
+body {
   --side: 0px;
+}
+
+.shell {
   --bar: 0px;
 
   display: grid;
@@ -184,12 +187,39 @@
   font-weight: 620;
 }
 
-.side-row.write {
+.write,
+.write:hover {
+  background: var(--color-accent);
+  color: var(--color-on-accent);
   font-weight: 620;
 }
 
-.side-row.write .lucide {
-  color: var(--color-accent-text);
+.write:hover {
+  background: var(--color-accent-hover);
+}
+
+.write:disabled {
+  opacity: 0.6;
+}
+
+.side-row.write {
+  margin-bottom: var(--space-1);
+}
+
+.side-row.write > .lucide {
+  color: inherit;
+}
+
+.round.write {
+  border: 4px solid transparent;
+  border-radius: 50%;
+  background-clip: padding-box;
+}
+
+.write-failed {
+  padding: var(--space-1) var(--space-3);
+  color: var(--color-danger);
+  font: var(--type-caption);
 }
 
 .side-row kbd {
@@ -232,23 +262,12 @@
   color: var(--color-text-soft);
 }
 
-.toast {
-  position: fixed;
-  z-index: 60;
-  bottom: var(--space-5);
-  left: 50%;
-  width: max-content;
-  max-width: calc(100vw - 32px);
-  padding: var(--space-3) var(--space-4);
-  translate: -50%;
-  border-radius: var(--radius);
-  background: var(--color-text);
-  box-shadow: var(--shadow-float);
-  color: var(--color-page);
-}
-
 @media (min-width: 960px) {
-  .shell[data-side="open"] {
+  body:has(.shell) {
+    --side: 56px;
+  }
+
+  body:has(.shell[data-side="open"]) {
     --side: 264px;
   }
 
@@ -263,6 +282,74 @@
     border-right: 1px solid var(--color-line);
     box-shadow: none;
   }
+}
+
+.rail {
+  position: sticky;
+  z-index: 4;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-1);
+  width: 56px;
+  height: 100dvh;
+  padding: var(--space-3) 0;
+  border-right: 1px solid var(--color-line);
+  background: var(--color-surface);
+}
+
+.rail :is(.round, .who) {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  min-height: 0;
+  padding: 0;
+}
+
+.rail .round.write {
+  margin: var(--space-1) 0;
+  border: 0;
+}
+
+.rail :is([aria-current="page"], [data-holds]) {
+  background: var(--color-selected);
+  color: var(--color-text);
+}
+
+.rail hr {
+  width: 24px;
+  height: 1px;
+  margin: var(--space-2) 0;
+  border: 0;
+  background: var(--color-line);
+}
+
+.rail > .who {
+  margin-top: auto;
+}
+
+.rail > [aria-label]::after {
+  position: absolute;
+  z-index: 12;
+  top: 50%;
+  left: calc(100% + 10px);
+  padding: 5px 10px;
+  translate: 0 -50%;
+  border-radius: var(--radius-small);
+  background: var(--color-text);
+  color: var(--color-page);
+  font: var(--type-caption);
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+  content: attr(aria-label);
+}
+
+.rail > [aria-label]:is(:hover, :focus-visible):not([data-state="open"])::after {
+  opacity: 1;
 }
 
 @container (max-width: 720px) {

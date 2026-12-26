@@ -17,7 +17,7 @@
 
 ## Studio의 파일과 의존 방향
 
-[라우터](../../apps/studio/src/app/router.tsx)는 로그인한 주인을 전체 글로 보낸다. 기존 `/admin/`과 `/admin/categories`도 `/admin/posts`로 연결한다. 목록과 편집은 각각 주소가 있는 독립 페이지다. 카테고리는 두 페이지에서 같은 사이드바로 관리한다. 이전 영감 카드 주소와 데이터는 보존하고 기본 탐색에서는 제외했다.
+[라우터](../../apps/studio/src/app/router.tsx)는 로그인한 주인을 전체 글로 보낸다. 홈(`/admin/home`)에서는 블로그 이름과 소개를 고친다. 기존 `/admin/`과 `/admin/categories`도 `/admin/posts`로 연결한다. 목록과 편집은 각각 주소가 있는 독립 페이지다. 카테고리는 두 페이지에서 같은 사이드바로 관리한다. 이전 영감 카드 주소와 데이터는 보존하고 기본 탐색에서는 제외했다.
 
 ```text
 apps/studio/src/
@@ -26,12 +26,28 @@ apps/studio/src/
 │   ├── layout/
 │   │   ├── owner-layout.tsx
 │   │   ├── sidebar.tsx
+│   │   ├── rail.tsx
+│   │   ├── account-menu.tsx
 │   │   └── post-search.tsx
 │   └── styles/
 │       ├── theme.css
 │       └── frame.css
+├── widgets/studio-bar/ui/studio-bar.tsx
 ├── pages/
-│   ├── posts/ui/posts-page.tsx
+│   ├── home/
+│   │   ├── api/blog.ts
+│   │   ├── model/use-home-draft.ts
+│   │   └── ui/
+│   │       ├── home-page.tsx
+│   │       ├── home-links.tsx
+│   │       └── automatic-parts.tsx
+│   ├── posts/
+│   │   ├── model/
+│   │   │   ├── use-picking.ts
+│   │   │   └── use-decide.ts
+│   │   └── ui/
+│   │       ├── posts-page.tsx
+│   │       └── picked-bar.tsx
 │   └── post-edit/
 │       ├── model/use-post-editing.ts
 │       └── ui/
@@ -46,8 +62,14 @@ apps/studio/src/
 │           └── post-preview.tsx
 ├── features/
 │   ├── manage-categories/
-│   │   ├── model/use-categories.ts
-│   │   └── ui/category-tree.tsx
+│   │   ├── model/
+│   │   │   ├── tree.ts
+│   │   │   ├── use-categories.ts
+│   │   │   └── use-category-edits.ts
+│   │   ├── lib/drag-category.ts
+│   │   └── ui/
+│   │       ├── category-tree.tsx
+│   │       └── category-window.tsx
 │   ├── new-post/ui/new-post.tsx
 │   ├── autosave/
 │   └── image-upload/model/image-uploads.ts
@@ -61,6 +83,8 @@ apps/studio/src/
     ├── lib/theme.ts
     └── ui/
         ├── studio-dialog.tsx
+        ├── ask-dialog.tsx
+        ├── notice.tsx
         └── top-bar.tsx
 ```
 
@@ -70,11 +94,15 @@ apps/studio/src/
 | --- | --- |
 | [OwnerLayout](../../apps/studio/src/app/layout/owner-layout.tsx) | 사이드바에 `manage-categories`와 `new-post`를 배치한다. 로그인한 모든 화면에서 `⌘ K`나 `Ctrl K`로 검색 창을 연다. 사이드바를 여는 단추는 화면마다 두는 위쪽 막대(`shared/ui/top-bar.tsx`)가 `StudioFrameContext`로 받아 그린다. 본문 위에 떠 있지 않으므로 제목이나 링크를 가리지 않는다. |
 | [PostsPage](../../apps/studio/src/pages/posts/ui/posts-page.tsx)와 [PostSearch](../../apps/studio/src/app/layout/post-search.tsx) | `entities/post`의 `postsQuery`로 같은 `GET /api/posts`를 사용한다. 목록은 주소의 범위와 정렬을 유지하고 검색 창은 별도의 검색어로 전체 글을 조회한다. |
-| [CategoryTree](../../apps/studio/src/features/manage-categories/ui/category-tree.tsx) | `useCategories`가 생성·변경·삭제 및 이동 후 트리와 목록을 갱신한다. 발행 창의 새 카테고리 단축 동작도 이 모듈을 쓴다. 경로 표시는 목록, 전역 검색, 편집기가 `entities/category`의 `categoryPath`를 함께 쓴다. 두 엔티티는 서로를 가져오지 않는다. |
+| [CategoryTree](../../apps/studio/src/features/manage-categories/ui/category-tree.tsx)와 [CategoryWindow](../../apps/studio/src/features/manage-categories/ui/category-window.tsx) | `useCategories`가 생성·변경·삭제 및 이동 후 트리와 목록을 갱신하고, `useCategoryEdits`가 알림과 되돌리기를 더한다. 발행 창의 새 카테고리 단축 동작도 이 모듈을 쓴다. 경로 표시는 목록, 전역 검색, 편집기가 `entities/category`의 `categoryPath`를 함께 쓴다. 두 엔티티는 서로를 가져오지 않는다. |
 | [PostEditPage](../../apps/studio/src/pages/post-edit/ui/post-edit-page.tsx) | [usePostEditing](../../apps/studio/src/pages/post-edit/model/use-post-editing.ts)이 자동 저장, 버전 충돌, 이동 전 저장, 발행과 비공개 전환을 관리한다. 미리보기와 편집기는 한 편집 세션을 쓴다. |
 | [CoverPicker](../../apps/studio/src/pages/post-edit/ui/cover-picker.tsx) | 본문 그림을 참조하거나 `GET /api/posts/covers`에서 받은 기본 표지를 선택한다. 새 파일은 본문과 같은 `image-upload`의 `uploadImage`로 보낸다. |
 
-관리 화면은 블로그와 같은 색, 글자, 간격(`packages/styles/tokens.css`)을 쓴다. [theme.css](../../apps/studio/src/app/styles/theme.css)가 shadcn 변수(`--primary`, `--border` 등)를 이 토큰에 잇는다. 새 색이 필요하면 토큰을 먼저 본다. 사이드바가 없는 로그인과 비밀번호 화면은 `shared/ui/entry-page.tsx`의 틀을 같이 쓴다.
+알림은 [notice.tsx](../../apps/studio/src/shared/ui/notice.tsx)의 `useNotice`로 띄운다. 창이 열려 있으면 창 밖은 누를 수 없으므로, 되돌리기가 필요한 창은 `NoticePlace`를 두어 알림을 창 안으로 옮긴다. 되돌릴 수 없는 일은 [ask-dialog.tsx](../../apps/studio/src/shared/ui/ask-dialog.tsx)로 묻는다. 브라우저의 `confirm`은 쓰지 않는다.
+
+관리 화면의 홈에서 저절로 채워지는 부분은 [public-pages.md](public-pages.md#관리-화면의-홈)에 있다.
+
+관리 화면은 블로그와 같은 색, 글자, 간격(`packages/styles/tokens.css`)을 쓴다. [theme.css](../../apps/studio/src/app/styles/theme.css)가 shadcn 변수(`--primary`, `--border` 등)를 이 토큰에 잇는다. 새 색이 필요하면 토큰을 먼저 본다. 목록에서 하나를 고를 때는 브라우저의 `<select>` 대신 [Picker](../../apps/studio/src/shared/ui/picker.tsx)를 쓴다. `<select>`가 펼친 목록은 운영체제가 그려서 화면의 색, 글자, 간격을 따르지 않는다. 선택지가 여덟 개를 넘으면 검색 칸이 나온다. 스크롤되는 상자에는 `scroller` 클래스를 붙인다. 안쪽 여백을 스크롤되는 쪽에 두고 더 있는 쪽 끝을 흐리게 한다. 사이드바가 없는 로그인과 비밀번호 화면은 `shared/ui/entry-page.tsx`의 틀을 같이 쓴다.
 
 - Tailwind 유틸리티는 레이어 안에 있어서 레이어 없는 CSS에 늘 진다. 그래서 `frame.css`와 화면별 CSS는 클래스만 고르고, `button`처럼 요소를 고르는 규칙은 `@layer base`에만 둔다.
 - 테마는 블로그와 같은 `localStorage`의 `artisan-theme`를 쓴다. 두 화면의 출처가 같아서 한쪽에서 바꾸면 다른 쪽도 따른다. `index.html`의 스크립트가 첫 그림 전에 정하고, `shared/lib/theme.ts`가 이어받는다.
@@ -107,6 +135,7 @@ flowchart LR
 | [categories/usecases.rs](../../apps/server/src/categories/usecases.rs) | 두 단계 트리를 관리한다. `PATCH /api/categories/{id}/move`로 부모와 순서를 한 번에 바꾼다. 삭제할 때는 `posts::release_category`를 호출한다. |
 | [reading/usecases.rs](../../apps/server/src/reading/usecases.rs) | `/`와 `/posts`는 `all_posts`, 카테고리별 목록은 `category_posts`로 발행본을 읽는다. `post_detail`이 글과 공개 트리, 이어 읽을 글을 모은다. 주인 전용 `draft_as_published`는 저장하지 않은 내용으로 같은 결과를 만든다. |
 | [templates](../../apps/server/templates) | `home.html`과 `all_posts.html`은 `post_list.html`을 공유한다. `post.html`은 상세 페이지다. |
+| [blog/usecases.rs](../../apps/server/src/blog/usecases.rs) | 주인이 고친 블로그 이름, 소개, 링크를 검사하고 저장한다(`GET`·`PUT /api/blog`). |
 | [content/document.rs](../../apps/server/src/content/document.rs) | `parse`가 만든 문서에서 요약, 검색 텍스트, 그림 목록, HTML과 차례를 얻는다. |
 | [images/usecases.rs](../../apps/server/src/images/usecases.rs) | 업로드 파일의 소속, 버전별 사용 기록과 공개 열람을 관리한다. 기본 표지 네 장은 [static/covers](../../apps/server/static/covers)에 둔다. |
 

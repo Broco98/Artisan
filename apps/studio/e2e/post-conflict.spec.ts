@@ -179,7 +179,7 @@ test('다른 기기에서 글의 카테고리를 지운 뒤 이 기기 내용으
   const categoryId = await createCategory(page, '다른 기기가 지울 카테고리')
   const { id } = await createDraft(page, '카테고리가 지워질 글', categoryId)
   await openPost(page, id)
-  await expect(categorySelect(page)).toHaveValue(categoryId)
+  await expect(categorySelect(page)).toHaveText('다른 기기가 지울 카테고리')
 
   const deletedOnOtherDevice = await page.request.delete(`/api/categories/${categoryId}`, { headers })
   expect(deletedOnOtherDevice.status(), await deletedOnOtherDevice.text()).toBe(204)
@@ -190,7 +190,7 @@ test('다른 기기에서 글의 카테고리를 지운 뒤 이 기기 내용으
 
   await expect(conflictDialog(page)).toBeHidden()
   await expect(page.getByRole('status')).toHaveText(ko.postEdit.save.saved)
-  await expect(categorySelect(page)).toHaveValue('')
+  await expect(categorySelect(page)).toHaveText(ko.postEdit.category.none)
   const post = await savedPost(page, id)
   expect(post.category_id).toBeNull()
   expect(nonEmptyParagraphs(post)).toEqual(['처음 본문 이 기기에서'])

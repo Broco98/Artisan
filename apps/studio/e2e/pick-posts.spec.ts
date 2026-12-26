@@ -1,0 +1,80 @@
+import { expect, test, type Page } from '@playwright/test'
+import { ko } from '../src/shared/i18n/ko.ts'
+import { createCategory, createPost, logIn, paragraph } from './studio.ts'
+
+const headers = { 'X-Artisan': '1' }
+
+async function stateOf(page: Page, id: string): Promise<string> {
+  return ((await (await page.request.get(`/api/posts/${id}`)).json()) as { state: string }).state
+}
+
+test('여러 글을 골라 한 번에 발행하고, 모자란 글은 까닭과 함께 빠지며, 비공개로 바꾼 것은 되돌릴 수 있다', async ({
+  page,
+}) => {
+  await logIn(page)
+  const category = await createCategory(page, '골라서 발행')
+  const ready = [
+    await createPost(page, '다 쓴 글 하나', [paragraph('본문')], category),
+    await createPost(page, '다 쓴 글 둘', [paragraph('본문')], category),
+  ]
+  const empty = await createPost(page, '제목만 있는 글', [paragraph('')], category)
+  await page.goto(`/admin/posts?category=${category}`)
+  const show = page.getByRole('group', { name: ko.posts.show.label })
+  await expect(show.getByRole('button')).toHaveText(['전체3', '공개0', '나만 보기3'])
+
+  await page.getByRole('button', { name: ko.posts.pick.start }).click()
+  for (const title of ['다 쓴 글 하나', '다 쓴 글 둘', '제목만 있는 글'])
+    await page.getByRole('checkbox', { name: `${title} 고르기` }).check()
+  const bar = page.getByRole('toolbar', { name: ko.posts.decide.label })
+  await expect(bar).toContainText('3편 골랐어요')
+  await expect(bar.getByRole('button', { name: ko.posts.decide.hide.button })).toBeDisabled()
+  await bar.getByRole('button', { name: ko.posts.decide.publish.button, exact: true }).click()
+  const asked = page.getByRole('alertdialog')
+  await expect(asked).toContainText('2편을 발행할까요?')
+  await expect(asked).toContainText('‘제목만 있는 글’: 본문 없음')
+  await asked.getByRole('button', { name: ko.posts.decide.publish.button, exact: true }).click()
+  await expect(page.locator('.toast')).toContainText('2편을 발행했어요.')
+  await expect(bar).toHaveCount(0)
+  await expect(show.getByRole('button')).toHaveText(['전체3', '공개2', '나만 보기1'])
+  for (const id of ready) expect(await stateOf(page, id)).toBe('public')
+  expect(await stateOf(page, empty)).toBe('draft')
+
+  await show.getByRole('button', { name: /^공개/ }).click()
+  await expect(page).toHaveURL(/show=public/)
+  const rows = page.getByRole('main').locator('.rows > li')
+  await expect(rows).toHaveCount(2)
+  await expect(rows.first()).toContainText(ko.posts.access.public)
+  await page.getByRole('button', { name: ko.posts.pick.start }).click()
+  await page.getByRole('checkbox').first().check()
+  await bar.getByRole('button', { name: ko.posts.decide.hide.button }).click()
+  await expect(page.locator('.toast')).toContainText('1편을 비공개로 바꿨어요.')
+  await expect(rows).toHaveCount(1)
+  await page.locator('.toast').getByRole('button', { name: ko.common.undo }).click()
+  await expect(rows).toHaveCount(2)
+  for (const id of ready) expect(await stateOf(page, id)).toBe('public')
+})
+
+test('고친 내용이 있는 글은 물어본 뒤에 비공개로 바꾸고, 되돌리기로 고친 내용을 공개하지 않는다', async ({ page }) => {
+  await logIn(page)
+  const category = await createCategory(page, '고친 글 숨기기')
+  const id = await createPost(page, '고친 글', [paragraph('본문')], category)
+  const post = async () => (await (await page.request.get(`/api/posts/${id}`)).json()) as { version: number; body: unknown }
+  await page.request.post(`/api/posts/${id}/publish`, { headers, data: { version: (await post()).version } })
+  const { version, body } = await post()
+  await page.request.put(`/api/posts/${id}`, {
+    headers,
+    data: { version, title: '아직 보여 주지 않을 제목', body, category_id: category },
+  })
+
+  await page.goto(`/admin/posts?category=${category}`)
+  await expect(page.getByRole('main').locator('.rows > li')).toContainText(ko.posts.access.changed)
+  await page.getByRole('button', { name: ko.posts.pick.start }).click()
+  await page.getByRole('checkbox').check()
+  await page.getByRole('toolbar').getByRole('button', { name: ko.posts.decide.hide.button }).click()
+  const asked = page.getByRole('alertdialog')
+  await expect(asked).toContainText(ko.posts.decide.hide.changed)
+  await asked.getByRole('button', { name: ko.posts.decide.hide.button }).click()
+  await expect(page.locator('.toast')).toContainText('1편을 비공개로 바꿨어요.')
+  await expect(page.locator('.toast').getByRole('button')).toHaveCount(0)
+  expect(await stateOf(page, id)).toBe('private')
+})

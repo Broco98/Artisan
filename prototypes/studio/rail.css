@@ -1,0 +1,36 @@
+.side-top [data-write], .side-top [data-write]:hover, .rail [data-write], .rail [data-write]:hover, .bar [data-write], .bar [data-write]:hover { background: var(--color-accent); color: var(--color-on-accent); }
+.side-top [data-write] svg { color: inherit; }
+:is(.side-top, .rail, .bar) [data-write]:hover { background: var(--color-accent-hover); }
+.side-top [data-write] { margin-bottom: var(--space-1); }
+.bar [data-write] { border: 4px solid transparent; border-radius: 50%; background-clip: padding-box; }
+.bar > .name { flex: 1; }
+
+.rail { display: flex; flex-direction: column; align-items: center; gap: var(--space-1); height: 100%; padding: var(--space-3) 0; }
+.rail .slot { position: relative; }
+.rail .round, .rail .who { width: 40px; height: 40px; min-height: 0; }
+.rail .who { display: grid; place-items: center; padding: 0; border: 0; background: none; }
+.rail [data-write] { border-radius: 50%; margin: var(--space-1) 0; }
+.rail [aria-current="page"], .rail [data-holds] { background: var(--color-selected); color: var(--color-text); }
+.rail hr { width: 24px; height: 1px; margin: var(--space-2) 0; border: 0; background: var(--color-line); }
+.rail .space { flex: 1; }
+.rail .slot > :is(a, button)::after { position: absolute; z-index: 12; top: 50%; left: calc(100% + 10px); padding: 5px 10px; translate: 0 -50%; border-radius: var(--radius-small); background: var(--color-text); color: var(--color-page); font: var(--type-caption); white-space: nowrap; opacity: 0; pointer-events: none; content: attr(aria-label); }
+.rail .slot > :is(a, button):is(:hover, :focus-visible):not([aria-expanded="true"])::after { opacity: 1; }
+.rail .pop { left: calc(100% + 8px); }
+.rail .account { right: auto; bottom: 0; }
+.rail .shelves { position: fixed; top: 88px; left: 64px; grid-template-columns: minmax(0, 1fr); width: 268px; max-height: calc(100dvh - 104px); overflow-y: auto; scrollbar-width: thin; }
+.shelves a { display: flex; align-items: center; gap: var(--space-2); min-height: var(--control-small); padding: 0 var(--space-3); border-radius: var(--radius-small); }
+.shelves a .name { flex: 1; min-width: 0; }
+.shelves a.child { padding-left: var(--space-5); color: var(--color-text-soft); }
+.shelves a:is(:hover, :focus-visible) { background: var(--color-hover); outline-offset: -2px; }
+.shelves a[aria-current] { background: var(--color-selected); color: var(--color-text); font-weight: 620; }
+.shelves hr { width: 100%; }
+
+@media (min-width: 960px) {
+  :root[data-nav="closed"][data-closed="rail"] { --side: 56px; --bar: 0px; }
+  [data-nav="closed"][data-closed="rail"] .side { display: block; }
+  [data-nav="closed"][data-closed="rail"][data-view="list"] .bar, [data-nav="closed"][data-closed="rail"] .bar [data-menu] { display: none; }
+  [data-nav="closed"][data-closed="rail"][data-view="write"] { --bar: 56px; }
+  [data-nav="closed"][data-closed="plain"][data-view="list"] .bar { border: 0; background: none; pointer-events: none; }
+  [data-nav="closed"][data-closed="plain"][data-view="list"] .bar > :not([data-menu]) { display: none; }
+  [data-nav="closed"][data-closed="plain"][data-view="list"] .bar > * { pointer-events: auto; }
+}

@@ -57,7 +57,7 @@ test('주인은 새 글을 쓰고, 자동 저장을 기다리지 않고 탭을 �
 
   await reopened.getByRole('link', { name: ko.postEdit.backLabel }).click()
   const item = reopened.getByRole('link', { name: /E2E 첫 글/ })
-  await expect(item).toContainText(ko.posts.access.private)
+  await expect(item.locator('.access')).toHaveCount(0)
 })
 
 test('주인은 초안을 확인을 거쳐 지운다', async ({ page }) => {

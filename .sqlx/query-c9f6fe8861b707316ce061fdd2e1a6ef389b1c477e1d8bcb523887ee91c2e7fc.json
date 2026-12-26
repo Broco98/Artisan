@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT p.id,p.state AS \"state: PostState\",p.title,p.updated_at,p.created_at,p.number,p.has_changes,p.category_id,p.cover,p.body,p.search_text,count(*) OVER () AS \"total!\"\n        FROM posts p\n        LEFT JOIN categories c ON c.blog_id=p.blog_id AND c.id=p.category_id\n        LEFT JOIN categories parent ON parent.blog_id=p.blog_id AND parent.id=c.parent_id\n        WHERE p.blog_id=$1 AND ($2::post_state IS NULL OR p.state=$2)\n        AND ($3::uuid IS NULL OR p.category_id=$3 OR c.parent_id=$3)\n        AND (NOT $4 OR p.category_id IS NULL)\n        AND NOT EXISTS (\n            SELECT 1 FROM unnest($5::text[]) AS word\n            WHERE strpos(lower(concat_ws(' ',p.title,p.search_text,parent.name,c.name)),lower(word))=0)\n        ORDER BY CASE WHEN $6 THEN p.created_at END ASC, CASE WHEN $6 THEN p.id END ASC, p.created_at DESC, p.id DESC\n        LIMIT 21 OFFSET $7",
+  "query": "SELECT p.id,p.state AS \"state: PostState\",p.title,p.updated_at,p.created_at,p.number,p.has_changes,p.category_id,p.cover,p.body,p.search_text,p.version\n        FROM posts p\n        LEFT JOIN categories c ON c.blog_id=p.blog_id AND c.id=p.category_id\n        LEFT JOIN categories parent ON parent.blog_id=p.blog_id AND parent.id=c.parent_id\n        WHERE p.blog_id=$1 AND ($2::boolean IS NULL OR (p.state='public')=$2)\n        AND ($3::uuid IS NULL OR p.category_id=$3 OR c.parent_id=$3)\n        AND (NOT $4 OR p.category_id IS NULL)\n        AND NOT EXISTS (\n            SELECT 1 FROM unnest($5::text[]) AS word\n            WHERE strpos(lower(concat_ws(' ',p.title,p.search_text,parent.name,c.name)),lower(word))=0)\n        ORDER BY CASE WHEN $6 THEN p.created_at END ASC, CASE WHEN $6 THEN p.id END ASC, p.created_at DESC, p.id DESC\n        LIMIT 21 OFFSET $7",
   "describe": {
     "columns": [
       {
@@ -137,26 +137,20 @@
       },
       {
         "ordinal": 11,
-        "name": "total!",
+        "name": "version",
         "type_info": "Int8",
-        "origin": "Expression"
+        "origin": {
+          "Table": {
+            "table": "posts",
+            "name": "version"
+          }
+        }
       }
     ],
     "parameters": {
       "Left": [
         "Uuid",
-        {
-          "Custom": {
-            "name": "post_state",
-            "kind": {
-              "Enum": [
-                "draft",
-                "public",
-                "private"
-              ]
-            }
-          }
-        },
+        "Bool",
         "Uuid",
         "Bool",
         "TextArray",
@@ -176,8 +170,8 @@
       true,
       false,
       false,
-      null
+      false
     ]
   },
-  "hash": "217541ee7f302a37d0b188e8bcc386d79c15fa9fbe28a03964be19badb01ebea"
+  "hash": "c9f6fe8861b707316ce061fdd2e1a6ef389b1c477e1d8bcb523887ee91c2e7fc"
 }

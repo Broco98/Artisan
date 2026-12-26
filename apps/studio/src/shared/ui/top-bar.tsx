@@ -3,24 +3,24 @@ import { createContext, useContext, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 
 export interface StudioFrame {
-  sidebarBeside: boolean
+  menuBeside: boolean
   openSidebar: () => void
   openSearch: () => void
 }
 
 export const StudioFrameContext = createContext<StudioFrame>({
-  sidebarBeside: false,
+  menuBeside: false,
   openSidebar: () => {},
   openSearch: () => {},
 })
 
 export function TopBar({ children, always = false }: { children: ReactNode; always?: boolean }) {
   const { t } = useTranslation()
-  const { sidebarBeside, openSidebar } = useContext(StudioFrameContext)
-  if (sidebarBeside && !always) return null
+  const { menuBeside, openSidebar } = useContext(StudioFrameContext)
+  if (menuBeside && !always) return null
   return (
     <header className="bar">
-      {!sidebarBeside && (
+      {!menuBeside && (
         <button className="round" aria-label={t('admin.openSidebar')} data-open-sidebar="" onClick={openSidebar}>
           <Menu />
         </button>

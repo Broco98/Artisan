@@ -1,0 +1,33 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT count(*) FILTER (WHERE p.state='public') AS \"public!\",\n                  count(*) FILTER (WHERE p.state<>'public') AS \"private!\"\n           FROM posts p\n           LEFT JOIN categories c ON c.blog_id=p.blog_id AND c.id=p.category_id\n           LEFT JOIN categories parent ON parent.blog_id=p.blog_id AND parent.id=c.parent_id\n           WHERE p.blog_id=$1\n           AND ($2::uuid IS NULL OR p.category_id=$2 OR c.parent_id=$2)\n           AND (NOT $3 OR p.category_id IS NULL)\n           AND NOT EXISTS (\n               SELECT 1 FROM unnest($4::text[]) AS word\n               WHERE strpos(lower(concat_ws(' ',p.title,p.search_text,parent.name,c.name)),lower(word))=0)",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "public!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 1,
+        "name": "private!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Bool",
+        "TextArray"
+      ]
+    },
+    "nullable": [
+      null,
+      null
+    ]
+  },
+  "hash": "27620cdf42b6f8bd9bbeed56b569692fa3f3a9fdc969323f00f5c21a8f6a85b1"
+}

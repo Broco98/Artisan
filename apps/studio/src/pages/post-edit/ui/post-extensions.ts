@@ -2,7 +2,7 @@ import type { Attributes, Extensions } from '@tiptap/core'
 import { Blockquote } from '@tiptap/extension-blockquote'
 import { ListItem, OrderedList } from '@tiptap/extension-list'
 import { Table, TableCell, TableHeader, TableRow } from '@tiptap/extension-table'
-import { Placeholder } from '@tiptap/extensions'
+import { Placeholder, Selection } from '@tiptap/extensions'
 import StarterKit from '@tiptap/starter-kit'
 import { Callout } from './callout'
 import { CodeBlockWithLanguage } from './code-block'
@@ -83,6 +83,7 @@ export function postExtensions({ placeholder, images }: PostExtensionsOptions): 
     Figure,
     PostImages.configure(images),
     Placeholder.configure({ placeholder }),
+    Selection.configure({ className: 'kept-selection' }),
     SlashCommand,
   ]
 }

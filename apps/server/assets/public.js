@@ -240,23 +240,9 @@
       const state = postList.state()
       window.history.replaceState(window.history.state, '', postList.address(state.first, state))
     },
-    joinYear(year, more) {
-      const dateOf = (item) => item.querySelector('time').dateTime
-      const items = [...more.querySelectorAll('.post-item')]
-      const before = dateOf(year.querySelector('.post-item:last-child'))
-      const after = dateOf(items[0])
-      if (after.slice(0, 7) === before.slice(0, 7)) items[0].classList.remove('starts-month')
-      if (after === before) items[0].classList.remove('starts-day')
-      year.querySelector('ul').append(...items)
-    },
     append(incoming) {
-      const { list } = postList
-      for (const section of incoming.children) {
-        const year = document.importNode(section, true)
-        const last = list.lastElementChild
-        if (last?.dataset.year === year.dataset.year) postList.joinYear(last, year)
-        else list.append(year)
-      }
+      const items = [...incoming.querySelectorAll('.post-item')].map((item) => document.importNode(item, true))
+      postList.list.querySelector('ul').append(...items)
     },
     async loadMore() {
       const { zone, list } = postList

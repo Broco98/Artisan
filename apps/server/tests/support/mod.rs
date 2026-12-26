@@ -408,7 +408,19 @@ async fn start(
     admin: &TempDir,
     setup: &Setup,
 ) -> artisan::App {
-    artisan::app(Config {
+    artisan::app(config(pool, clock, media, admin, setup))
+        .await
+        .expect("서버를 띄운다")
+}
+
+fn config(
+    pool: &PgPool,
+    clock: &Arc<FixedClock>,
+    media: &TempDir,
+    admin: &TempDir,
+    setup: &Setup,
+) -> Config {
+    Config {
         pool: pool.clone(),
         clock: clock.clone(),
         blog_name: setup.blog_name.clone(),
@@ -427,9 +439,16 @@ async fn start(
             allowed_private_literal_addrs: setup.fake_pages.clone(),
         },
         trusted_proxies: setup.trusted_proxies.parse().expect("믿는 프록시"),
-    })
-    .await
-    .expect("서버를 띄운다")
+    }
+}
+
+pub async fn 뜨지_않는_까닭(pool: PgPool, setup: Setup) -> String {
+    let clock = Arc::new(FixedClock::at(CLOCK_START));
+    let (media, admin) = (TempDir::new().expect("그림 폴더"), fake_admin_build());
+    match artisan::app(config(&pool, &clock, &media, &admin, &setup)).await {
+        Ok(_) => panic!("서버가 떴다"),
+        Err(e) => e.to_string(),
+    }
 }
 
 fn code_of(link: &str) -> String {

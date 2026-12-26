@@ -1,0 +1,229 @@
+.home-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-4);
+  margin-bottom: var(--space-6);
+}
+
+.home-head h1 {
+  font: var(--type-title);
+  letter-spacing: -0.035em;
+}
+
+.home-head p {
+  color: var(--color-text-soft);
+}
+
+.home-actions {
+  display: flex;
+  align-items: center;
+  flex: none;
+  gap: var(--space-2);
+  outline: 0;
+}
+
+.home-actions span {
+  color: var(--color-text-soft);
+  font: var(--type-caption);
+}
+
+.home-problem {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-3);
+  margin-bottom: var(--space-4);
+  color: var(--color-danger);
+}
+
+.home-loading {
+  padding: var(--space-5) 0;
+  color: var(--color-text-soft);
+}
+
+.home-profile {
+  display: grid;
+  justify-items: center;
+  padding: var(--space-6) var(--space-4) var(--space-5);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-large);
+}
+
+.home-profile .mark {
+  width: 88px;
+  height: 88px;
+  font-size: 34px;
+  font-weight: 600;
+}
+
+.home-profile textarea {
+  display: block;
+  width: min(100%, 36em);
+  padding: 4px var(--space-3);
+  overflow: hidden;
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+  outline: 0;
+  resize: none;
+  font: var(--type-ui);
+  text-align: center;
+}
+
+.home-profile textarea:hover {
+  background: var(--color-hover);
+}
+
+.home-profile textarea:focus {
+  border-color: var(--color-accent);
+  background: var(--color-page);
+}
+
+.home-profile textarea::placeholder {
+  color: var(--color-text-soft);
+  opacity: 1;
+}
+
+.home-profile .home-name {
+  margin-top: var(--space-3);
+  font: var(--type-title);
+  letter-spacing: -0.03em;
+}
+
+.home-profile :is(.home-tagline, .home-description) {
+  color: var(--color-text-soft);
+}
+
+.home-links {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+}
+
+.link-chip {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--control-small);
+  padding: 0 var(--space-3);
+  border: 1px solid var(--color-line);
+  border-radius: 999px;
+  color: var(--color-text-soft);
+  font: 560 14px/1.5 var(--font-sans);
+}
+
+.link-chip:is(:hover, [aria-expanded="true"]) {
+  background: var(--color-hover);
+  color: var(--color-text);
+}
+
+.link-chip svg {
+  width: 16px;
+  height: 16px;
+}
+
+.link-chip svg:not(.lucide) {
+  fill: currentColor;
+}
+
+.link-chip.none-yet {
+  border-style: dashed;
+  border-color: var(--color-line-strong);
+}
+
+.home-link {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  width: min(100%, 460px);
+  margin-top: var(--space-3);
+}
+
+.home-link input {
+  flex: 1;
+  min-width: 0;
+  height: var(--control-small);
+  padding: 0 var(--space-3);
+  border: 1px solid var(--color-line-strong);
+  border-radius: var(--radius);
+  background: var(--color-page);
+}
+
+.home-link input:focus {
+  border-color: var(--color-accent);
+  outline: 0;
+}
+
+.home-link input[aria-invalid] {
+  border-color: var(--color-danger);
+}
+
+.home-link p {
+  width: 100%;
+  color: var(--color-danger);
+  font: var(--type-caption);
+}
+
+.automatic {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin: var(--space-6) 0 var(--space-5);
+  color: var(--color-text-soft);
+  font: var(--type-caption);
+}
+
+.automatic::before,
+.automatic::after {
+  flex: 1;
+  height: 1px;
+  background: var(--color-line);
+  content: "";
+}
+
+.automatic-parts {
+  display: block;
+  width: calc(100% + var(--space-3) * 2);
+  margin-inline: calc(var(--space-3) * -1);
+}
+
+@media (max-width: 959px) {
+  .link-chip {
+    min-height: var(--control);
+  }
+
+  .home-link input {
+    height: var(--control);
+    font-size: 16px;
+  }
+
+  .home-profile textarea {
+    font-size: 16px;
+  }
+}
+
+@container (max-width: 720px) {
+  .home-head {
+    flex-wrap: wrap;
+    margin-bottom: var(--space-4);
+  }
+
+  .home-actions {
+    width: 100%;
+  }
+
+  .home-actions span {
+    flex: 1;
+  }
+
+  .home-profile .mark {
+    width: 72px;
+    height: 72px;
+    font-size: 28px;
+  }
+
+  .home-profile .home-name {
+    font-size: 22px;
+  }
+}

@@ -3,6 +3,7 @@ import { useRef, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Menu, MenuContent, MenuItem, MenuTrigger } from '@/shared/ui/menu'
 import { BLOCKS, addBlock } from './blocks'
+import { TypedKey } from './typed-key'
 
 export function BlockMenu({
   editor,
@@ -34,7 +35,7 @@ export function BlockMenu({
       <MenuContent
         align="start"
         aria-label={t('postEdit.slash.label')}
-        className="grid w-80 max-w-[calc(100vw-16px)] grid-cols-2"
+        className="block-choices"
         onCloseAutoFocus={(event) => {
           event.preventDefault()
           editor.view.focus()
@@ -44,11 +45,7 @@ export function BlockMenu({
           <MenuItem key={block.id} onSelect={() => addBlock(editor, block, place.current)}>
             <block.icon />
             {t(`postEdit.blocks.${block.id}`)}
-            {block.typed && (
-              <kbd className="typed" aria-hidden="true">
-                {block.typed}
-              </kbd>
-            )}
+            <TypedKey typed={block.typed} />
           </MenuItem>
         ))}
       </MenuContent>

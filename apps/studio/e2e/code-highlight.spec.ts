@@ -3,6 +3,7 @@ import { CODE_LANGUAGES, type CodeLanguage } from '../src/pages/post-edit/config
 import { ko } from '../src/shared/i18n/ko.ts'
 import { textContrast } from './contrast.ts'
 import { E2E } from './env.ts'
+import { pick } from './studio.ts'
 
 const headers = { 'X-Artisan': '1' }
 
@@ -120,9 +121,9 @@ test('글쓰기 화면의 코드 블록도 공개 글과 같은 색으로 칠하
   await expect(editorCode).toHaveText(RUST)
 
   await expect.poll(() => tokenLooks(editorCode)).toEqual(published)
-  await language.selectOption('')
+  await pick(language, ko.postEdit.code.plain)
   await expect(editorCode.locator('[class^="hl-"]')).toHaveCount(0)
-  await language.selectOption('rust')
+  await pick(language, 'rust')
   await expect.poll(() => tokenLooks(editorCode)).toEqual(published)
   await expect(editorCode).toHaveText(RUST)
 })

@@ -1,3 +1,4 @@
+import { flip, size, type Middleware } from '@floating-ui/dom'
 import { Extension } from '@tiptap/core'
 import { PluginKey, type EditorState } from '@tiptap/pm/state'
 import { ReactRenderer } from '@tiptap/react'
@@ -6,11 +7,29 @@ import { useEffect, useImperativeHandle, useState, type MouseEvent, type Ref } f
 import { useTranslation } from 'react-i18next'
 import { Command, CommandItem, CommandList } from '@/shared/ui/command'
 import { blocksNamed, canInsertHere, type Block } from './blocks'
+import { TypedKey } from './typed-key'
 
 function startsLine(state: EditorState, position: number): boolean {
   const { parent, parentOffset } = state.doc.resolve(position)
   return !parent.type.spec.code && parent.textBetween(0, parentOffset, undefined, '\ufffc').trim() === ''
 }
+
+const SCREEN_EDGE = 8
+
+const measureWithoutLimit: Middleware = {
+  name: 'measureWithoutLimit',
+  fn: ({ elements, middlewareData }) => {
+    if (middlewareData.measureWithoutLimit) return {}
+    elements.floating.style.removeProperty('--room')
+    return { data: { done: true }, reset: { rects: true } }
+  },
+}
+
+const fitInScreen = size({
+  padding: SCREEN_EDGE,
+  apply: ({ availableHeight, elements }) =>
+    elements.floating.style.setProperty('--room', `${Math.floor(availableHeight)}px`),
+})
 
 const slashKey = new PluginKey('slashCommand')
 
@@ -24,6 +43,8 @@ export const SlashCommand = Extension.create({
         pluginKey: slashKey,
         char: '/',
         allowSpaces: true,
+        flip: false,
+        floatingUi: { middleware: [measureWithoutLimit, flip({ padding: SCREEN_EDGE }), fitInScreen] },
         allow: ({ state, range }) => startsLine(state, range.from),
         shouldShow: ({ query }) => blocksNamed(query).length > 0,
         items: ({ editor, query }) => blocksNamed(query).filter((block) => canInsertHere(editor, block)),
@@ -51,6 +72,8 @@ export const SlashCommand = Extension.create({
     ]
   },
 })
+
+const ONE_COLUMN = 6
 
 type SlashMenuProps = SuggestionProps<Block, Block>
 
@@ -102,18 +125,14 @@ function SlashMenu({ items, command, ref }: SlashMenuProps & { ref?: Ref<SlashMe
       value={items[selected]?.id ?? ''}
       onValueChange={(id) => setSelected(Math.max(0, items.findIndex((item) => item.id === id)))}
       onMouseDown={keepEditorFocus}
-      className="w-60"
+      className="max-h-(--room)"
     >
-      <CommandList>
+      <CommandList className={items.length > ONE_COLUMN ? 'block-choices' : 'w-60'}>
         {items.map((item) => (
           <CommandItem key={item.id} value={item.id} onSelect={() => command(item)}>
             <item.icon />
             {t(`postEdit.blocks.${item.id}`)}
-            {item.typed && (
-              <kbd className="typed" aria-hidden="true">
-                {item.typed}
-              </kbd>
-            )}
+            <TypedKey typed={item.typed} />
           </CommandItem>
         ))}
       </CommandList>

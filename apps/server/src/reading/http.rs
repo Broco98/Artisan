@@ -32,8 +32,8 @@ use crate::{
 };
 use templates::{
     CategoryChoice, CategoryLink, CategoryNavItem, Contents, DateText, Frame, HomePage, HomePost,
-    ListLink, NotFoundPage, OtherPosts, PostLink, PostListPage, PostListView, PostPage, RecentPost,
-    SearchBox, WritingRecordView,
+    HomeSections, HomeSectionsPage, ListLink, NotFoundPage, OtherPosts, PostItem, PostLink,
+    PostListPage, PostListView, PostPage, RecentPost, SearchBox, WritingRecordView,
 };
 
 pub fn router() -> Router<AppState> {
@@ -49,7 +49,9 @@ pub fn router() -> Router<AppState> {
 }
 
 pub fn owner_router() -> Router<AppState> {
-    Router::new().route("/posts/{id}/preview", post_method(preview))
+    Router::new()
+        .route("/posts/{id}/preview", post_method(preview))
+        .route("/blog/home", get(home_preview))
 }
 
 const CACHE_FOR_A_YEAR: &str = "public, max-age=31536000, immutable";
@@ -243,6 +245,7 @@ fn list_view(
     params: &ListParams,
     range: &PageRange,
     page: PostCardPage,
+    today: chrono::NaiveDate,
 ) -> PostListView {
     let base = scope.base();
     let href = |page, order, as_cards| list_href(&base, scope.search(), page, order, as_cards);
@@ -251,7 +254,11 @@ fn list_view(
         search_box: search_box(scope, categories, params),
         above: list_above(scope, categories, params),
         choices: category_choices(scope, categories, params),
-        years: templates::post_years(page.cards),
+        posts: page
+            .cards
+            .into_iter()
+            .map(|card| PostItem::new(card, today))
+            .collect(),
         shows_category: scope
             .category()
             .is_none_or(|category| !category.children.is_empty()),
@@ -433,34 +440,67 @@ async fn home(State(state): State<AppState>, RequestBlog(blog): RequestBlog) -> 
     let page = async {
         let profile = blog::profile(&state.pool, blog).await?;
         let categories = usecases::categories(&state.pool, blog).await?;
-        let today = state.clock.today();
-        let (info, record) =
-            usecases::blog_info_and_writing_record(&state.pool, blog, today).await?;
-        let recent_posts = usecases::home_posts(&state.pool, blog)
-            .await?
-            .into_iter()
-            .map(|post| HomePost {
-                number: post.number,
-                title: templates::post_title(&post.title).to_owned(),
-                category_name: post.category_name,
-                published_on: post.published_on,
-                published_on_text: templates::list_date(post.published_on, today),
-            })
-            .collect();
         Ok(HomePage {
+            sections: home_sections(&state, blog, &categories).await?,
             frame: named_frame(profile.name, &categories, Place::Home),
             tagline: &profile.tagline,
             blog_description: &profile.description,
             github_url: profile.github_url.as_ref(),
             threads_url: profile.threads_url.as_ref(),
-            blog_info: templates::blog_info_items(&info, today),
-            writing_record: WritingRecordView::new(&record, today),
-            recent_posts,
         }
         .render()?)
     }
     .await;
     respond(&state, blog, page).await
+}
+
+async fn home_sections(
+    state: &AppState,
+    blog: BlogId,
+    categories: &[ReaderCategory],
+) -> Result<HomeSections, PageError> {
+    let today = state.clock.today();
+    let (info, record) = usecases::blog_info_and_writing_record(&state.pool, blog, today).await?;
+    let recent_posts = usecases::home_posts(&state.pool, blog)
+        .await?
+        .into_iter()
+        .map(|post| HomePost {
+            number: post.number,
+            title: templates::post_title(&post.title).to_owned(),
+            category_name: post.category_name,
+            published_on: post.published_on,
+            published_on_text: templates::list_date(post.published_on, today),
+        })
+        .collect();
+    Ok(HomeSections {
+        total_posts: domain::total_posts(categories),
+        blog_info: templates::blog_info_items(&info, today),
+        writing_record: WritingRecordView::new(&record, today),
+        recent_posts,
+    })
+}
+
+#[derive(Serialize, TS)]
+#[ts(export)]
+pub struct HomePreview {
+    pub page: String,
+}
+
+async fn home_preview(
+    State(state): State<AppState>,
+    owner: Owner,
+) -> Result<impl IntoResponse, ApiError> {
+    let page = async {
+        let categories = usecases::categories(&state.pool, owner.blog).await?;
+        let sections = home_sections(&state, owner.blog, &categories).await?;
+        Ok::<_, PageError>(HomeSectionsPage { sections }.render()?)
+    }
+    .await
+    .map_err(|_| ApiError::new(ErrorCode::Internal, "홈을 그리지 못했다"))?;
+    Ok((
+        [(header::CACHE_CONTROL, "private, no-store")],
+        Json(HomePreview { page }),
+    ))
 }
 
 async fn all_posts(
@@ -492,7 +532,14 @@ async fn all_posts(
         }
         Ok(PostListPage {
             frame: frame(&state, blog, &categories, Place::AllPosts).await?,
-            list: list_view(&scope, &categories, &params, &range, found),
+            list: list_view(
+                &scope,
+                &categories,
+                &params,
+                &range,
+                found,
+                state.clock.today(),
+            ),
         }
         .render()?)
     }
@@ -667,7 +714,14 @@ async fn category(
         let scope = ListScope::Category(category);
         Ok(PostListPage {
             frame: frame(&state, blog, &categories, Place::Category { number }).await?,
-            list: list_view(&scope, &categories, &params, &range, found),
+            list: list_view(
+                &scope,
+                &categories,
+                &params,
+                &range,
+                found,
+                state.clock.today(),
+            ),
         }
         .render()?)
     }

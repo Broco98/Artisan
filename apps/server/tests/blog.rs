@@ -1,7 +1,7 @@
 mod support;
 
 use axum::http::StatusCode;
-use serde_json::json;
+use serde_json::{Value, json};
 use sqlx::PgPool;
 use support::*;
 
@@ -42,28 +42,191 @@ async fn 블로그를_하나_더_만들어도_로그인과_다시_띄우기는_�
     );
 }
 
+fn 홈_정보(name: &str) -> Value {
+    json!({
+        "name": name,
+        "tagline": "오늘 배운 것",
+        "description": "처음부터 만들어 보며 배운다",
+        "github_url": "https://github.com/broco",
+        "threads_url": "",
+    })
+}
+
 #[sqlx::test]
-async fn 서버를_다시_띄우면_블로그를_새로_만들지_않고_이름과_소개만_설정에_맞춘다(
+async fn 관리_화면에서_고친_홈_정보는_서버를_다시_띄워도_남는다(
     pool: PgPool,
 ) {
     let mut h = Harness::new(pool).await;
     let owner = h.log_in().await;
 
+    let saved = h
+        .put("/api/blog")
+        .session(&owner)
+        .json(홈_정보("새 이름"))
+        .await;
+    assert_eq!(saved.status, StatusCode::OK, "{}", saved.text());
     h.restart(Setup {
-        blog_name: "새 이름".into(),
-        blog_description: "새 소개".into(),
+        blog_name: "설정에 적은 이름".into(),
+        blog_description: "설정에 적은 소개".into(),
         ..Setup::default()
     })
     .await;
 
-    let reply = h.get("/api/me").session(&owner).await;
+    let reply = h.get("/api/blog").session(&owner).await;
     assert_eq!(
         reply.status,
         StatusCode::OK,
         "같은 블로그라 세션이 그대로다"
     );
+    assert_eq!(reply.json(), 홈_정보("새 이름"));
+    let home = h.get("/").await.page();
+    assert_eq!(home.texts("main h1"), ["새 이름"]);
+    assert_eq!(home.texts("main h1 + p"), ["오늘 배운 것"]);
+    assert_eq!(home.texts("main .links a"), ["GitHub"]);
+}
+
+#[sqlx::test]
+async fn 홈_정보는_앞뒤_공백과_줄바꿈을_정리해_저장한다(pool: PgPool) {
+    let h = Harness::new(pool).await;
+    let owner = h.log_in().await;
+
+    let saved = h
+        .put("/api/blog")
+        .session(&owner)
+        .json(json!({
+            "name": "  새\n이름 ",
+            "tagline": " ",
+            "description": "한 줄\n두 줄",
+            "github_url": " https://github.com/broco ",
+            "threads_url": "  ",
+        }))
+        .await;
+
     assert_eq!(
-        reply.json(),
-        json!({ "public_url": "http://localhost:3000", "blog_name": "새 이름", "blog_description": "새 소개" })
+        saved.json(),
+        json!({
+            "name": "새 이름",
+            "tagline": "",
+            "description": "한 줄 두 줄",
+            "github_url": "https://github.com/broco",
+            "threads_url": "",
+        })
     );
+}
+
+#[sqlx::test]
+async fn 저장할_수_없는_홈_정보는_validation이고_원래_값이_그대로다(
+    pool: PgPool,
+) {
+    let h = Harness::new(pool).await;
+    let owner = h.log_in().await;
+    let before = h.get("/api/blog").session(&owner).await.json();
+
+    for (field, value) in [
+        ("name", "  ".to_owned()),
+        ("name", "가".repeat(61)),
+        ("tagline", "가".repeat(81)),
+        ("description", "가".repeat(301)),
+        ("github_url", "javascript:alert(1)".to_owned()),
+        ("threads_url", "threads.net/@broco".to_owned()),
+    ] {
+        let mut edit = 홈_정보("새 이름");
+        edit[field] = json!(value);
+        let reply = h.put("/api/blog").session(&owner).json(edit).await;
+        assert_eq!(reply.status, StatusCode::BAD_REQUEST, "{field}: {value}");
+        assert_eq!(reply.error_code(), "validation", "{field}: {value}");
+    }
+
+    assert_eq!(h.get("/api/blog").session(&owner).await.json(), before);
+}
+
+#[sqlx::test]
+async fn 홈_정보는_길이_한도까지_저장한다(pool: PgPool) {
+    let h = Harness::new(pool).await;
+    let owner = h.log_in().await;
+    let mut edit = 홈_정보(&"가".repeat(60));
+    edit["tagline"] = json!("가".repeat(80));
+    edit["description"] = json!("가".repeat(300));
+
+    let reply = h.put("/api/blog").session(&owner).json(edit.clone()).await;
+
+    assert_eq!(reply.status, StatusCode::OK, "{}", reply.text());
+    assert_eq!(reply.json(), edit);
+}
+
+#[sqlx::test]
+async fn 홈_정보는_주인만_보고_자기_블로그_것만_고친다(pool: PgPool) {
+    let h = Harness::new(pool).await;
+    let owner = h.log_in().await;
+    let other = h.another_blog().await;
+    let before = h.get("/api/blog").session(&owner).await.json();
+
+    let changed = h
+        .put("/api/blog")
+        .session(&other.owner)
+        .json(홈_정보("남의 새 이름"))
+        .await;
+    assert_eq!(changed.status, StatusCode::OK, "{}", changed.text());
+
+    assert_eq!(h.get("/api/blog").session(&owner).await.json(), before);
+    let category = 카테고리(&h, &owner, "개발").await;
+    본문을_쓴_공개_글(&h, &owner, &category, 10).await;
+    let others = h.get("/api/blog/home").session(&other.owner).await.json();
+    let others = Page::parse(others["page"].as_str().unwrap().to_owned());
+    assert!(others.texts(".home-recent li a").is_empty());
+    assert_eq!(others.texts(".blog-info dd")[0], "0편");
+    for reply in [
+        h.get("/api/blog").await,
+        h.put("/api/blog").json(홈_정보("손님")).await,
+        h.get("/api/blog/home").await,
+    ] {
+        assert_eq!(reply.status, StatusCode::UNAUTHORIZED, "{}", reply.text());
+    }
+}
+
+#[sqlx::test]
+async fn 홈에서_저절로_채워지는_부분은_공개_홈과_같고_고치는_부분은_빠진다(
+    pool: PgPool,
+) {
+    let h = Harness::new(pool).await;
+    let owner = h.log_in().await;
+    let category = 카테고리(&h, &owner, "개발").await;
+    본문을_쓴_공개_글(&h, &owner, &category, 10).await;
+
+    let reply = h.get("/api/blog/home").session(&owner).await;
+
+    assert_eq!(reply.status, StatusCode::OK, "{}", reply.text());
+    let sections = Page::parse(reply.json()["page"].as_str().unwrap().to_owned());
+    let home = h.get("/").await.page();
+    for part in [
+        ".blog-info dd",
+        ".record-summary",
+        ".home-recent li a",
+        "h2",
+    ] {
+        assert!(!sections.texts(part).is_empty(), "{part}");
+        assert_eq!(
+            sections.texts(&format!("main {part}")),
+            home.texts(&format!("main {part}")),
+            "{part}"
+        );
+    }
+    assert!(sections.texts("h1").is_empty());
+    assert!(!sections.source.contains(BLOG_TAGLINE));
+}
+
+#[sqlx::test]
+async fn 처음_만들_블로그의_값이_길이_한도를_넘으면_서버가_뜨지_않는다(
+    pool: PgPool,
+) {
+    let reason = 뜨지_않는_까닭(
+        pool,
+        Setup {
+            blog_name: "가".repeat(61),
+            ..Setup::default()
+        },
+    )
+    .await;
+
+    assert!(reason.contains("블로그 이름"), "{reason}");
 }

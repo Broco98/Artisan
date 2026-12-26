@@ -1,6 +1,7 @@
-import { expect, test, type Page } from '@playwright/test'
+import { devices, expect, test, type Page } from '@playwright/test'
 import { ko } from '../src/shared/i18n/ko.ts'
 import { E2E } from './env.ts'
+import { createCategory, pick } from './studio.ts'
 
 async function logIn(page: Page) {
   await page.goto('/admin/login')
@@ -9,66 +10,139 @@ async function logIn(page: Page) {
   await expect(page).toHaveURL(/\/admin\/posts$/)
 }
 
-async function create(page: Page, name: string, parent?: string) {
-  if (parent) {
-    await page.getByRole('button', { name: parent + ' 설정' }).click()
-    await page.getByRole('button', { name: '하위 카테고리 추가' }).click()
-  } else await page.getByRole('button', { name: '카테고리 추가' }).click()
-  await page.getByLabel('카테고리 이름').fill(name)
-  await page.getByRole('button', { name: '추가', exact: true }).click()
-  await expect(page.getByRole('button', { name: name + ' 설정' })).toBeVisible()
+async function openEditor(page: Page) {
+  await page.getByRole('button', { name: ko.admin.openSidebar }).click()
+  await page.getByRole('button', { name: ko.categories.edit }).click()
+  const editor = page.getByRole('dialog', { name: ko.categories.edit })
+  await expect(editor).toBeVisible()
+  return editor
 }
 
-test('사이드바에서 두 단계의 카테고리를 만들고 이동, 이름 변경, 삭제한다', async ({ page }) => {
+test('휴대폰의 카테고리 편집 창에서 만들고, 넣고, 이름을 바꾸고, 되돌리고, 확인을 거쳐 지운다', async ({ page }) => {
   await logIn(page)
-  await page.getByRole('button', { name: '사이드바 열기' }).click()
-  await create(page, '개발')
-  await create(page, '디자인')
-  await create(page, 'Rust', '개발')
-  await create(page, 'TypeScript', '개발')
-  await page.getByRole('button', { name: '개발 설정' }).click()
-  await expect(page.getByRole('button', { name: '삭제' })).toBeDisabled()
+  const editor = await openEditor(page)
+  const button = (name: string) => editor.getByRole('button', { name, exact: true })
+  const names = editor.locator('.edit-list .name')
+  const newName = editor.getByLabel(ko.categories.newLabel)
+  for (const name of ['개발', '디자인']) {
+    await newName.fill(name)
+    await newName.press('Enter')
+    await expect(names.filter({ hasText: name })).toBeVisible()
+  }
+  await newName.fill('개발')
+  await newName.press('Enter')
+  await expect(editor.getByRole('alert')).toHaveText(ko.categories.takenAtRoot)
+
+  await button('개발에 하위 카테고리 추가').click()
+  for (const name of ['Rust', 'TypeScript']) {
+    await editor.getByLabel(ko.categories.childName).fill(name)
+    await page.keyboard.press('Enter')
+    await expect(names.filter({ hasText: name })).toBeVisible()
+  }
   await page.keyboard.press('Escape')
-  await page.getByRole('button', { name: 'Rust 설정' }).click()
-  await expect(page.getByRole('button', { name: '하위 카테고리 추가' })).toHaveCount(0)
-  await page.getByLabel('상위 카테고리').selectOption({ label: '디자인' })
-  await expect(page.getByRole('navigation', { name: ko.categories.title })).toHaveText(/개발.*TypeScript.*디자인.*Rust/)
-  await page.getByRole('button', { name: 'Rust 설정' }).click()
-  await page.getByLabel('카테고리 이름').fill('러스트')
-  await page.getByRole('button', { name: '저장' }).click()
-  await expect(page.getByRole('button', { name: '러스트 설정' })).toBeVisible()
-  await page.getByRole('button', { name: 'TypeScript 설정' }).click()
-  page.once('dialog', (dialog) => dialog.dismiss())
-  await page.getByRole('button', { name: '삭제' }).click()
-  await expect(page.getByRole('dialog')).toBeVisible()
-  page.once('dialog', (dialog) => dialog.accept())
-  await page.getByRole('button', { name: '삭제' }).click()
-  await expect(page.getByRole('dialog')).toHaveCount(0)
-  await expect(page.getByRole('button', { name: 'TypeScript 설정' })).toHaveCount(0)
+  await expect(editor.getByLabel(ko.categories.childName)).toHaveCount(0)
+  await expect(editor).toBeVisible()
+  await expect(button('Rust에 하위 카테고리 추가')).toHaveCount(0)
+
+  await button('Rust 이름 바꾸기').click()
+  await editor.getByLabel(ko.categories.name, { exact: true }).fill('러스트')
+  await page.keyboard.press('Enter')
+  await expect(names.filter({ hasText: '러스트' })).toBeVisible()
+  await editor.getByRole('button', { name: ko.common.undo }).click()
+  await expect(names.filter({ hasText: 'Rust' })).toBeVisible()
+
+  await button('개발 지우기').click()
+  const asked = page.getByRole('alertdialog')
+  await expect(asked).toContainText(ko.categories.delete.hasChildren)
+  await expect(asked.getByRole('button')).toHaveText([ko.common.understood])
+  await asked.getByRole('button').click()
+
+  await button('TypeScript 지우기').click()
+  await asked.getByRole('button', { name: ko.common.cancel }).click()
+  await expect(names.filter({ hasText: 'TypeScript' })).toBeVisible()
+  await button('TypeScript 지우기').click()
+  await asked.getByRole('button', { name: ko.categories.delete.button }).click()
+  await expect(names.filter({ hasText: 'TypeScript' })).toHaveCount(0)
+  await page.reload()
+  await expect((await openEditor(page)).locator('.edit-list .name')).toContainText(['개발', 'Rust', '디자인'])
+})
+
+test('카테고리 편집 창의 손잡이에서 화살표로 순서와 상위 카테고리를 바꾼다', async ({ page }) => {
+  await logIn(page)
+  for (const name of ['자판 하나', '자판 둘'])
+    await page.request.post('/api/categories', { headers: { 'X-Artisan': '1' }, data: { name } })
+  await page.reload()
+  const editor = await openEditor(page)
+  const names = editor.locator('.edit-list .name').filter({ hasText: '자판' })
+  const grip = editor.getByRole('button', { name: '자판 둘 옮기기' })
+  await grip.focus()
+  await page.keyboard.press('ArrowUp')
+  await expect(names).toHaveText(['자판 둘', '자판 하나'])
+  await expect(grip).toBeFocused()
+  await page.keyboard.press('ArrowDown')
+  await expect(names).toHaveText(['자판 하나', '자판 둘'])
+  await page.keyboard.press('ArrowRight')
+  await expect(editor.locator('.edit-list ul .name').filter({ hasText: '자판 둘' })).toBeVisible()
+  await expect(grip).toBeFocused()
+  await page.keyboard.press('ArrowLeft')
+  await expect(editor.locator('.edit-list ul .name').filter({ hasText: '자판 둘' })).toHaveCount(0)
+  await editor.getByRole('button', { name: ko.common.undo }).click()
+  await expect(editor.locator('.edit-list ul .name').filter({ hasText: '자판 둘' })).toBeVisible()
+  await expect
+    .poll(async () => {
+      const tree = (await (await page.request.get('/api/categories')).json()) as {
+        categories: { name: string; children: { name: string }[] }[]
+      }
+      return tree.categories.find(({ name }) => name === '자판 하나')?.children.map(({ name }) => name)
+    })
+    .toEqual(['자판 둘'])
+})
+
+test('마우스로는 사이드바의 카테고리 메뉴에서 바로 이름을 바꾸고 하위 카테고리를 더한다', async ({ browser, baseURL }) => {
+  const computer = await browser.newContext({ ...devices['Desktop Chrome'], baseURL })
+  const page = await computer.newPage()
+  await logIn(page)
+  await page.request.post('/api/categories', { headers: { 'X-Artisan': '1' }, data: { name: '마우스' } })
+  await page.reload()
+  const tree = page.getByRole('navigation', { name: ko.categories.title })
+  const row = (name: string) => tree.locator('.topic').filter({ hasText: name })
+  await row('마우스').hover()
+  await tree.getByRole('button', { name: '마우스 메뉴' }).click()
+  await page.getByRole('menuitem', { name: ko.categories.rename }).click()
+  const input = tree.getByLabel(ko.categories.name, { exact: true })
+  await expect(input).toBeFocused()
+  await input.fill('트랙패드')
+  await page.getByRole('heading', { level: 1 }).click()
+  await expect(row('트랙패드')).toBeVisible()
+  await expect(page.locator('.toast')).toContainText(ko.categories.renamed)
+
+  await row('트랙패드').hover()
+  await tree.getByRole('button', { name: '트랙패드 메뉴' }).click()
+  await page.getByRole('menuitem', { name: ko.categories.addInside }).click()
+  await tree.getByLabel(ko.categories.childName).fill('제스처')
+  await page.keyboard.press('Enter')
+  await expect(tree.locator('.tree ul .topic').filter({ hasText: '제스처' })).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(tree.getByLabel(ko.categories.childName)).toHaveCount(0)
+  await computer.close()
 })
 
 test('글의 카테고리를 지정하거나 미분류로 돌릴 수 있다', async ({ page }) => {
   await logIn(page)
-  await page.getByRole('button', { name: '사이드바 열기' }).click()
-  await create(page, '일상')
-  await create(page, '여행', '일상')
+  await createCategory(page, '여행', await createCategory(page, '일상'))
   await page.goto('/admin/posts')
   await page.getByRole('button', { name: ko.posts.new, exact: true }).click()
   await expect(page).toHaveURL(/\/admin\/posts\/[0-9a-f-]{36}$/)
   const category = page.getByRole('combobox', { name: ko.postEdit.category.label })
-  await expect(category).toHaveValue('')
+  await expect(category).toHaveText(ko.postEdit.category.none)
 
-  await category.selectOption({ label: '일상 › 여행' })
+  await pick(category, '일상 › 여행')
   await expect(page.getByRole('status')).toHaveText(ko.postEdit.save.saved)
   await page.reload()
-  await expect(page.getByRole('combobox', { name: ko.postEdit.category.label }).locator('option:checked')).toHaveText(
-    '일상 › 여행',
-  )
+  await expect(category).toHaveText('일상 › 여행')
 
-  await page
-    .getByRole('combobox', { name: ko.postEdit.category.label })
-    .selectOption({ label: ko.postEdit.category.none })
+  await pick(category, ko.postEdit.category.none)
   await expect(page.getByRole('status')).toHaveText(ko.postEdit.save.saved)
   await page.reload()
-  await expect(page.getByRole('combobox', { name: ko.postEdit.category.label })).toHaveValue('')
+  await expect(category).toHaveText(ko.postEdit.category.none)
 })

@@ -25,9 +25,17 @@
 - 창이 960px 이상이면 사이드바(264px)가 늘 보이고 접을 수 있다. 좁으면 서랍이 된다. 위쪽 막대는 서랍일 때와 사이드바를 접었을 때만 있고, 메뉴 단추와 블로그 이름이 있다.
 - 본문의 줄바꿈은 창이 아니라 본문 칸(`.main`)의 너비를 따른다(`@container`). 사이드바를 접으면 본문 배치도 바뀐다. `.main`은 컨테이너라서 그 안의 `position: fixed`가 창이 아니라 `.main`에 붙을 수 있다. 읽기 막대, 알림, 기록의 설명은 `layout.html`의 `overlay` 블록에 두어 `.main` 밖에 그린다.
 - 바깥 링크(GitHub, Threads)와 한 줄 소개는 홈에만 있다. "Artisan으로 만든 블로그"는 모든 화면의 맨 아래에 있다.
-- 블로그 이름, 한 줄 소개, Threads·GitHub 주소는 서버 설정(`ARTISAN_BLOG_NAME`, `ARTISAN_BLOG_TAGLINE`, `ARTISAN_THREADS_URL`, `ARTISAN_GITHUB_URL`)이고, 서버가 뜰 때 블로그에 넣는다. 비운 것은 화면에서 빠진다. 링크 주소가 `http://`나 `https://`가 아니면 서버가 뜨지 않는다. `javascript:` 같은 주소가 링크로 나가지 않게 하려는 것이다. 검사는 `config::WebAddress`가 하고, `Config`와 블로그 프로필은 링크를 `Option<WebAddress>`로 들고 다닌다. 그래서 `artisan::app`을 바로 부르는 테스트도 검사를 거친다. 없는 링크를 빈 문자열로 두는 것은 `blogs` 표의 열뿐이다(`blog/store.rs`).
+- 블로그 이름, 한 줄 소개, 블로그 소개, Threads·GitHub 주소는 `blogs` 표에 있고 주인이 관리 화면의 홈에서 고친다. 서버 설정(`ARTISAN_BLOG_NAME` 등)은 블로그를 처음 만들 때만 쓴다([ADR 0031](../adr/0031-owner-edits-blog-profile-in-the-studio.md)). 비운 것은 화면에서 빠진다. 링크가 `http://`나 `https://`가 아니면 서버가 뜨지 않고, 관리 화면에서도 저장하지 않는다. `javascript:` 같은 주소가 링크로 나가지 않게 하려는 것이다. 검사는 `config::WebAddress`가 하고, `Config`와 블로그 프로필은 링크를 `Option<WebAddress>`로 들고 다닌다. 없는 링크를 빈 문자열로 두는 것은 `blogs` 표의 열과 API뿐이다(`blog/store.rs`, `blog/http.rs`).
 - 404 페이지는 최근 글을 발행일 최신순으로 3편(`reading::RECENT_POSTS`) 보인다.
 - 아이콘은 `icons.html`의 `icon(name, size)` 매크로다. askama 매크로는 `{% call icons::icon("home", 18) %}{% endcall %}`처럼 `endcall`까지 적어야 한다.
+
+## 관리 화면의 홈
+
+블로그 정보, 글쓰기 기록, 최근 글은 `home_sections.html` 하나로 그린다. 블로그 홈이 이것을 품고, 주인 전용 `GET /api/blog/home`은 이 부분만 담은 페이지(`home_sections_page.html`)를 준다. 관리 화면은 그 페이지를 `iframe`에 그대로 넣는다. React로 다시 그리면 블로그 홈을 고칠 때마다 두 곳이 어긋난다.
+
+- `iframe`의 높이는 안쪽 `main`의 높이를 따라간다. 화면 높이를 쓰는 규칙이 안에 있으면 끝없이 늘어날 수 있으므로 `main`만 잰다.
+- 테마는 관리 화면이 안쪽 문서의 `data-theme`를 직접 맞춘다. 안쪽 스크립트는 처음 뜰 때만 기억한 테마를 읽는다.
+- 안쪽 링크는 새 탭으로 연다(`<base target="_blank">`).
 
 ## Blog의 PostList 모듈
 
@@ -43,14 +51,14 @@
 
 전체 글(`/posts`)과 카테고리 글 목록은 같은 템플릿(`posts.html`)과 `PostListView`를 쓴다.
 
-- 글을 발행한 해로 묶는다(`templates::post_years`). 달과 날은 앞 글과 다를 때만 보인다. 서버가 `starts-month`, `starts-day` 클래스를 달고, 리스트에서만 CSS가 되풀이되는 달과 날을 숨긴다. 투명하게만 하므로 읽기 프로그램은 날짜를 다 읽는다.
+- 글을 묶지 않고 발행일 순서로 잇는다. 발행일에는 올해가 아닐 때만 연도를 붙인다(`list_date`). 전에는 해로 묶고 되풀이되는 달과 날을 숨겼는데, 읽는 사람이 해로 글을 찾을 일이 없고 묶음 제목이 목록을 끊기만 했다.
 - 글 하나는 링크 하나다. 그 안에 날짜, 제목, 카테고리, 카드 앞면(`.front`)이 모두 있고, 리스트인지 카드인지는 `html[data-post-view="list|card"]`를 보고 CSS가 배치한다. 보기만 바꿀 때 다시 받지 않는다. 리스트에서는 `.front`가 `display: none`이고 그림이 `loading="lazy"`라 표지를 내려받지 않는다.
 - 카드 앞면은 표지 그림(발행본의 `published_cover`)이고, 없으면 첫 문단, 첫 문단도 없으면 글 아이콘이다. 첫 문단은 `content::Document::summary`로 얻는다.
 - 하위가 없는 카테고리의 목록에서는 글마다 카테고리 이름을 보이지 않는다. 모두 같기 때문이다.
 - 목록 위에는 카테고리를 고르는 단추(`nav.chips`)가 있다. 전체 글과 하위가 없는 최상위에서는 최상위 카테고리를, 하위가 있는 가지에서는 그 하위를 보인다. 고를 것이 하나뿐이면 없다. 이름표는 "글 골라 보기"다. 사이드바의 `nav[aria-label="카테고리"]`와 겹치지 않게 하려는 것이다(Playwright의 역할 찾기는 이름 일부만 맞아도 고른다).
 - 보기는 리스트가 기본이다. 독자가 바꾸면 `localStorage`의 `artisan-post-view`가 기억한다. 주소에 `?view=`가 있으면 그것이 먼저다. 첫 그림 전에 `html`의 속성을 바꾸므로 리스트가 번쩍이지 않는다. 자바스크립트가 없으면 카테고리 단추, 정렬, 더 보기 링크가 `?view=card`를 이어 간다.
 - 주소는 `?q=`(검색어, 전체 글에만), `?page=`(받을 묶음), `?sort=old`, `?view=card`다. 묶음은 20편이다. `?loaded=N`은 `?page=`의 묶음(없으면 첫 묶음)부터 N번째 묶음까지를 한 번에 그리라는 뜻이고(최대 20묶음), 자바스크립트가 받은 만큼을 `history.replaceState`로 주소에 남긴다. 시작 묶음도 남긴다(`?page=3&loaded=5`). 그래서 중간 묶음으로 들어와 이어 받은 뒤 글을 열었다가 뒤로 와도 서버가 같은 묶음들을 한 번에 그려, 브라우저가 스크롤 위치를 되살린다. `[data-post-list]`의 `data-first`와 `data-loaded`가 그린 첫 묶음과 끝 묶음이다.
-- 무한 스크롤은 `[data-more-zone]`가 화면 아래 300px 안에 들면 `[data-more-link]`의 묶음을 받아 붙인다. 목록용 API는 없다. 받은 첫 해가 이미 있는 마지막 해와 같으면 그 묶음에 이어 붙이고, 앞 글과 같은 달이나 날이면 `starts-month`, `starts-day`를 뗀다(`joinYear`). 자바스크립트가 없으면 "더 보기"가 그냥 링크다. 받다가 실패하면 `data-failed`가 달려 링크가 다시 보인다.
+- 무한 스크롤은 `[data-more-zone]`가 화면 아래 300px 안에 들면 `[data-more-link]`의 묶음을 받아 붙인다. 목록용 API는 없다. 자바스크립트가 없으면 "더 보기"가 그냥 링크다. 받다가 실패하면 `data-failed`가 달려 링크가 다시 보인다.
 - 읽는 시간은 목록에 없고 글 페이지에만 있다.
 
 ### 글 검색

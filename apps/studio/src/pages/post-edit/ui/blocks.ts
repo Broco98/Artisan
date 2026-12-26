@@ -51,6 +51,23 @@ export const BLOCKS: Block[] = [
   },
 ]
 
+const WITHOUT_TEXT: BlockId[] = ['horizontalRule', 'table', 'figure']
+export const TEXT_BLOCKS = BLOCKS.filter((block) => !WITHOUT_TEXT.includes(block.id))
+const [PLAIN_TEXT, ...MARKED_TEXT] = TEXT_BLOCKS
+
+function isInside(editor: Editor, { id }: Block): boolean {
+  return id.startsWith('heading') ? editor.isActive('heading', { level: Number(id.at(-1)) }) : editor.isActive(id)
+}
+
+export function blockAround(editor: Editor): Block {
+  return MARKED_TEXT.find((block) => isInside(editor, block)) ?? PLAIN_TEXT
+}
+
+export function turnInto(editor: Editor, block: Block) {
+  if (isInside(editor, block) && block !== PLAIN_TEXT) return
+  block.insert(editor.chain().focus().clearNodes()).run()
+}
+
 function withoutSpacesLowercased(text: string): string {
   return text.replace(/\s+/g, '').toLowerCase()
 }

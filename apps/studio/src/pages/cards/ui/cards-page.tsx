@@ -1,7 +1,7 @@
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import { Link, getRouteApi } from '@tanstack/react-router'
 import { Plus } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { NEW_CARD, cardsQuery, tagsQuery, type CardFilter } from '@/entities/card'
 import type { CardSort, CardSummary } from '@/shared/api'
@@ -9,7 +9,8 @@ import { errorMessage } from '@/shared/lib/error-message'
 import { formatDateTime } from '@/shared/lib/format'
 import { Button } from '@/shared/ui/button'
 import { Input } from '@/shared/ui/input'
-import { SelectBox } from '@/shared/ui/select-box'
+import { LoadOnScroll } from '@/shared/ui/load-on-scroll'
+import { Picker } from '@/shared/ui/picker'
 import { TopBar } from '@/shared/ui/top-bar'
 
 const SORTS: CardSort[] = ['created_desc', 'updated_desc', 'created_asc']
@@ -57,21 +58,6 @@ export function CardsPage() {
     replaceFilterWithoutHistory({ tags: next.length > 0 ? next : undefined })
   }
 
-  const moreButton = useRef<HTMLButtonElement>(null)
-  const { hasNextPage, isFetchingNextPage, fetchNextPage } = cards
-  useEffect(() => {
-    const button = moreButton.current
-    if (!button || !hasNextPage || isFetchingNextPage) return
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (entries.some((entry) => entry.isIntersecting)) void fetchNextPage()
-      },
-      { rootMargin: '0px 0px 400px 0px' },
-    )
-    observer.observe(button)
-    return () => observer.disconnect()
-  }, [hasNextPage, isFetchingNextPage, fetchNextPage])
-
   return (
     <>
       <TopBar>
@@ -98,25 +84,22 @@ export function CardsPage() {
                           value={searchText}
               onChange={(e) => setSearchText(e.target.value)}
             />
-            <SelectBox
-              aria-label={t('cards.sort.label')}
-              value={search.sort ?? 'created_desc'}
-              onChange={(e) => {
-                const sort = e.target.value as CardSort
-                replaceFilterWithoutHistory({ sort: sort === 'created_desc' ? undefined : sort })
-              }}
-            >
-              {SORTS.map((sort) => (
-                <option key={sort} value={sort}>
-                  {t(`cards.sort.${sort}`)}
-                </option>
-              ))}
-            </SelectBox>
+            <div className="w-36 flex-none">
+              <Picker
+                label={t('cards.sort.label')}
+                value={search.sort ?? 'created_desc'}
+                options={SORTS.map((sort) => ({ value: sort, name: t(`cards.sort.${sort}`) }))}
+                onChange={(chosen) => {
+                  const sort = SORTS.find((sort) => sort === chosen)
+                  replaceFilterWithoutHistory({ sort: sort === 'created_desc' ? undefined : sort })
+                }}
+              />
+            </div>
           </div>
           <TagFilter selected={search.tags ?? []} onToggle={toggleTag} />
         </div>
 
-        {cards.isError && (
+        {cards.isError && !cards.isFetchNextPageError && (
           <p role="alert" className="text-destructive">
             {errorMessage(cards.error)}
           </p>
@@ -136,17 +119,7 @@ export function CardsPage() {
           </ul>
         )}
 
-        {cards.hasNextPage && (
-          <Button
-            ref={moreButton}
-            variant="outline"
-            className="self-center"
-            onClick={() => void cards.fetchNextPage()}
-            disabled={cards.isFetchingNextPage}
-          >
-            {cards.isFetchingNextPage ? t('cards.loadingMore') : t('cards.more')}
-          </Button>
-        )}
+        <LoadOnScroll pages={cards} />
       </main>
     </>
   )

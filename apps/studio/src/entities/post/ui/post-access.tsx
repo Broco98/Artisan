@@ -1,4 +1,4 @@
-import { Globe, LockKeyhole, PencilLine } from 'lucide-react'
+import { Globe, LockKeyhole } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import type { PostState } from '@/shared/api'
 import './post-access.css'
@@ -10,13 +10,13 @@ export function accessOf({ state, has_changes }: { state: PostState; has_changes
   return has_changes ? 'changed' : 'public'
 }
 
-const signs = { private: LockKeyhole, public: Globe, changed: PencilLine }
+const signs = { private: LockKeyhole, public: Globe, changed: Globe }
 
 export function PostAccess({ access }: { access: Access }) {
   const { t } = useTranslation()
   const Sign = signs[access]
   return (
-    <span className="access">
+    <span className={'access ' + access}>
       <Sign />
       {t(`posts.access.${access}`)}
     </span>

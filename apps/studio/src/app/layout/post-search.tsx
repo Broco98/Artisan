@@ -28,7 +28,7 @@ export function PostSearch({ close }: { close: () => void }) {
   const paths = flattenCategories(useQuery(categoriesQuery).data?.categories ?? [])
   const found = list.data?.pages[0]
   const results = (query ? found?.posts : found?.posts.slice(0, RECENT_POSTS)) ?? []
-  const total = found?.total ?? 0
+  const total = found ? found.public_total + found.private_total : 0
   const words = query.split(/\s+/).filter(Boolean)
   const upToDate = query === input.trim() && !list.isPlaceholderData
 
@@ -113,7 +113,7 @@ export function PostSearch({ close }: { close: () => void }) {
                 <Highlighted text={post.excerpt} words={words} />
               </span>
               <span className="about">
-                {access !== 'public' && <PostAccess access={access} />}
+                {access !== 'private' && <PostAccess access={access} />}
                 <span className="name">
                   <Highlighted
                     text={categoryPath(paths, post.category_id) ?? t('postEdit.category.none')}

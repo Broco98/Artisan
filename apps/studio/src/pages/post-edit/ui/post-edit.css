@@ -33,8 +33,18 @@
   font-weight: 600;
 }
 
-.shell:has(.sheet) .bar {
-  border-bottom-color: transparent;
+@supports (animation-timeline: scroll()) {
+  .shell:has(.sheet) .bar {
+    animation: bar-line linear both;
+    animation-range: 0 var(--space-2);
+    animation-timeline: scroll(root);
+  }
+
+  @keyframes bar-line {
+    from {
+      border-bottom-color: transparent;
+    }
+  }
 }
 
 .sheet {
@@ -52,16 +62,18 @@
 
 .sheet-facts {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-1) var(--space-3);
+  gap: var(--space-3);
   min-width: 0;
   color: var(--color-text-soft);
   font: var(--type-caption);
 }
 
+.sheet-facts time {
+  flex: none;
+}
+
 .category-pick {
-  position: relative;
   display: flex;
   align-items: center;
   gap: var(--space-1);
@@ -74,13 +86,9 @@
   font-weight: 560;
 }
 
-.category-pick:hover {
+.category-pick:is(:hover, [data-state="open"]) {
   background: var(--color-hover);
   color: var(--color-text);
-}
-
-.category-pick:has(:focus-visible) {
-  outline: 2px solid var(--color-accent);
 }
 
 .category-pick .name {
@@ -90,14 +98,6 @@
 .category-pick .lucide {
   width: 14px;
   height: 14px;
-}
-
-.category-pick select {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  font-size: 16px;
-  opacity: 0;
 }
 
 .add-cover {
@@ -377,12 +377,25 @@
   }
 
   .sheet-head {
-    flex-wrap: wrap;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
     gap: 0 var(--space-3);
   }
 
+  .sheet-facts {
+    display: contents;
+  }
+
+  .sheet-facts > :is(.category-pick, .access) {
+    justify-self: start;
+  }
+
+  .sheet-facts time {
+    justify-self: end;
+  }
+
   .add-cover {
-    margin-left: calc(var(--space-3) * -1);
+    justify-self: end;
   }
 
   .title {

@@ -1,8 +1,50 @@
-.toolbars {
-  position: sticky;
-  z-index: 2;
-  top: var(--bar);
-  border-bottom: 1px solid var(--color-line);
+.floating-tools {
+  z-index: 5;
+  max-width: calc(100vw - 16px);
+  padding: var(--space-1);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius);
+  background: var(--color-page);
+  box-shadow: var(--shadow-float);
+}
+
+.floating-tools,
+.table-tools {
+  display: flex;
+  align-items: center;
+  gap: 1px;
+}
+
+.floating-tools .tool {
+  min-width: 32px;
+  height: 32px;
+}
+
+.floating-tools .tool:not(.kind, :hover, [aria-pressed='true']) {
+  color: var(--color-text);
+}
+
+.tool.kind {
+  display: flex;
+  gap: var(--space-1);
+  color: var(--color-text);
+  font-weight: 560;
+}
+
+.tool.kind .lucide {
+  width: 14px;
+  height: 14px;
+  color: var(--color-text-soft);
+}
+
+.keyboard-tools {
+  position: fixed;
+  z-index: 4;
+  right: 0;
+  bottom: var(--keyboard, 0px);
+  left: var(--side);
+  padding-bottom: env(safe-area-inset-bottom);
+  border-top: 1px solid var(--color-line);
   background: var(--color-page);
 }
 
@@ -10,13 +52,13 @@
   display: flex;
   align-items: center;
   gap: 2px;
-  padding: var(--space-1) max(var(--space-6), calc((100% - 720px) / 2));
+  padding: var(--space-1) var(--space-3);
   overflow-x: auto;
   scrollbar-width: none;
 }
 
-.tooling + .tooling {
-  padding-top: 0;
+.kept-selection {
+  background: color-mix(in srgb, var(--color-accent) 24%, transparent);
 }
 
 .tool {
@@ -48,7 +90,6 @@
 .tool.insert {
   display: flex;
   gap: var(--space-1);
-  margin-left: calc(var(--space-2) * -1);
 }
 
 .tool .lucide {
@@ -60,22 +101,49 @@
   font-family: var(--font-brand);
 }
 
-.tooling .gap {
+.tooling .gap,
+.floating-tools .gap {
   flex: none;
   width: 1px;
   height: 18px;
-  margin: 0 var(--space-2);
+  margin: 0 var(--space-1);
   background: var(--color-line);
 }
 
 .link-form {
-  padding: 0 max(var(--space-6), calc((100% - 720px) / 2)) var(--space-2);
+  width: min(360px, calc(100vw - 32px));
+  padding: var(--space-1);
+}
+
+.keyboard-tools .link-form {
+  width: auto;
+  padding: var(--space-2) var(--space-3) 0;
+}
+
+.block-choices,
+.block-choices > [cmdk-list-sizer] {
+  display: grid;
+  grid-auto-flow: column;
+  grid-template-rows: repeat(6, auto);
+  grid-auto-columns: minmax(0, 1fr);
+}
+
+.block-choices {
+  width: min(320px, calc(100vw - 16px));
+}
+
+.block-choices > [cmdk-list-sizer] {
+  grid-row: 1 / -1;
 }
 
 .typed {
   margin-left: auto;
   color: var(--color-text-soft);
   font: 12px/1 var(--font-code);
+}
+
+.typed[data-typed="```"] {
+  translate: 0 4px;
 }
 
 .artisan-editor .tiptap {
@@ -119,14 +187,28 @@
   max-width: 20em;
 }
 
-.artisan-editor .tiptap .code-block-language select {
-  margin-left: -4px;
-  padding: 2px 4px;
-  border-radius: 4px;
+.language-pick {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: 30px;
+  margin-left: calc(var(--space-2) * -1);
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-small);
 }
 
-.artisan-editor .tiptap .code-block-language select:hover {
-  background: var(--accent);
+.language-pick:is(:hover, [data-state="open"]) {
+  background: var(--color-hover);
+  color: var(--color-text);
+}
+
+.language-pick:disabled .lucide {
+  display: none;
+}
+
+.language-pick .lucide {
+  width: 14px;
+  height: 14px;
 }
 
 .artisan-editor .tiptap .code-block pre code {
@@ -190,21 +272,21 @@
 .block-handle {
   display: flex;
   align-items: center;
-  height: 1.9rem;
+  gap: 2px;
 }
 
 .block-add,
 .block-grip {
   display: grid;
   place-items: center;
-  width: 20px;
+  width: 24px;
   height: 26px;
   border-radius: var(--radius-small);
   color: var(--color-text-soft);
 }
 
 .block-grip {
-  width: 16px;
+  width: 18px;
   cursor: grab;
 }
 
@@ -222,6 +304,10 @@
 @media (hover: none) {
   .block-add {
     display: none;
+  }
+
+  .block-grip {
+    width: 16px;
   }
 }
 
@@ -250,13 +336,12 @@
   }
 }
 
-@container (max-width: 720px) {
-  .tooling,
-  .link-form {
-    padding-inline: var(--space-3);
+@media (hover: none), (max-width: 720px) {
+  .shell:has(.artisan-editor) .sheet {
+    padding-bottom: 50dvh;
   }
 
-  .tool.insert {
-    margin-left: 0;
+  body:has(.keyboard-tools) .toast {
+    bottom: calc(var(--control) + var(--space-5));
   }
 }

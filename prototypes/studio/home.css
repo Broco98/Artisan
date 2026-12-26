@@ -1,0 +1,31 @@
+.home-head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-4); margin-bottom: var(--space-6); }
+.home-head h1 { font: var(--type-title); letter-spacing: -0.035em; }
+.home-actions { display: flex; align-items: center; flex: none; gap: var(--space-2); }
+.home-actions .soft { font: var(--type-caption); }
+.home .profile { padding: var(--space-6) var(--space-4) var(--space-5); border: 1px solid var(--color-line); border-radius: var(--radius-large); }
+.home textarea { display: block; width: min(100%, 36em); padding: 4px var(--space-3); overflow: hidden; border: 1px solid transparent; border-radius: var(--radius); outline: 0; resize: none; background: none; color: inherit; font: var(--type-ui); letter-spacing: inherit; text-align: center; word-break: keep-all; overflow-wrap: anywhere; }
+.home textarea:hover { background: var(--color-hover); }
+.home textarea:focus { border-color: var(--color-accent); background: var(--color-page); }
+.home textarea::placeholder { color: var(--color-text-soft); opacity: 0.75; }
+.home .home-name { margin-top: var(--space-3); font: var(--type-title); letter-spacing: -0.03em; }
+.home .home-tagline, .home .home-intro { color: var(--color-text-soft); }
+.home .links { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--space-2); margin-top: var(--space-3); }
+.link-chip { display: flex; align-items: center; gap: var(--space-2); min-height: var(--control-small); padding: 0 var(--space-3); border: 1px solid var(--color-line); border-radius: 999px; background: none; color: var(--color-text-soft); font: 560 14px/1.5 var(--font-sans); }
+.link-chip:is(:hover, [aria-expanded="true"]) { background: var(--color-hover); color: var(--color-text); }
+.link-chip.none-yet { border-style: dashed; border-color: var(--color-line-strong); }
+.link-chip.none-yet svg { width: 14px; height: 14px; }
+.home-link { display: flex; flex-wrap: wrap; gap: var(--space-2); width: min(100%, 420px); margin-top: var(--space-3); }
+.home-link input { flex: 1; min-width: 0; height: var(--control-small); padding: 0 var(--space-3); border: 1px solid var(--color-line-strong); border-radius: var(--radius); background: var(--color-page); color: inherit; font: var(--type-ui); }
+.home-link .problem { width: 100%; font: var(--type-caption); text-align: left; }
+.automatic { display: flex; align-items: center; gap: var(--space-3); margin: var(--space-6) 0 calc(var(--space-3) * -1); color: var(--color-text-soft); font: var(--type-caption); }
+.automatic::before, .automatic::after { flex: 1; height: 1px; background: var(--color-line); content: ""; }
+.nothing-yet { padding: var(--space-6) 0; text-align: center; }
+.home .block { margin-top: var(--space-6); }
+
+@media (max-width: 959px) { .link-chip, .home-link input { min-height: var(--control); } .home textarea { font-size: 16px; } }
+@container (max-width: 720px) {
+  .home-head { flex-wrap: wrap; margin-bottom: var(--space-4); }
+  .home-actions { width: 100%; }
+  .home-actions .soft { flex: 1; }
+  .home .home-name { font-size: 22px; }
+}
