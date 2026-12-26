@@ -1,0 +1,24 @@
+- name: SSH와 웹으로 들어오는 길만 연다
+  community.general.ufw:
+    rule: allow
+    port: "{{ item }}"
+    proto: tcp
+  loop: ["22", "80", "443"]
+
+- name: 나머지 들어오는 연결은 막는다
+  community.general.ufw:
+    direction: incoming
+    default: deny
+
+- name: 나가는 연결은 연다
+  community.general.ufw:
+    direction: outgoing
+    default: allow
+
+- name: 막은 연결을 간단히 기록한다
+  community.general.ufw:
+    logging: low
+
+- name: 방화벽을 켠다
+  community.general.ufw:
+    state: enabled

@@ -1,0 +1,4 @@
+- name: Artisan 배포
+  hosts: artisan
+  roles:
+    - artisan

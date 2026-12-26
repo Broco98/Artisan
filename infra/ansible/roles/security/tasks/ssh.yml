@@ -1,0 +1,28 @@
+- name: 열쇠로만, root가 아닌 사용자로만 접속하게 한다
+  ansible.builtin.copy:
+    src: sshd.conf
+    dest: /etc/ssh/sshd_config.d/10-artisan.conf
+    owner: root
+    group: root
+    mode: "0644"
+    validate: /usr/sbin/sshd -t -f %s
+  notify: SSH 설정을 다시 읽는다
+
+- name: 바뀐 SSH 설정을 바로 적용한다
+  ansible.builtin.meta: flush_handlers
+
+- name: 새 연결로 다시 접속한다
+  ansible.builtin.meta: reset_connection
+
+- name: 새 연결에서 실제로 쓰이는 SSH 설정을 읽는다
+  ansible.builtin.command: /usr/sbin/sshd -T
+  register: sshd
+  changed_when: false
+  check_mode: false
+
+- name: 실제 SSH 설정이 적은 것과 같은지 본다
+  ansible.builtin.assert:
+    that: item in sshd.stdout_lines
+    quiet: true
+  loop: "{{ lookup('ansible.builtin.file', 'sshd.conf') | lower | split('\n') | select | list }}"
+  when: not ansible_check_mode

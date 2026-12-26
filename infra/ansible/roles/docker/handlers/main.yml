@@ -1,0 +1,5 @@
+- name: Docker를 다시 띄운다
+  ansible.builtin.systemd_service:
+    name: docker
+    state: restarted
+  when: not ansible_check_mode

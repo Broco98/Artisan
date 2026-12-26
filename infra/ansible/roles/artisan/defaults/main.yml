@@ -1,0 +1,5 @@
+artisan_dir: /opt/artisan
+artisan_backups: /var/backups/artisan
+artisan_image: "ghcr.io/broco98/artisan:{{ artisan_version }}"
+artisan_answers_within_seconds: 150
+artisan_checks_certificate: true

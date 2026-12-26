@@ -1,0 +1,2 @@
+security_reboot_after_updates: true
+security_reboot_time_utc: "19:00"

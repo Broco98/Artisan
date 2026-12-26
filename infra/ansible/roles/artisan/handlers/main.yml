@@ -1,0 +1,6 @@
+- name: 바뀐 Caddy 설정으로 다시 띄운다
+  ansible.builtin.command:
+    cmd: docker compose up --detach --force-recreate --no-deps caddy
+    chdir: "{{ artisan_dir }}"
+  changed_when: true
+  when: running.stdout != ""

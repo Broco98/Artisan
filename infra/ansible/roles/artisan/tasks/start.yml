@@ -1,0 +1,34 @@
+- name: 설정을 적는다
+  ansible.builtin.lineinfile:
+    path: "{{ artisan_dir }}/.env"
+    regexp: "^{{ item.key }}="
+    line: "{{ item.key }}={{ item.value }}"
+    create: "{{ ansible_check_mode }}"
+    owner: root
+    group: root
+    mode: "0600"
+  diff: false
+  loop:
+    - { key: ARTISAN_IMAGE, value: "{{ image }}" }
+    - { key: ARTISAN_DOMAIN, value: "{{ artisan_domain }}" }
+    - { key: ARTISAN_BLOG_NAME, value: "{{ artisan_blog_name | to_json(ensure_ascii=false) }}" }
+  loop_control:
+    label: "{{ item.key }}"
+
+- name: 컨테이너를 띄운다
+  ansible.builtin.command:
+    cmd: docker compose up --detach --quiet-pull --remove-orphans
+    chdir: "{{ artisan_dir }}"
+  register: up
+  changed_when: up.stderr is search("Created|Recreated|Started")
+  when: not ansible_check_mode
+
+- name: 독자가 여는 주소로 블로그가 열리는지 본다
+  ansible.builtin.uri:
+    url: "https://{{ artisan_domain }}/"
+    validate_certs: "{{ artisan_checks_certificate }}"
+  register: answer
+  until: answer.status == 200
+  delay: 5
+  retries: "{{ artisan_answers_within_seconds | int // 5 }}"
+  when: not ansible_check_mode

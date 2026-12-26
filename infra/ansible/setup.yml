@@ -1,0 +1,23 @@
+- name: 서버 기본 설정
+  hosts: artisan
+  pre_tasks:
+    - name: 확인한 서버와 같은 종류인지 본다
+      ansible.builtin.assert:
+        that:
+          - ansible_facts.distribution == "Ubuntu"
+          - ansible_facts.distribution_version == "24.04"
+          - ansible_facts.architecture == "x86_64"
+  roles:
+    - security
+    - swap
+    - docker
+  post_tasks:
+    - name: 재부팅을 기다리는 업데이트가 있는지 본다
+      ansible.builtin.stat:
+        path: /run/reboot-required
+      register: reboot_required
+
+    - name: 재부팅이 필요하면 알린다
+      ansible.builtin.debug:
+        msg: 업데이트를 마치려면 재부팅해야 한다
+      when: reboot_required.stat.exists

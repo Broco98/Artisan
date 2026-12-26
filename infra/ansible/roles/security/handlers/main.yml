@@ -1,0 +1,4 @@
+- name: SSH 설정을 다시 읽는다
+  ansible.builtin.systemd_service:
+    name: ssh
+    state: reloaded
