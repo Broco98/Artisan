@@ -17,11 +17,12 @@ import {
 } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type PointerEvent } from 'react'
 import { useTranslation } from 'react-i18next'
+import { useMediaQuery } from '@/shared/lib/use-media-query'
 import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from '@/shared/ui/menu'
 import { headsOf, sizeOfTable, type Axis } from '../lib/change-table'
 import { dragEdge, dragLine } from '../lib/drag-table'
 import { lineAreas, spotNear, tableElements, type Spot } from '../lib/table-area'
-import { changeLine, growTable, pickLine, tableAt, type LineAction } from '../lib/table-lines'
+import { changeLine, growTable, pickLine, spotAtCursor, tableAt, type LineAction } from '../lib/table-lines'
 import './table-handles.css'
 
 interface Place extends Spot {
@@ -39,6 +40,7 @@ const EDGES = [
 
 export function TableHandles({ editor, area }: { editor: Editor; area: HTMLElement | null }) {
   const { t } = useTranslation()
+  const byTouch = useMediaQuery('(hover: none)')
   const [place, setPlace] = useState<Place | null>(null)
   const [open, setOpen] = useState<Axis | null>(null)
   const layer = useRef<HTMLDivElement>(null)
@@ -119,6 +121,15 @@ export function TableHandles({ editor, area }: { editor: Editor; area: HTMLEleme
     editor.on('transaction', follow)
     return () => void editor.off('transaction', follow)
   }, [editor, show])
+
+  useEffect(() => {
+    if (!byTouch) return
+    const followCursor = () => {
+      if (!held.current && editor.view.hasFocus()) show(spotAtCursor(editor))
+    }
+    editor.on('selectionUpdate', followCursor)
+    return () => void editor.off('selectionUpdate', followCursor)
+  }, [byTouch, editor, show])
 
   function hold(axis: Axis | null) {
     held.current = axis !== null

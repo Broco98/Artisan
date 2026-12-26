@@ -117,6 +117,24 @@ test.describe('마우스', () => {
   })
 })
 
+test('휴대폰에서는 자판으로 다른 칸에 가도 손잡이가 커서를 따라가고, 표를 나가면 사라진다', async ({ page }) => {
+  await open(page)
+  await inTable(page, 'ferry').tap()
+  const grip = button(page, words.table.rowMenu)
+  const besideLine = (text: string) =>
+    expect
+      .poll(async () => {
+        const [handle, line] = [await grip.boundingBox(), await inTable(page, text).boundingBox()]
+        return handle && line && Math.abs(handle.y + handle.height / 2 - line.y - line.height / 2)
+      })
+      .toBeLessThan(2)
+  await besideLine('ferry')
+  await page.keyboard.press('ArrowDown')
+  await besideLine('artisan')
+  await page.keyboard.press('ArrowDown')
+  await expect(grip).toBeHidden()
+})
+
 test('휴대폰에서는 칸을 누르면 손잡이가 나오고, 아래 표 도구도 같은 일을 한다', async ({ page }) => {
   const id = await open(page)
   await inTable(page, 'ferry').tap()
