@@ -98,6 +98,36 @@ test('새 카테고리 단추는 이름 칸으로 바뀌고, 알림은 커서가
   await computer.close()
 })
 
+test('새로 고치기 시작하면 앞의 되돌리기는 사라지고, 되돌리기는 늘 마지막에 고친 것을 되돌린다', async ({ page }) => {
+  await logIn(page)
+  for (const name of ['먼저 고칠 것', '나중에 고칠 것'])
+    await page.request.post('/api/categories', { headers: { 'X-Artisan': '1' }, data: { name } })
+  await page.reload()
+  const editor = await openEditor(page)
+  const names = editor.locator('.edit-list .name')
+  const undo = editor.getByRole('button', { name: ko.common.undo })
+  async function rename(from: string, to: string) {
+    await editor.getByRole('button', { name: `${from} 이름 바꾸기` }).click()
+    await editor.getByLabel(ko.categories.name, { exact: true }).fill(to)
+    await page.keyboard.press('Enter')
+    await expect(names.filter({ hasText: to })).toBeVisible()
+  }
+  await rename('먼저 고칠 것', '먼저 고친 것')
+  await expect(undo).toBeVisible()
+  let answer = () => {}
+  const held = new Promise<void>((resolve) => (answer = resolve))
+  await page.route('**/api/categories/*', async (route) => {
+    await held
+    await route.continue()
+  })
+  await rename('나중에 고칠 것', '나중에 고친 것')
+  await expect(undo).toHaveCount(0, { timeout: 1_000 })
+  answer()
+  await undo.click()
+  await expect(names.filter({ hasText: '나중에 고칠 것' })).toBeVisible()
+  await expect(names.filter({ hasText: '먼저 고친 것' })).toBeVisible()
+})
+
 test('카테고리 편집 창의 손잡이에서 화살표로 순서와 상위 카테고리를 바꾼다', async ({ page }) => {
   await logIn(page)
   for (const name of ['자판 하나', '자판 둘'])
@@ -127,6 +157,36 @@ test('카테고리 편집 창의 손잡이에서 화살표로 순서와 상위 �
       return tree.categories.find(({ name }) => name === '자판 하나')?.children.map(({ name }) => name)
     })
     .toEqual(['자판 둘'])
+})
+
+test('잇달아 옮기면 앞의 저장이 끝나도 나중에 옮긴 자리와 초점이 그대로다', async ({ page }) => {
+  await logIn(page)
+  for (const name of ['잇달아 하나', '잇달아 둘', '잇달아 셋'])
+    await page.request.post('/api/categories', { headers: { 'X-Artisan': '1' }, data: { name } })
+  await page.reload()
+  const editor = await openEditor(page)
+  const names = editor.locator('.edit-list .name').filter({ hasText: '잇달아' })
+  const grip = editor.getByRole('button', { name: '잇달아 셋 옮기기' })
+  const answers: (() => void)[] = []
+  await page.route('**/api/categories/*/move', async (route) => {
+    await new Promise<void>((answer) => answers.push(answer))
+    await route.continue()
+  })
+  await grip.focus()
+  await page.keyboard.press('ArrowUp')
+  await expect(names).toHaveText(['잇달아 하나', '잇달아 셋', '잇달아 둘'])
+  await page.keyboard.press('ArrowRight')
+  const inside = editor.locator('.edit-list ul .name').filter({ hasText: '잇달아 셋' })
+  await expect(inside).toBeVisible()
+  await expect.poll(() => answers.length).toBe(1)
+  answers[0]()
+  await expect.poll(() => answers.length).toBe(2)
+  await expect(inside).toBeVisible({ timeout: 1 })
+  await expect(grip).toBeFocused({ timeout: 1 })
+  answers[1]()
+  await expect(editor.getByRole('button', { name: ko.common.undo })).toBeVisible()
+  await expect(inside).toBeVisible()
+  await expect(grip).toBeFocused()
 })
 
 test('마우스로는 사이드바의 카테고리 메뉴에서 바로 이름을 바꾸고 하위 카테고리를 더한다', async ({ browser, baseURL }) => {

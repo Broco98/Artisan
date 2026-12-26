@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { categoriesKey } from '@/entities/category'
 import { postsKey, publishPost, unpublishPost } from '@/entities/post'
 import type { Post } from '@/shared/api'
-import { useNotice } from '@/shared/ui/notice'
+import { useClearNotice, useNotice } from '@/shared/ui/notice'
 
 interface Seen {
   id: string
@@ -34,6 +34,7 @@ export function useDecide(keepPicked: (failed: string[]) => void) {
   const { t } = useTranslation()
   const cache = useQueryClient()
   const say = useNotice()
+  const clearNotice = useClearNotice()
   const mutation = useMutation({
     mutationFn: ({ posts, act }: { posts: Seen[]; act: (posts: Seen[]) => Promise<Outcome> }) => act(posts),
     onSuccess: () =>
@@ -44,6 +45,7 @@ export function useDecide(keepPicked: (failed: string[]) => void) {
   })
 
   async function run(kind: 'publish' | 'hide', posts: Seen[], canUndo: boolean) {
+    clearNotice()
     const { changed, failed } = await mutation.mutateAsync({ posts, act: kind === 'publish' ? publishAll : hideAll })
     keepPicked(failed)
     const words = [

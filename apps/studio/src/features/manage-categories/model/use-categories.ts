@@ -13,6 +13,7 @@ import type { Category, CategoryTreeNode } from '@/shared/api'
 import { moved, positionOf, renamed, type Goal } from './tree'
 
 const ONE_AT_A_TIME = { id: 'categories' }
+const CHANGING_CATEGORIES = ['change-categories']
 
 interface Change {
   send: () => Promise<Category | void>
@@ -24,6 +25,7 @@ export function useCategories() {
   const query = useQuery(categoriesQuery)
   const roots = query.data?.categories ?? []
   const mutation = useMutation({
+    mutationKey: CHANGING_CATEGORIES,
     scope: ONE_AT_A_TIME,
     mutationFn: ({ send }: Change) => send(),
     onMutate: async ({ ahead }) => {
@@ -31,11 +33,14 @@ export function useCategories() {
       await cache.cancelQueries({ queryKey: categoriesKey })
       cache.setQueryData(categoriesQuery.queryKey, (tree) => tree && { ...tree, categories: ahead(tree.categories) })
     },
-    onSettled: () =>
-      Promise.all([
+    onSettled: async () => {
+      const isLast = cache.isMutating({ mutationKey: CHANGING_CATEGORIES }) === 1
+      if (!isLast) return
+      await Promise.all([
         cache.invalidateQueries({ queryKey: categoriesKey }),
         cache.invalidateQueries({ queryKey: postsKey }),
-      ]),
+      ])
+    },
   })
   const treeNow = () => cache.getQueryData(categoriesQuery.queryKey)?.categories ?? []
   return {
