@@ -36,7 +36,7 @@ export function AskDialog({ question, close }: { question: Question | null; clos
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel>{yes ? t('common.cancel') : t('common.understood')}</AlertDialogCancel>
+          <AlertDialogCancel variant={yes ? 'ghost' : 'secondary'}>{yes ? t('common.cancel') : t('common.understood')}</AlertDialogCancel>
           {yes && (
             <AlertDialogAction variant={danger ? 'destructive' : 'default'} onClick={done}>
               {yes}

@@ -39,7 +39,7 @@ export function ChangePassword() {
         />
         <NewPasswordFields fields={fields} />
         {change.error && (
-          <p role="alert" className="text-destructive">
+          <p role="alert" className="text-[13px] text-destructive">
             {errorMessage(change.error)}
           </p>
         )}
@@ -48,7 +48,7 @@ export function ChangePassword() {
             {t('settings.password.changed')}
           </p>
         )}
-        <Button type="submit" size="xl" className="self-start" disabled={change.isPending}>
+        <Button type="submit" className="self-start" disabled={change.isPending}>
           {t(change.isPending ? 'settings.password.submitting' : 'settings.password.submit')}
         </Button>
       </form>

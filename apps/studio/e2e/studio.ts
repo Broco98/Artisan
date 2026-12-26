@@ -1,4 +1,4 @@
-import { expect, type Locator, type Page } from '@playwright/test'
+import { expect, type FrameLocator, type Locator, type Page } from '@playwright/test'
 import { ko } from '../src/shared/i18n/ko.ts'
 import { E2E } from './env.ts'
 
@@ -72,12 +72,31 @@ export async function openPublishWindow(page: Page, name: string): Promise<Locat
 
 export async function publishFromWindow(page: Page, name: string): Promise<string> {
   await page.getByRole('dialog', { name, exact: true }).getByRole('button', { name, exact: true }).click()
-  const result = page.getByRole('dialog', { name: publish.published, exact: true })
-  const address = await result.getByRole('link', { name: /\/posts\/\d+$/ }).getAttribute('href')
-  await result.locator('.window-foot').getByRole('button', { name: ko.common.done, exact: true }).click()
-  await expect(result).toBeHidden()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  const note = page.locator('.reader-note')
+  await expect(note).toContainText(ko.reader.done)
+  const address = await note.locator('.address-link').getAttribute('href')
+  await turnToMine(page)
   return address!
 }
+
+export async function turnToReader(page: Page): Promise<FrameLocator> {
+  await lens(page, ko.reader.reader).click()
+  return readerPage(page)
+}
+
+export async function readerPage(page: Page): Promise<FrameLocator> {
+  await expect(page.locator('.shell')).toHaveAttribute('data-reader', /whole|phone/)
+  await expect(page.locator('.reader-frame')).toHaveCount(1)
+  return page.locator('.reader-frame:not([data-loading])').contentFrame()
+}
+
+export async function turnToMine(page: Page) {
+  await lens(page, ko.reader.mine).click()
+  await expect(page.locator('.reader-frame')).toHaveCount(0)
+}
+
+export const lens = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
 
 export async function publishPost(page: Page, name: string = publish.private): Promise<string> {
   await openPublishWindow(page, name)

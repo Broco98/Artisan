@@ -37,7 +37,7 @@ test('설정에서 비밀번호를 바꾸면 이 기기만 남고 다른 기기�
   await current.fill('틀린 비밀번호')
   await fillNewPassword(phone, NEW_PASSWORD)
   await submit.click()
-  await expect(phone.getByRole('alert')).toHaveText('현재 비밀번호가 맞지 않습니다.')
+  await expect(phone.getByRole('alert')).toHaveText('현재 비밀번호가 맞지 않아요.')
   await expect(phone.getByRole('alertdialog')).toBeHidden()
 
   await current.fill(E2E.password)

@@ -98,6 +98,27 @@ test('새 카테고리 단추는 이름 칸으로 바뀌고, 알림은 커서가
   await computer.close()
 })
 
+for (const late of [false, true]) {
+  test(`카테고리가 없으면 편집 창은 ${late ? '목록을 늦게 받아도' : '열자마자'} 이름을 적게 한다`, async ({ page }) => {
+    await logIn(page)
+    let answer = () => {}
+    const asked = new Promise<void>((resolve) => (answer = resolve))
+    if (!late) answer()
+    await page.route('**/api/categories', async (route) => {
+      await asked
+      await route.fulfill({ json: { categories: [], total: 0, uncategorized: 0 } })
+    })
+    const loaded = page.waitForResponse('**/api/categories')
+    await page.goto('/admin/posts')
+    if (!late) await loaded
+    const editor = await openEditor(page)
+    const name = editor.getByLabel(ko.categories.newLabel)
+    if (late) await expect(name).toHaveCount(0)
+    answer()
+    await expect(name).toBeFocused()
+  })
+}
+
 test('새로 고치기 시작하면 앞의 되돌리기는 사라지고, 되돌리기는 늘 마지막에 고친 것을 되돌린다', async ({ page }) => {
   await logIn(page)
   for (const name of ['먼저 고칠 것', '나중에 고칠 것'])

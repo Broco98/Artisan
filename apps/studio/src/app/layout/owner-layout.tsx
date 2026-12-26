@@ -8,12 +8,14 @@ import { postQuery } from '@/entities/post'
 import { SaveBeforeLogout } from '@/features/autosave'
 import { LogInAgainDialog } from '@/features/log-in'
 import { CategoryWindow } from '@/features/manage-categories'
+import { ReaderContext, ReaderFrames, useReading } from '@/features/see-as-reader'
 import { useMediaQuery } from '@/shared/lib/use-media-query'
 import { NoticeProvider } from '@/shared/ui/notice'
 import { StudioFrameContext } from '@/shared/ui/top-bar'
 import { PostSearch } from './post-search'
 import { Rail } from './rail'
 import { Sidebar } from './sidebar'
+import { useBeside } from './use-beside'
 
 function useCategoryOfOpenPost(): string | undefined {
   const { postId } = useParams({ strict: false })
@@ -23,6 +25,14 @@ function useCategoryOfOpenPost(): string | undefined {
 }
 
 export function OwnerLayout() {
+  return (
+    <NoticeProvider>
+      <OwnerFrame />
+    </NoticeProvider>
+  )
+}
+
+function OwnerFrame() {
   const { t } = useTranslation()
   const cache = useQueryClient()
   const navigate = useNavigate()
@@ -30,8 +40,10 @@ export function OwnerLayout() {
   const { category } = useSearch({ from: '/owner' })
   const holding = useCategoryOfOpenPost()
   const sessionEnded = useSessionEnded()
+  const reading = useReading()
+  const { shown: asReader, onPhone } = reading.reader
   const wide = useMediaQuery('(min-width: 960px)')
-  const [besideOpen, setBesideOpen] = useState(true)
+  const [besideOpen, setBesideOpen] = useBeside()
   const [drawerOpen, setDrawerOpen] = useState(false)
   const [searching, setSearching] = useState(false)
   const [editingCategories, setEditingCategories] = useState(false)
@@ -58,15 +70,28 @@ export function OwnerLayout() {
       .querySelector<HTMLElement>(shown ? '[data-close-sidebar]' : '[data-open-sidebar]')
       ?.focus({ preventScroll: true })
   }
+  function flipByKey() {
+    if (asReader && (onPhone || !wide)) reading.openMenu()
+    else if (wide) setBesideOpen(!besideOpen)
+    else showSidebar(!drawerOpen)
+  }
+  const openMenu = useRef(reading.openMenu)
+  const flipNow = useRef(flipByKey)
   const showSidebarNow = useRef(showSidebar)
   useEffect(() => {
+    flipNow.current = flipByKey
     showSidebarNow.current = showSidebar
+    openMenu.current = reading.openMenu
   })
   useEffect(() => {
     const keyDown = (event: KeyboardEvent) => {
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
         event.preventDefault()
         if (!document.querySelector('[role="alertdialog"], [role="dialog"]')) setSearching(true)
+      }
+      if ((event.metaKey || event.ctrlKey) && event.key === '\\') {
+        event.preventDefault()
+        if (!document.querySelector('[role="alertdialog"], [role="dialog"]')) flipNow.current()
       }
       if (event.key === 'Escape' && !event.defaultPrevented && drawerOpen) showSidebarNow.current(false)
     }
@@ -81,11 +106,12 @@ export function OwnerLayout() {
   const frame = useMemo(
     () => ({
       menuBeside: wide,
-      openSidebar: () => showSidebarNow.current(true),
+      openSidebar: () => (asReader ? openMenu.current() : showSidebarNow.current(true)),
       openSearch: () => setSearching(true),
     }),
-    [wide],
+    [wide, asReader],
   )
+  const atList = location.pathname.endsWith('/posts')
   const menu = {
     category,
     holding,
@@ -101,19 +127,25 @@ export function OwnerLayout() {
     logOut: () => logout.mutate(),
   }
   return (
-    <NoticeProvider>
-      <div className="shell" data-side={open ? 'open' : 'closed'} inert={logout.isPending}>
+    <ReaderContext value={reading.reader}>
+      <div
+        className="shell"
+        data-side={open ? 'open' : 'closed'}
+        data-reader={asReader ? (onPhone ? 'phone' : 'whole') : undefined}
+        inert={logout.isPending}
+      >
+        <ReaderFrames {...reading} />
         {open && (
           <div
-            className="contents"
+            className="side-holder"
             onClick={(event) => {
               if (event.target instanceof Element && event.target.closest('a')) setDrawerOpen(false)
             }}
           >
-            <Sidebar atList={location.pathname.endsWith('/posts')} {...menu} />
+            <Sidebar atList={atList} {...menu} />
           </div>
         )}
-        {wide && !open && <Rail {...menu} />}
+        {wide && !open && <Rail atList={atList} {...menu} />}
         {drawerOpen && (
           <button className="veil" tabIndex={-1} aria-label={t('admin.closeBackdrop')} onClick={() => showSidebar(false)} />
         )}
@@ -128,6 +160,6 @@ export function OwnerLayout() {
         {searching && <PostSearch close={() => setSearching(false)} />}
         {editingCategories && <CategoryWindow close={() => setEditingCategories(false)} />}
       </div>
-    </NoticeProvider>
+    </ReaderContext>
   )
 }

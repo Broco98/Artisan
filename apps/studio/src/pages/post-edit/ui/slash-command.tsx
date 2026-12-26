@@ -7,7 +7,7 @@ import { useEffect, useImperativeHandle, useRef, useState, type MouseEvent, type
 import { useTranslation } from 'react-i18next'
 import i18n from '@/shared/i18n'
 import { Command, CommandGroup, CommandItem, CommandList } from '@/shared/ui/command'
-import { blocksNamed, canInsertHere, grouped, type Block } from './blocks'
+import { blocksNamed, canInsertHere, grouped, insertHere, type Block } from './blocks'
 import { TypedKey } from './typed-key'
 
 function startsLine(state: EditorState, position: number): boolean {
@@ -52,7 +52,8 @@ export const SlashCommand = Extension.create({
         shouldShow: ({ query }) => blocksNamed(query).length > 0,
         items: ({ editor, query }) => blocksNamed(query).filter((block) => canInsertHere(editor, block)),
         command: ({ editor, range, props }) => {
-          props.insert(editor.chain().focus().deleteRange(range)).run()
+          editor.chain().focus().deleteRange(range).run()
+          insertHere(editor, props)
         },
         render: () => {
           let renderer: ReactRenderer<SlashMenuHandle, SlashMenuProps> | undefined

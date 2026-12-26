@@ -3,6 +3,7 @@ export {
   createPost,
   deletePost,
   postAddress,
+  postByNumber,
   postQuery,
   postsKey,
   postsQuery,

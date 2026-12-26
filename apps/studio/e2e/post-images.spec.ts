@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { devices, expect, test, type Page } from '@playwright/test'
 import { ko } from '../src/shared/i18n/ko.ts'
 import { E2E } from './env.ts'
-import { publishPost } from './studio.ts'
+import { pickFromPostMenu, publishPost } from './studio.ts'
 import { hasExif, photoWithLocation } from './photo.ts'
 
 const png = readFileSync(new URL('../../server/tests/fixtures/images/ownership.png', import.meta.url))
@@ -118,8 +118,8 @@ test('주인은 / 메뉴로 사진을 골라 글에 넣고 캡션을 달아 발�
   await expect(figuresOnScreen(page)).toHaveJSProperty('naturalWidth', 2560)
   await expect(caption).toHaveValue('해 질 녘 <바다> & "하늘"')
 
-  await page.getByRole('button', { name: '표지 추가' }).click()
-  await page.getByRole('button', { name: '본문 이미지 1' }).click()
+  await pickFromPostMenu(page, ko.postEdit.cover.add)
+  await page.getByRole('button', { name: '본문 그림 1' }).click()
   await expect(page.getByRole('button', { name: '표지 바꾸기' }).locator('img')).toHaveAttribute('src', src)
   const address = await publishPost(page)
   const reader = await browser.newContext({ ...devices['Pixel 7'], javaScriptEnabled: false })

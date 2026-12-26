@@ -32,18 +32,13 @@ export function CategoryChips({ category, show }: { category: string | undefined
   const chip = (node: CategoryTreeNode): Chip => ({ id: node.id, name: node.name, count: countShown(node, show) })
   const [top] = category ? categoryTrail(tree.categories, category) : []
   const branch = top && top.children.length > 0 ? top : undefined
+  if (category && !branch) return null
   const published = tree.categories.reduce((sum, node) => sum + node.published, 0)
-  const uncategorized = {
-    id: 'none',
-    name: t('postEdit.category.none'),
-    count: countShown({ count: tree.uncategorized, published: 0 }, show),
-  }
   const chips: Chip[] = branch
     ? [{ ...chip(branch), name: t('posts.chips.all') }, ...branch.children.map(chip)]
     : [
         { id: undefined, name: t('posts.chips.all'), count: countShown({ count: tree.total, published }, show) },
         ...tree.categories.map(chip),
-        ...(category === 'none' || (tree.uncategorized > 0 && show !== 'public') ? [uncategorized] : []),
       ]
   return (
     <nav ref={row} className="posts-chips" aria-label={t('posts.chips.label')}>

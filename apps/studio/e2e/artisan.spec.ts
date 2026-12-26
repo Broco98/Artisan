@@ -1,9 +1,9 @@
 import { expect, test } from '@playwright/test'
 import { ko } from '../src/shared/i18n/ko.ts'
 import { E2E } from './env.ts'
-import { publishFromWindow } from './studio.ts'
+import { pickFromPostMenu, publishFromWindow, turnToReader } from './studio.ts'
 
-test('카테고리를 끌어 옮긴 뒤 글을 쓰고 미리보기, 발행, 전역 검색으로 이어간다', async ({ page }) => {
+test('카테고리를 끌어 옮긴 뒤 글을 쓰고 독자 화면으로 보고, 발행, 전역 검색으로 이어간다', async ({ page }) => {
   await page.setViewportSize({ width: 1380, height: 900 })
   await page.goto('/admin/login')
   await page.getByLabel(ko.login.password).fill(E2E.password)
@@ -30,16 +30,13 @@ test('카테고리를 끌어 옮긴 뒤 글을 쓰고 미리보기, 발행, 전�
   const title = page.getByRole('textbox', { name: '제목', exact: true })
   await title.fill('작은 인터페이스로 글쓰기 흐름 정리하기')
   await page.locator('.tiptap').fill('기록과 발행을 분리하면 처음 쓰는 문장이 가벼워진다.')
-  await page.getByRole('button', { name: '표지 추가' }).click()
+  await pickFromPostMenu(page, ko.postEdit.cover.add)
   await page.getByRole('button', { name: '바다', exact: true }).click()
   await expect(page.getByRole('button', { name: '표지 바꾸기' }).locator('img')).toHaveAttribute('src', '/covers/sea.svg')
-  await page.getByRole('button', { name: '미리보기', exact: true }).click()
-  const dialog = page.getByRole('dialog')
-  const readerPage = dialog.locator('iframe')
-  await expect(readerPage.contentFrame().locator('article')).toContainText('처음 쓰는 문장')
-  await dialog.getByRole('button', { name: '휴대폰 너비' }).click()
-  await expect.poll(async () => (await readerPage.boundingBox())!.width).toBeLessThanOrEqual(400)
-  await dialog.getByRole('button', { name: '발행', exact: true }).click()
+  await expect((await turnToReader(page)).locator('article')).toContainText('처음 쓰는 문장')
+  await page.getByRole('button', { name: ko.reader.phone }).click()
+  await expect.poll(async () => (await page.locator('.reader-frame').boundingBox())!.width).toBeLessThanOrEqual(400)
+  await page.getByRole('banner').getByRole('button', { name: '발행', exact: true }).click()
   await expect(page.getByRole('dialog', { name: '발행', exact: true })).toContainText('‘공부 › 아키텍처’')
   const href = await publishFromWindow(page, '발행')
   const published = await page.request.get(href)
@@ -47,11 +44,11 @@ test('카테고리를 끌어 옮긴 뒤 글을 쓰고 미리보기, 발행, 전�
   await title.fill('외부에 보이지 않는 변경')
   await page.keyboard.press('Control+k')
   await page.getByRole('combobox', { name: '검색어' }).fill('처음 쓰는 문장')
-  await expect(dialog.getByRole('option')).toHaveCount(1)
+  await expect(page.getByRole('dialog').getByRole('option')).toHaveCount(1)
   await page.keyboard.press('Escape')
   await expect(title).toHaveValue('외부에 보이지 않는 변경')
   await page.getByRole('navigation', { name: ko.common.path }).getByRole('link', { name: '아키텍처' }).click()
-  await expect(page.getByRole('link', { name: /외부에 보이지 않는 변경/ })).toContainText(ko.posts.access.changed)
+  await expect(page.getByRole('main').getByRole('link', { name: /외부에 보이지 않는 변경/ })).toContainText(ko.posts.access.changed)
   expect(await (await page.request.get(href)).text()).not.toContain('외부에 보이지 않는 변경')
 })
 
@@ -67,7 +64,7 @@ test('서버가 추가한 기본 표지는 번역을 추가하기 전에도 선�
     route.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg"/>' }),
   )
   await page.goto(`/admin/posts/${(await post.json()).id}`)
-  await page.getByRole('button', { name: '표지 추가' }).click()
+  await pickFromPostMenu(page, ko.postEdit.cover.add)
   const dialog = page.getByRole('dialog')
   await expect(dialog.getByRole('button', { name: '바다' })).toHaveCount(0)
   await expect(dialog.getByRole('button', { name: '기본 표지 1' }).locator('img')).toHaveAttribute(

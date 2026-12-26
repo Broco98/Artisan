@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import { ko } from '../src/shared/i18n/ko.ts'
 import { E2E } from './env.ts'
+import { turnToMine, turnToReader } from './studio.ts'
 
 async function logIn(page: Page) {
   await page.setViewportSize({ width: 1380, height: 900 })
@@ -10,7 +11,7 @@ async function logIn(page: Page) {
   await expect(page).toHaveURL(/\/admin\/posts$/)
 }
 
-test('검색을 취소하면 제목의 선택 영역을, 미리보기를 닫으면 본문의 입력 위치를 복원한다', async ({ page }) => {
+test('검색을 취소하면 제목의 선택 영역을, 독자 화면에서 돌아오면 본문의 입력 위치를 복원한다', async ({ page }) => {
   await logIn(page)
   await page.getByRole('complementary', { name: ko.admin.sidebar }).getByRole('button', { name: ko.posts.new, exact: true }).click()
   const title = page.getByRole('textbox', { name: ko.postEdit.titleLabel, exact: true })
@@ -28,9 +29,8 @@ test('검색을 취소하면 제목의 선택 영역을, 미리보기를 닫으�
   await body.click()
   await page.keyboard.type('AB')
   await page.keyboard.press('ArrowLeft')
-  await page.getByRole('button', { name: ko.postEdit.preview.button, exact: true }).click()
-  await expect(page.getByRole('dialog').locator('iframe').contentFrame().locator('article')).toContainText('AB')
-  await page.keyboard.press('Escape')
+  await expect((await turnToReader(page)).locator('article')).toContainText('AB')
+  await turnToMine(page)
   await expect(body).toBeFocused()
   await page.keyboard.type('X')
   await expect(body).toHaveText('AXB')
@@ -111,12 +111,13 @@ test('글쓰기는 메뉴에 하나만 있고, 메뉴를 닫으면 아이콘 줄
   await page.getByRole('button', { name: ko.admin.closeSidebar }).click()
   const rail = page.getByRole('complementary', { name: ko.admin.sidebar })
   await expect(rail.getByRole('button', { name: ko.admin.openSidebar })).toBeFocused()
-  await expect(page.getByRole('banner')).toHaveCount(0)
   await rail.getByRole('button', { name: ko.categories.title, exact: true }).click()
-  await page.getByRole('menuitem', { name: /줄에서 갈 곳/ }).click()
+  const shelf = page.getByRole('dialog', { name: ko.categories.title, exact: true })
+  await shelf.getByRole('link', { name: /줄에서 갈 곳/ }).click()
+  await expect(shelf).toHaveCount(0)
   await expect(page.getByRole('heading', { level: 1 })).toContainText('줄에서 갈 곳')
   await rail.getByRole('button', { name: ko.categories.title, exact: true }).click()
-  await page.getByRole('menuitem', { name: ko.categories.edit }).click()
+  await shelf.getByRole('button', { name: ko.categories.edit }).click()
   await expect(page.getByRole('dialog', { name: ko.categories.edit })).toBeVisible()
   await page.keyboard.press('Escape')
   await rail.getByRole('link', { name: ko.home.title, exact: true }).click()

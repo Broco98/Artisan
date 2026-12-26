@@ -43,7 +43,7 @@ export function LogInForm({
         invalid={message !== null}
       />
       {message && (
-        <p role="alert" className="text-destructive">
+        <p role="alert" className="text-[13px] text-destructive">
           {message}
         </p>
       )}
@@ -53,7 +53,7 @@ export function LogInForm({
       <details className="text-muted-foreground">
         <summary className="cursor-pointer">{t('login.forgot')}</summary>
         <p className="mt-2">{t('login.forgotHelp')}</p>
-        <code className="mt-2 block overflow-x-auto rounded-[10px] bg-[var(--color-surface)] px-3 py-2.5 font-(family-name:--font-code) text-[13px]">{t('login.forgotCommand')}</code>
+        <code className="mt-2 block overflow-x-auto whitespace-pre rounded-[10px] bg-[var(--color-surface)] px-3 py-2.5 font-(family-name:--font-code) text-[13px]">{t('login.forgotCommand')}</code>
       </details>
     </form>
   )

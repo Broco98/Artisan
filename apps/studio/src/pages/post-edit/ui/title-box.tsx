@@ -11,7 +11,7 @@ export function TitleBox({ value, onChange }: { value: string; onChange: (value:
     if (!title) return
     let width = 0
     const fitHeight = () => {
-      if (title.clientWidth === width) return
+      if (title.clientWidth === 0 || title.clientWidth === width) return
       width = title.clientWidth
       title.style.height = 'auto'
       title.style.height = `${title.scrollHeight}px`

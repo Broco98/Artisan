@@ -1,9 +1,14 @@
 .posts-above {
   display: flex;
+  margin-top: calc(-1.5em - var(--space-1));
   min-width: 0;
   color: var(--color-text-soft);
   font: var(--type-caption);
   font-weight: 560;
+}
+
+.posts-above a {
+  padding-top: var(--space-1);
 }
 
 .posts-above a:hover {
@@ -16,7 +21,7 @@
   align-items: center;
   gap: var(--space-3);
   min-height: var(--control);
-  margin-bottom: var(--space-3);
+  margin-bottom: var(--space-2);
 }
 
 .posts-head h1 {
@@ -38,6 +43,7 @@
 
 .posts-tool {
   min-width: 0;
+  border-width: 0;
   color: var(--color-text-soft);
   font-weight: 500;
 }
@@ -60,7 +66,7 @@
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-1);
-  margin: 0 calc(var(--space-3) * -1) var(--space-2);
+  margin: 0 calc(var(--space-3) * -1) var(--space-3);
 }
 
 .posts-chips a {
@@ -280,10 +286,6 @@ body:has(.picked) .toast {
   font: 560 16px/1.5 var(--font-sans);
 }
 
-.rows .access {
-  translate: 0 1px;
-}
-
 .rows .excerpt {
   flex: 1 1 0;
   min-width: 0;
@@ -444,7 +446,7 @@ body:has(.picked) .toast {
     margin-left: calc(var(--space-3) * -1);
   }
 
-  .posts-tools .layouts {
+  .posts-tool.sort {
     margin-left: auto;
   }
 
@@ -480,7 +482,8 @@ body:has(.picked) .toast {
   }
 
   .rows .where {
-    max-width: 10em;
+    flex: 1 1 0;
+    min-width: 0;
   }
 
   .rows time {

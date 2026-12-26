@@ -6,7 +6,7 @@ import { useTranslation } from 'react-i18next'
 import { categoriesQuery, categoryPath, flattenCategories } from '@/entities/category'
 import { PostAccess, accessOf, postsQuery } from '@/entities/post'
 import { errorMessage } from '@/shared/lib/error-message'
-import { formatDate } from '@/shared/lib/format'
+import { formatListDate } from '@/shared/lib/format'
 import { DialogCloseButton } from '@/shared/ui/dialog'
 import { StudioDialog } from '@/shared/ui/studio-dialog'
 import './post-search.css'
@@ -120,7 +120,7 @@ export function PostSearch({ close }: { close: () => void }) {
                     words={words}
                   />
                 </span>
-                <time dateTime={post.created_at}>{formatDate(post.created_at)}</time>
+                <time dateTime={post.created_at}>{formatListDate(post.created_at)}</time>
               </span>
             </button>
           )

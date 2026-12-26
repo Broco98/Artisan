@@ -11,7 +11,7 @@ import { Button } from '@/shared/ui/button'
 import { Input } from '@/shared/ui/input'
 import { LoadOnScroll } from '@/shared/ui/load-on-scroll'
 import { Picker } from '@/shared/ui/picker'
-import { TopBar } from '@/shared/ui/top-bar'
+import { StudioBar } from '@/widgets/studio-bar'
 
 const SORTS: CardSort[] = ['created_desc', 'updated_desc', 'created_asc']
 
@@ -60,12 +60,10 @@ export function CardsPage() {
 
   return (
     <>
-      <TopBar>
-        <span className="bar-name">{t('app.name')}</span>
-      </TopBar>
+      <StudioBar forReader={false} />
       <main className="page flex flex-col gap-4">
         <header className="flex items-center justify-between gap-4">
-          <h1 className="text-[26px] leading-snug font-[680] tracking-[-0.035em]">{t('cards.title')}</h1>
+          <h1 className="page-title">{t('cards.title')}</h1>
           <Button asChild>
             <Link to="/cards/$cardId" params={{ cardId: NEW_CARD }}>
               <Plus />

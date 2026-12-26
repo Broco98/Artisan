@@ -1,10 +1,11 @@
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import { Link, useNavigate, useSearch } from '@tanstack/react-router'
-import { ArrowDownWideNarrow, ArrowUpWideNarrow, FileText, LayoutGrid, ListChecks, ListFilter, Rows3 } from 'lucide-react'
+import { ArrowDownWideNarrow, ArrowUpWideNarrow, FileText, LayoutGrid, List, ListChecks, ListFilter } from 'lucide-react'
 import { useLayoutEffect, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { categoriesQuery, flattenCategories } from '@/entities/category'
 import { PostAccess, accessOf, postsQuery } from '@/entities/post'
+import { ReaderNote, useReaderView } from '@/features/see-as-reader'
 import type { PostSummary } from '@/shared/api'
 import { errorMessage } from '@/shared/lib/error-message'
 import { formatListDate } from '@/shared/lib/format'
@@ -43,6 +44,10 @@ export function PostsPage() {
   const selected = rows.find((item) => item.category.id === category)?.category
   const parent = rows.find((item) => item.category.id === selected?.parent_id)?.category
   const name = category === 'none' ? t('postEdit.category.none') : (selected?.name ?? t('posts.title'))
+  const hiddenFromReaders = category === 'none' || selected?.published === 0
+  const readerList = selected && !hiddenFromReaders ? `/categories/${selected.number}` : '/posts'
+  const readerPath = `${readerList}?view=${grid ? 'card' : 'list'}${oldest ? '&sort=old' : ''}`
+  useReaderView(tree.isPending ? 'preparing' : { key: readerPath, path: readerPath })
   const list = useInfiniteQuery(postsQuery({ category, oldest, show }))
   const posts = list.data?.pages.flatMap((page) => page.posts) ?? []
   const { public_total = 0, private_total = 0 } = list.data?.pages[0] ?? {}
@@ -72,10 +77,10 @@ export function PostsPage() {
     <>
       <StudioBar category={category} />
       <main className="page posts" data-picking={picking.on || undefined}>
-        {parent && (
+        {selected && (
           <p className="posts-above">
-            <Link to="/posts" search={(now) => ({ ...now, category: parent.id })} className="name">
-              {parent.name}
+            <Link to="/posts" search={(now) => ({ ...now, category: parent?.id })} className="name">
+              {parent?.name ?? t('posts.title')}
             </Link>
           </p>
         )}
@@ -110,17 +115,6 @@ export function PostsPage() {
               <Button
                 variant="ghost"
                 size="sm"
-                className="posts-tool"
-                onClick={() =>
-                  navigate({ to: '/posts', search: { ...search, oldest: !oldest || undefined }, replace: true })
-                }
-              >
-                {oldest ? <ArrowUpWideNarrow /> : <ArrowDownWideNarrow />}
-                {oldest ? t('posts.oldest') : t('posts.newest')}
-              </Button>
-              <Button
-                variant="ghost"
-                size="sm"
                 className="posts-tool pick"
                 aria-label={t('posts.pick.start')}
                 aria-pressed={picking.on}
@@ -130,6 +124,17 @@ export function PostsPage() {
                 <ListChecks />
                 <span className="name">{t('posts.pick.start')}</span>
               </Button>
+              <Button
+                variant="ghost"
+                size="sm"
+                className="posts-tool sort"
+                onClick={() =>
+                  navigate({ to: '/posts', search: { ...search, oldest: !oldest || undefined }, replace: true })
+                }
+              >
+                {oldest ? <ArrowUpWideNarrow /> : <ArrowDownWideNarrow />}
+                {oldest ? t('posts.oldest') : t('posts.newest')}
+              </Button>
               <Choices
                 label={t('posts.view')}
                 chosen={!!grid}
@@ -137,7 +142,7 @@ export function PostsPage() {
                   navigate({ to: '/posts', search: { ...search, grid: value || undefined }, replace: true })
                 }
                 choices={[
-                  { value: false, name: t('posts.list'), icon: <Rows3 /> },
+                  { value: false, name: t('posts.list'), icon: <List /> },
                   { value: true, name: t('posts.grid'), icon: <LayoutGrid /> },
                 ]}
               />
@@ -168,6 +173,11 @@ export function PostsPage() {
           </ul>
         )}
         <LoadOnScroll pages={list} />
+        {hiddenFromReaders && (
+          <ReaderNote>
+            <p>{t(category === 'none' ? 'reader.uncategorized' : 'reader.emptyCategory', { name })}</p>
+          </ReaderNote>
+        )}
         {picked.length > 0 && <PickedBar posts={picked} decide={decide} stop={picking.stop} />}
       </main>
     </>

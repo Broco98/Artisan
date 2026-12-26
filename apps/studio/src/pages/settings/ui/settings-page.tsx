@@ -15,7 +15,7 @@ import {
   AlertDialogTrigger,
 } from '@/shared/ui/alert-dialog'
 import { Button } from '@/shared/ui/button'
-import { TopBar } from '@/shared/ui/top-bar'
+import { StudioBar } from '@/widgets/studio-bar'
 import { ChangePassword } from './change-password'
 
 export function SettingsPage() {
@@ -35,11 +35,9 @@ export function SettingsPage() {
 
   return (
     <>
-      <TopBar>
-        <span className="bar-name">{t('app.name')}</span>
-      </TopBar>
+      <StudioBar forReader={false} />
       <main className="page flex flex-col gap-6">
-        <h1 className="text-[26px] leading-snug font-[680] tracking-[-0.035em]">{t('settings.title')}</h1>
+        <h1 className="page-title">{t('settings.title')}</h1>
 
         <ChangePassword />
 
@@ -48,7 +46,7 @@ export function SettingsPage() {
           <p className="text-muted-foreground">{t('settings.devicesHelp')}</p>
           <AlertDialog>
             <AlertDialogTrigger asChild>
-              <Button variant="destructive" size="xl" className="self-start" disabled={logout.isPending}>
+              <Button variant="destructive" className="self-start" disabled={logout.isPending}>
                 {t('settings.logOutEverywhere')}
               </Button>
             </AlertDialogTrigger>
@@ -68,7 +66,7 @@ export function SettingsPage() {
             </AlertDialogContent>
           </AlertDialog>
           {message && (
-            <p role="alert" className="text-destructive">
+            <p role="alert" className="text-[13px] text-destructive">
               {message}
             </p>
           )}
