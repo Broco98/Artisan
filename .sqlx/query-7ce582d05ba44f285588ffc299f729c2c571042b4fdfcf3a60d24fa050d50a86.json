@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "INSERT INTO blogs (id, name, description, tagline, threads_url, github_url, created_at)\n           VALUES ($1, $2, $3, $4, $5, $6, $7)\n           RETURNING id AS \"id: BlogId\"",
+  "query": "INSERT INTO blogs (id, name, description, picture_file_name, threads_url, github_url, created_at)\n           VALUES ($1, $2, $3, $4, $5, $6, $7)\n           RETURNING id AS \"id: BlogId\"",
   "describe": {
     "columns": [
       {
@@ -30,5 +30,5 @@
       false
     ]
   },
-  "hash": "96e70219570c656fe9a9fb6aecadc6c9c94352d1b3e0b4f7a9b036623e4e330d"
+  "hash": "7ce582d05ba44f285588ffc299f729c2c571042b4fdfcf3a60d24fa050d50a86"
 }

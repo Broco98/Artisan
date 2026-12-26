@@ -1,9 +1,9 @@
 import { useQuery } from '@tanstack/react-query'
-import { getRouteApi, Link, useSearch } from '@tanstack/react-router'
-import { ArrowLeft, ArrowUpRight, Ellipsis, Eye, ImagePlus, Link2, Trash2 } from 'lucide-react'
+import { getRouteApi } from '@tanstack/react-router'
+import { ArrowUpRight, Ellipsis, Eye, ImagePlus, Link2, Trash2 } from 'lucide-react'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { categoriesQuery, flattenCategories } from '@/entities/category'
+import { categoriesQuery, categoryTrail } from '@/entities/category'
 import { meQuery } from '@/entities/owner'
 import { PostAccess, accessOf, postAddress, postQuery, type Access } from '@/entities/post'
 import { ConflictDialog, useReload } from '@/features/autosave'
@@ -13,6 +13,7 @@ import { formatDate } from '@/shared/lib/format'
 import { Button } from '@/shared/ui/button'
 import { Menu, MenuContent, MenuItem, MenuTrigger } from '@/shared/ui/menu'
 import { useNotice } from '@/shared/ui/notice'
+import { PagePath, PathLink } from '@/shared/ui/page-path'
 import { TopBar } from '@/shared/ui/top-bar'
 import { usePostEditing, type Draft } from '../model/use-post-editing'
 import { CategoryPick } from './category-select'
@@ -44,7 +45,11 @@ export function PostEditPage() {
     return (
       <>
         <TopBar always>
-          <BackToList />
+          <PagePath>
+            <PathLink to="/posts" search={true}>
+              {t('posts.title')}
+            </PathLink>
+          </PagePath>
         </TopBar>
         <main className="page">
           <p role="alert" className="text-destructive">
@@ -58,18 +63,25 @@ export function PostEditPage() {
   return <PostForm key={post.data.id} post={post.data} />
 }
 
-function BackToList() {
+function PostPath({ categoryId, title }: { categoryId: string | null; title: string }) {
   const { t } = useTranslation()
-  const { category } = useSearch({ from: '/owner' })
-  const tree = useQuery(categoriesQuery)
-  const chosen = flattenCategories(tree.data?.categories ?? []).find((item) => item.category.id === category)
+  const { data: tree } = useQuery(categoriesQuery)
+  const trail = categoryId === null ? [] : categoryTrail(tree?.categories ?? [], categoryId)
   return (
-    <Link to="/posts" search={true} className="back" aria-label={t('postEdit.backLabel')}>
-      <ArrowLeft />
-      <span className="name">
-        {category === 'none' ? t('postEdit.category.none') : (chosen?.category.name ?? t('posts.title'))}
-      </span>
-    </Link>
+    <PagePath here={title.trim() || t('posts.untitled')}>
+      {categoryId === null && <CategoryStep id="none" name={t('postEdit.category.none')} />}
+      {trail.map(({ id, name }) => (
+        <CategoryStep key={id} id={id} name={name} />
+      ))}
+    </PagePath>
+  )
+}
+
+function CategoryStep({ id, name }: { id: string; name: string }) {
+  return (
+    <PathLink to="/posts" search={(now) => ({ ...now, category: id })}>
+      {name}
+    </PathLink>
   )
 }
 
@@ -113,7 +125,7 @@ function PostFields({ initialPost, onLoad }: { initialPost: Post; onLoad: (post:
   return (
     <>
       <TopBar always>
-        <BackToList />
+        <PostPath categoryId={categoryId} title={title} />
         <span
           role="status"
           className={'saving ' + (saveFailed ? 'failed' : '')}

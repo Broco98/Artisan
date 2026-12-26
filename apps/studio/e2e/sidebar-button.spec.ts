@@ -27,8 +27,8 @@ test('사이드바 단추는 어느 너비에서도 화면 위쪽의 제목이�
       await expectClearOfSidebarButton(page, page.getByRole('heading', { level: 1, name, exact: true }))
     }
     for (const [address, name] of [
-      ['cards/new', ko.cardEdit.back],
-      ['posts/00000000-0000-0000-0000-000000000000', ko.postEdit.backLabel],
+      ['cards/new', ko.cards.title],
+      ['posts/00000000-0000-0000-0000-000000000000', ko.posts.title],
     ]) {
       await page.goto(`/admin/${address}`)
       await expectClearOfSidebarButton(page, page.getByRole('banner').getByRole('link', { name, exact: true }))

@@ -74,7 +74,7 @@ test('제목을 비우고 메모만 쳐서 만든 카드의 제목은 그 기기
   const copiesOfThisCard = (await allCardIds(page)).filter((cardId) => cardId === id)
   expect(copiesOfThisCard).toHaveLength(1)
 
-  await page.getByRole('link', { name: ko.cardEdit.back }).click()
+  await page.getByRole('link', { name: ko.cards.title }).click()
   const item = page.getByRole('link', { name: /2026-12-02 18:40/ })
   await expect(item).toContainText('버스에서 떠오른 생각')
 })
@@ -94,7 +94,7 @@ test('아무것도 넣지 않으면 입력을 멈추고 기다려도, 탭을 숨
   await title(page).fill('')
   await page.waitForTimeout(LONGER_THAN_AUTOSAVE_DELAY)
   await hideTab(page)
-  await page.getByRole('link', { name: ko.cardEdit.back }).click()
+  await page.getByRole('link', { name: ko.cards.title }).click()
   await expect(page).toHaveURL(/\/admin\/cards$/)
   await page.waitForTimeout(500)
 

@@ -1,27 +1,14 @@
 import { useMutation, useQueryClient, type QueryKey } from '@tanstack/react-query'
-import { Link, useNavigate } from '@tanstack/react-router'
-import { ArrowLeft } from 'lucide-react'
-import { useState, type ReactNode } from 'react'
-import { Button } from '@/shared/ui/button'
+import { useNavigate } from '@tanstack/react-router'
+import { useState } from 'react'
 import { useAutosave, type Autosave, type AutosaveStatus } from '../model/use-autosave'
 
 type ListPath = '/cards' | '/posts'
 
-export function BackLink({ to, children }: { to: ListPath; children: ReactNode }) {
-  return (
-    <Button variant="ghost" size="sm" className="font-medium text-muted-foreground" asChild>
-      <Link to={to}>
-        <ArrowLeft />
-        {children}
-      </Link>
-    </Button>
-  )
-}
-
 export function SaveStatus({ status, text }: { status: AutosaveStatus; text: string | null }) {
   const failed = status === 'error' || status === 'conflict'
   return (
-    <span role="status" className={'min-w-0 flex-1 truncate text-[13px] ' + (failed ? 'text-destructive' : 'text-muted-foreground')}>
+    <span role="status" className={'mx-2 min-w-0 truncate text-[13px] ' + (failed ? 'text-destructive' : 'text-muted-foreground')}>
       {text}
     </span>
   )

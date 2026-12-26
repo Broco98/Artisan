@@ -1,35 +1,26 @@
 import { useQuery } from '@tanstack/react-query'
-import { ArrowUpRight } from 'lucide-react'
-import { useEffect, useLayoutEffect, useRef } from 'react'
+import { ArrowUpRight, PencilLine } from 'lucide-react'
+import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { meQuery } from '@/entities/owner'
+import { BlogMark, meQuery } from '@/entities/owner'
+import type { BlogSettings } from '@/shared/api'
 import { errorMessage } from '@/shared/lib/error-message'
 import { Button } from '@/shared/ui/button'
 import { StudioBar } from '@/widgets/studio-bar'
-import { useHomeDraft } from '../model/use-home-draft'
+import { blogQuery } from '../api/blog'
+import { SITES } from '../model/links'
 import { AutomaticParts } from './automatic-parts'
 import './home.css'
-import { HomeLinks } from './home-links'
-
-const PLACES = [
-  { field: 'name', most: 60 },
-  { field: 'tagline', most: 80 },
-  { field: 'description', most: 300 },
-] as const
+import { ProfileWindow } from './profile-window'
 
 export function HomePage() {
   const { t } = useTranslation()
   const { data: me } = useQuery(meQuery)
-  const { blog, shown, changed, apply, edit, reset } = useHomeDraft()
-  const actions = useRef<HTMLDivElement>(null)
-  const [initial = ''] = shown?.name.trim() ?? ''
+  const blog = useQuery(blogQuery)
+  const [editing, setEditing] = useState(false)
   useEffect(() => {
     window.scrollTo(0, 0)
   }, [])
-  function backToActions(act: () => void) {
-    act()
-    actions.current?.focus()
-  }
   return (
     <>
       <StudioBar />
@@ -39,35 +30,19 @@ export function HomePage() {
             <h1>{t('home.title')}</h1>
             <p>{t('home.help')}</p>
           </div>
-          <div className="home-actions" ref={actions} tabIndex={-1} role="group" aria-label={t('home.actions')}>
-            {changed && shown ? (
-              <>
-                <span role="status">{t('home.onlyMine')}</span>
-                <Button variant="ghost" size="sm" disabled={apply.isPending} onClick={() => backToActions(reset)}>
-                  {t('common.undo')}
-                </Button>
-                <Button
-                  disabled={apply.isPending || !shown.name.trim()}
-                  onClick={() => backToActions(() => apply.mutate())}
-                >
-                  {t('home.apply')}
-                </Button>
-              </>
-            ) : (
-              <Button variant="secondary" asChild>
-                <a href={me?.public_url} target="_blank" rel="noopener">
-                  <ArrowUpRight />
-                  {t('postEdit.publish.view')}
-                </a>
-              </Button>
-            )}
+          <div className="home-actions">
+            <Button variant="ghost" size="sm" asChild>
+              <a href={me?.public_url} target="_blank" rel="noopener">
+                <ArrowUpRight />
+                {t('postEdit.publish.view')}
+              </a>
+            </Button>
+            <Button variant="secondary" size="sm" disabled={!blog.data} onClick={() => setEditing(true)}>
+              <PencilLine />
+              {t('home.edit')}
+            </Button>
           </div>
         </header>
-        {apply.isError && (
-          <p role="alert" className="home-problem">
-            {errorMessage(apply.error)}
-          </p>
-        )}
         {blog.isLoadingError && (
           <div role="alert" className="home-problem">
             <p>{errorMessage(blog.error)}</p>
@@ -76,80 +51,34 @@ export function HomePage() {
             </Button>
           </div>
         )}
-        {shown && (
-          <section className="home-profile" aria-label={t('home.profile')}>
-            <span className="mark" aria-hidden="true">
-              {initial.toUpperCase()}
-            </span>
-            {PLACES.map(({ field, most }) => (
-              <PlaceText
-                key={field}
-                className={'home-' + field}
-                label={t(`home.${field}.label`)}
-                placeholder={t(`home.${field}.placeholder`)}
-                most={most}
-                value={shown[field]}
-                change={(value) => edit({ [field]: value })}
-              />
-            ))}
-            <HomeLinks shown={shown} change={edit} />
-          </section>
-        )}
-        <p className="automatic">{t('home.automatic')}</p>
+        {blog.data && <Profile blog={blog.data} />}
         <AutomaticParts />
       </main>
+      {editing && blog.data && <ProfileWindow blog={blog.data} close={() => setEditing(false)} />}
     </>
   )
 }
 
-function PlaceText({
-  className,
-  label,
-  placeholder,
-  most,
-  value,
-  change,
-}: {
-  className: string
-  label: string
-  placeholder: string
-  most: number
-  value: string
-  change: (value: string) => void
-}) {
-  const box = useRef<HTMLTextAreaElement>(null)
-  useLayoutEffect(() => {
-    const text = box.current
-    if (!text) return
-    const fit = () => {
-      text.style.height = 'auto'
-      text.style.height = `${text.scrollHeight + text.offsetHeight - text.clientHeight}px`
-    }
-    fit()
-    let width = text.offsetWidth
-    const observer = new ResizeObserver(() => {
-      if (text.offsetWidth === width) return
-      width = text.offsetWidth
-      fit()
-    })
-    observer.observe(text)
-    return () => observer.disconnect()
-  }, [value])
+function Profile({ blog }: { blog: BlogSettings }) {
+  const { t } = useTranslation()
+  const linked = SITES.filter(({ field }) => blog[field])
   return (
-    <label className={'home-field ' + className}>
-      <span>{label}</span>
-      <textarea
-        ref={box}
-        rows={1}
-        maxLength={most}
-        aria-label={label}
-        placeholder={placeholder}
-        value={value}
-        onChange={(event) => change(event.target.value.replace(/\n/g, ' '))}
-        onKeyDown={(event) => {
-          if (event.key === 'Enter' && !event.nativeEvent.isComposing) event.preventDefault()
-        }}
-      />
-    </label>
+    <section className="home-profile" aria-label={t('home.profile')}>
+      <BlogMark name={blog.name} picture={blog.picture} />
+      <h2>{blog.name}</h2>
+      {blog.description && <p className="intro">{blog.description}</p>}
+      {linked.length > 0 && (
+        <p className="links">
+          {linked.map(({ field, name, logo }) => (
+            <a key={field} href={blog[field]} target="_blank" rel="noopener">
+              <svg viewBox="0 0 16 16" aria-hidden="true">
+                <path d={logo} />
+              </svg>
+              {name}
+            </a>
+          ))}
+        </p>
+      )}
+    </section>
   )
 }

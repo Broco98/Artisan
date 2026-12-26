@@ -2,9 +2,8 @@
 {% import "icons.html" as icons %}
 {% block content %}
 <header class="profile">
-<span class="mark" aria-hidden="true">{{ frame.blog_initial() }}</span>
+{% include "blog_mark.html" %}
 <h1>{{ frame.blog_name }}</h1>
-{% if !tagline.is_empty() %}<p class="tagline">{{ tagline }}</p>{% endif %}
 {% if !blog_description.is_empty() %}<p class="intro">{{ blog_description }}</p>{% endif %}
 {% if github_url.is_some() || threads_url.is_some() %}
 <p class="links">

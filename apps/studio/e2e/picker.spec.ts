@@ -37,15 +37,14 @@ test.describe('마우스와 자판을 쓰는 컴퓨터에서', () => {
     await expect(language(page)).toBeFocused()
   })
 
-  test('/ 메뉴는 화면 아래쪽에서 열어도 블록을 자르지 않고 모두 보인다', async ({ page }) => {
+  test('/ 메뉴는 화면 아래쪽에서 열어도 넓은 쪽으로 열려 화면 안에 온전히 들어온다', async ({ page }) => {
     await openPostWith(page, [...Array.from({ length: 6 }, (_, at) => paragraph(`${at + 1}번째 줄`)), paragraph('')])
     await editorBody(page).locator(':scope > p').last().click()
     await page.keyboard.type('/')
-    const options = page.getByRole('listbox').getByRole('option')
-    await expect(options.first()).toBeVisible()
-    for (const option of await options.all()) await expect(option).toBeInViewport({ ratio: 1 })
-    const hidden = await page.getByRole('listbox').evaluate((list) => list.scrollHeight - list.clientHeight)
-    expect(hidden).toBeLessThanOrEqual(0)
+    const list = page.getByRole('listbox')
+    await expect(list).toBeInViewport({ ratio: 1 })
+    await expect(page.getByRole('button', { name: ko.postEdit.slash.close })).toBeInViewport({ ratio: 1 })
+    expect((await list.boundingBox())!.height).toBeGreaterThan(300)
   })
 
   test('블록 옆의 단추는 블록 모양과 상관없이 첫 줄의 한가운데에 선다', async ({ page }) => {

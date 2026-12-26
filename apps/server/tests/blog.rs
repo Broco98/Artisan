@@ -18,11 +18,11 @@ async fn 블로그를_하나_더_만들어도_각_주인은_자기_블로그만_
 
     assert_eq!(
         broco_me.json(),
-        json!({ "public_url": "http://localhost:3000", "blog_name": BLOG_NAME, "blog_description": BLOG_DESCRIPTION })
+        json!({ "public_url": "http://localhost:3000", "blog_name": BLOG_NAME, "blog_description": BLOG_DESCRIPTION, "blog_picture": null })
     );
     assert_eq!(
         other_me.json(),
-        json!({ "public_url": "http://localhost:3000", "blog_name": other.name, "blog_description": other.description })
+        json!({ "public_url": "http://localhost:3000", "blog_name": other.name, "blog_description": other.description, "blog_picture": null })
     );
 }
 
@@ -45,8 +45,8 @@ async fn 블로그를_하나_더_만들어도_로그인과_다시_띄우기는_�
 fn 홈_정보(name: &str) -> Value {
     json!({
         "name": name,
-        "tagline": "오늘 배운 것",
-        "description": "처음부터 만들어 보며 배운다",
+        "description": "오늘 배운 것\n처음부터 만들어 보며 배운다",
+        "picture": null,
         "github_url": "https://github.com/broco",
         "threads_url": "",
     })
@@ -81,12 +81,17 @@ async fn 관리_화면에서_고친_홈_정보는_서버를_다시_띄워도_남
     assert_eq!(reply.json(), 홈_정보("새 이름"));
     let home = h.get("/").await.page();
     assert_eq!(home.texts("main h1"), ["새 이름"]);
-    assert_eq!(home.texts("main h1 + p"), ["오늘 배운 것"]);
+    assert_eq!(
+        home.texts("main h1 + p"),
+        ["오늘 배운 것\n처음부터 만들어 보며 배운다"]
+    );
     assert_eq!(home.texts("main .links a"), ["GitHub"]);
 }
 
 #[sqlx::test]
-async fn 홈_정보는_앞뒤_공백과_줄바꿈을_정리해_저장한다(pool: PgPool) {
+async fn 홈_정보는_앞뒤_공백과_빈_줄을_정리하고_소개의_줄바꿈은_남긴다(
+    pool: PgPool,
+) {
     let h = Harness::new(pool).await;
     let owner = h.log_in().await;
 
@@ -95,8 +100,8 @@ async fn 홈_정보는_앞뒤_공백과_줄바꿈을_정리해_저장한다(pool
         .session(&owner)
         .json(json!({
             "name": "  새\n이름 ",
-            "tagline": " ",
-            "description": "한 줄\n두 줄",
+            "description": "\n 한   줄 \n\n\n두 줄\n",
+            "picture": null,
             "github_url": " https://github.com/broco ",
             "threads_url": "  ",
         }))
@@ -106,8 +111,8 @@ async fn 홈_정보는_앞뒤_공백과_줄바꿈을_정리해_저장한다(pool
         saved.json(),
         json!({
             "name": "새 이름",
-            "tagline": "",
-            "description": "한 줄 두 줄",
+            "description": "한 줄\n두 줄",
+            "picture": null,
             "github_url": "https://github.com/broco",
             "threads_url": "",
         })
@@ -125,8 +130,9 @@ async fn 저장할_수_없는_홈_정보는_validation이고_원래_값이_그�
     for (field, value) in [
         ("name", "  ".to_owned()),
         ("name", "가".repeat(61)),
-        ("tagline", "가".repeat(81)),
-        ("description", "가".repeat(301)),
+        ("description", "가".repeat(401)),
+        ("picture", "/media/바다.png".to_owned()),
+        ("picture", format!("/media/{}.png", "0".repeat(64))),
         ("github_url", "javascript:alert(1)".to_owned()),
         ("threads_url", "threads.net/@broco".to_owned()),
     ] {
@@ -145,8 +151,7 @@ async fn 홈_정보는_길이_한도까지_저장한다(pool: PgPool) {
     let h = Harness::new(pool).await;
     let owner = h.log_in().await;
     let mut edit = 홈_정보(&"가".repeat(60));
-    edit["tagline"] = json!("가".repeat(80));
-    edit["description"] = json!("가".repeat(300));
+    edit["description"] = json!("가".repeat(400));
 
     let reply = h.put("/api/blog").session(&owner).json(edit.clone()).await;
 
@@ -212,7 +217,7 @@ async fn 홈에서_저절로_채워지는_부분은_공개_홈과_같고_고치�
         );
     }
     assert!(sections.texts("h1").is_empty());
-    assert!(!sections.source.contains(BLOG_TAGLINE));
+    assert!(!sections.source.contains(BLOG_DESCRIPTION));
 }
 
 #[sqlx::test]

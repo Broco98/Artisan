@@ -69,6 +69,25 @@ test('줄 맨 앞의 / 메뉴는 띄어 쓴 이름도 찾고, 맞는 블록이 �
   ])
 })
 
+test('/ 메뉴는 고른 블록을 늘 온전히 보이게 하며 스크롤되고, 메뉴 닫기를 누르면 글을 이어 쓸 수 있다', async ({ page }) => {
+  await openPostWith(page, [''])
+  await page.keyboard.type('/')
+  const chosen = slashMenu(page).getByRole('option', { selected: true })
+  await expect(chosen).toHaveText(new RegExp(blocks.heading1))
+  await expect(slashMenu(page).getByRole('option', { name: blocks.codeBlock })).not.toBeInViewport({ ratio: 1 })
+
+  await page.keyboard.press('ArrowUp')
+  await expect(chosen).toHaveText(new RegExp(blocks.codeBlock))
+  await expect(chosen).toBeInViewport({ ratio: 1 })
+  await page.keyboard.press('ArrowDown')
+  await expect(slashMenu(page).getByText(ko.postEdit.blockGroups.basic)).toBeInViewport({ ratio: 1 })
+
+  await page.getByRole('button', { name: ko.postEdit.slash.close }).click()
+  await expect(slashMenu(page)).toHaveCount(0)
+  await page.keyboard.type('그대로 쓴다')
+  await expect(editorBody(page)).toContainText('/그대로 쓴다')
+})
+
 test('도구 막대의 블록 단추는 쓰던 줄 아래에 넣고, 빈 줄은 그 블록으로 바꾼다', async ({ page }) => {
   const id = await openPostWith(page, ['쓰던 줄', '아래 줄'])
   await editorBody(page).getByText('쓰던 줄').click()

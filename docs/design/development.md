@@ -18,7 +18,7 @@
 | 설정 | 용도와 주의할 점 |
 | --- | --- |
 | `ARTISAN_BLOG_NAME`, `ARTISAN_BLOG_DESCRIPTION` | 블로그 이름과 블로그 소개. 블로그를 처음 만들 때만 읽는다. 이미 있는 블로그는 관리 화면의 홈에서 고친다. |
-| `ARTISAN_BLOG_TAGLINE`, `ARTISAN_THREADS_URL`, `ARTISAN_GITHUB_URL` | 홈의 한 줄 소개와 링크. 비우면 숨긴다. 블로그를 처음 만들 때만 읽는다. 링크는 HTTP 또는 HTTPS 주소를 쓴다. |
+| `ARTISAN_THREADS_URL`, `ARTISAN_GITHUB_URL` | 홈의 링크. 비우면 숨긴다. 블로그를 처음 만들 때만 읽는다. 링크는 HTTP 또는 HTTPS 주소를 쓴다. |
 | `DATABASE_URL` | PostgreSQL 접속 주소. 예시의 사용자와 비밀번호는 로컬 개발 전용이다. |
 | `ARTISAN_MEDIA_DIR` | 업로드한 그림을 보관할 폴더. 기본값은 `media`다. |
 | `ARTISAN_PUBLIC_URL` | 독자가 사용하는 주소. 비밀번호를 정하는 링크와 [링크 미리보기, RSS 피드, 사이트맵](public-pages.md#블로그-밖에서-보이는-모습)의 주소도 이 주소로 만든다. 틀리면 공유한 글이 다른 곳을 가리킨다. HTTPS면 세션 쿠키에 `Secure`를 붙인다. |

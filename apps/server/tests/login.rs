@@ -112,7 +112,7 @@ async fn 로그인한_주인은_자기_블로그의_이름과_소개를_본다(p
     assert_eq!(reply.status, StatusCode::OK, "{}", reply.text());
     assert_eq!(
         reply.json(),
-        json!({ "public_url": "http://localhost:3000", "blog_name": BLOG_NAME, "blog_description": BLOG_DESCRIPTION })
+        json!({ "public_url": "http://localhost:3000", "blog_name": BLOG_NAME, "blog_description": BLOG_DESCRIPTION, "blog_picture": null })
     );
 }
 

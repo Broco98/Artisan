@@ -68,6 +68,7 @@ pub struct ChangePasswordRequest {
 pub struct Me {
     pub blog_name: String,
     pub blog_description: String,
+    pub blog_picture: Option<String>,
     pub public_url: String,
 }
 
@@ -81,6 +82,7 @@ async fn owner_profile(
     Ok(Json(Me {
         blog_name: profile.name,
         blog_description: profile.description,
+        blog_picture: profile.picture.map(|file| file.url()),
         public_url: state.public_url.as_str().trim_end_matches('/').to_owned(),
     }))
 }

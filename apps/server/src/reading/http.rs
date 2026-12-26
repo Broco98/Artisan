@@ -24,10 +24,12 @@ use super::{
     usecases::{self, PostDetail, ReadingError},
 };
 use crate::{
-    AppState, blog,
+    AppState,
+    blog::{self, BlogProfile},
     blog_id::BlogId,
     content::{MAX_SEARCH_CHARS, SearchWords},
     error::{ApiError, ErrorCode},
+    image_file::ImageFile,
     posts,
     web::{self, Json, Owner, RequestBlog},
 };
@@ -440,7 +442,7 @@ async fn frame(
     let profile = blog::profile(&state.pool, blog).await?;
     Ok(named_frame(
         state,
-        profile.name,
+        &profile,
         categories,
         place,
         link_preview,
@@ -449,13 +451,14 @@ async fn frame(
 
 fn named_frame(
     state: &AppState,
-    blog_name: String,
+    profile: &BlogProfile,
     categories: &[ReaderCategory],
     place: Place,
     link_preview: Option<LinkPreview>,
 ) -> Frame {
     Frame {
-        blog_name,
+        blog_name: profile.name.clone(),
+        blog_picture: profile.picture.as_ref().map(ImageFile::url),
         feed_address: public_address(state, FEED),
         link_preview,
         at_home: matches!(place, Place::Home),
@@ -511,18 +514,17 @@ async fn home(State(state): State<AppState>, RequestBlog(blog): RequestBlog) -> 
             sections: home_sections(&state, blog, &categories).await?,
             frame: named_frame(
                 &state,
-                profile.name.clone(),
+                &profile,
                 &categories,
                 Place::Home,
                 Some(LinkPreview {
                     address: public_address(&state, HOME),
-                    title: profile.name,
-                    description: profile.description.clone(),
+                    title: profile.name.clone(),
+                    description: profile.description_in_one_line(),
                     image: None,
                     published_on: None,
                 }),
             ),
-            tagline: &profile.tagline,
             blog_description: &profile.description,
             github_url: profile.github_url.as_ref(),
             threads_url: profile.threads_url.as_ref(),
@@ -927,13 +929,13 @@ async fn feed(State(state): State<AppState>, RequestBlog(blog): RequestBlog) -> 
             })
             .collect();
         let description = if profile.description.is_empty() {
-            &profile.name
+            profile.name.clone()
         } else {
-            &profile.description
+            profile.description_in_one_line()
         };
         Ok(Feed {
             blog_name: templates::xml_text(&profile.name),
-            blog_description: templates::xml_text(description),
+            blog_description: templates::xml_text(&description),
             home_address: public_address(&state, HOME),
             feed_address: public_address(&state, FEED),
             posts,

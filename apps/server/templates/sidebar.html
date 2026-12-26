@@ -1,7 +1,7 @@
 {% import "icons.html" as icons -%}
 <aside id="sidebar" class="side" aria-label="사이드바">
 <div class="side-head">
-<a class="who" href="/" title="{{ frame.blog_name }}"><span class="mark" aria-hidden="true">{{ frame.blog_initial() }}</span><b>{{ frame.blog_name }}</b></a>
+<a class="who" href="/" title="{{ frame.blog_name }}">{% include "blog_mark.html" %}<b>{{ frame.blog_name }}</b></a>
 <button type="button" class="icon-button needs-js" aria-label="사이드바 접기" title="사이드바 접기 (⌘\)" aria-keyshortcuts="Meta+Backslash Control+Backslash" aria-controls="sidebar" data-sidebar-toggle>{% call icons::icon("panel", 18) %}{% endcall %}</button>
 </div>
 <div class="side-scroll" data-side-scroll>

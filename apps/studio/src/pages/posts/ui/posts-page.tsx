@@ -1,6 +1,6 @@
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import { Link, useNavigate, useSearch } from '@tanstack/react-router'
-import { ArrowDownWideNarrow, ArrowUpWideNarrow, FileText, LayoutGrid, Rows3 } from 'lucide-react'
+import { ArrowDownWideNarrow, ArrowUpWideNarrow, FileText, LayoutGrid, ListChecks, ListFilter, Rows3 } from 'lucide-react'
 import { useLayoutEffect, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { categoriesQuery, flattenCategories } from '@/entities/category'
@@ -11,13 +11,15 @@ import { formatListDate } from '@/shared/lib/format'
 import { Button } from '@/shared/ui/button'
 import { Choices } from '@/shared/ui/choices'
 import { LoadOnScroll } from '@/shared/ui/load-on-scroll'
+import { Menu, MenuContent, MenuRadios, MenuTrigger } from '@/shared/ui/menu'
 import { StudioBar } from '@/widgets/studio-bar'
 import { useDecide } from '../model/use-decide'
 import { usePicking } from '../model/use-picking'
+import { CategoryChips } from './category-chips'
 import { PickedBar } from './picked-bar'
 import './posts.css'
 
-const SHOWN = [undefined, 'public', 'private'] as const
+const SHOWN = ['all', 'public', 'private'] as const
 
 const positions = new Map<string, number>()
 
@@ -80,20 +82,53 @@ export function PostsPage() {
         <header className="posts-head">
           <h1>
             <span className="name">{name}</span>
-            <span className="count">{list.isSuccess && total}</span>
+            <span className="count">{list.isSuccess && counts[show ?? 'all']}</span>
           </h1>
           {total > 0 && (
             <div className="posts-tools">
+              <Menu>
+                <MenuTrigger asChild>
+                  <Button variant="ghost" size="sm" className="posts-tool" data-on={!!show} aria-label={t('posts.show.label')}>
+                    <ListFilter />
+                    <span className="name">{t(`posts.show.${show ?? 'none'}`)}</span>
+                  </Button>
+                </MenuTrigger>
+                <MenuContent align="end" aria-label={t('posts.show.label')}>
+                  <MenuRadios
+                    chosen={show ?? 'all'}
+                    choose={(value) =>
+                      navigate({
+                        to: '/posts',
+                        search: { ...search, show: value === 'all' ? undefined : value },
+                        replace: true,
+                      })
+                    }
+                    choices={SHOWN.map((value) => ({ value, name: t(`posts.show.${value}`), count: counts[value] }))}
+                  />
+                </MenuContent>
+              </Menu>
               <Button
                 variant="ghost"
                 size="sm"
-                className="posts-sort"
+                className="posts-tool"
                 onClick={() =>
                   navigate({ to: '/posts', search: { ...search, oldest: !oldest || undefined }, replace: true })
                 }
               >
                 {oldest ? <ArrowUpWideNarrow /> : <ArrowDownWideNarrow />}
                 {oldest ? t('posts.oldest') : t('posts.newest')}
+              </Button>
+              <Button
+                variant="ghost"
+                size="sm"
+                className="posts-tool pick"
+                aria-label={t('posts.pick.start')}
+                aria-pressed={picking.on}
+                data-on={picking.on}
+                onClick={picking.on ? picking.stop : picking.start}
+              >
+                <ListChecks />
+                <span className="name">{t('posts.pick.start')}</span>
               </Button>
               <Choices
                 label={t('posts.view')}
@@ -109,25 +144,7 @@ export function PostsPage() {
             </div>
           )}
         </header>
-        {total > 0 && (
-          <div className="posts-filters">
-            <div role="group" aria-label={t('posts.show.label')}>
-              {SHOWN.map((value) => (
-                <button
-                  key={value ?? 'all'}
-                  aria-pressed={show === value}
-                  onClick={() => navigate({ to: '/posts', search: { ...search, show: value }, replace: true })}
-                >
-                  {t(`posts.show.${value ?? 'all'}`)}
-                  <span className="count">{counts[value ?? 'all']}</span>
-                </button>
-              ))}
-            </div>
-            <button aria-pressed={picking.on} onClick={picking.on ? picking.stop : picking.start}>
-              {t(picking.on ? 'posts.pick.stop' : 'posts.pick.start')}
-            </button>
-          </div>
-        )}
+        <CategoryChips category={category} show={show} />
         {list.isPending ? (
           <p className="posts-nothing">{t('common.loading')}</p>
         ) : list.isLoadingError ? (

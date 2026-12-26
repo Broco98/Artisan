@@ -1,8 +1,9 @@
 import type { Editor } from '@tiptap/core'
 import { useRef, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Menu, MenuContent, MenuItem, MenuTrigger } from '@/shared/ui/menu'
-import { BLOCKS, addBlock } from './blocks'
+import { Menu, MenuContent, MenuGroup, MenuItem, MenuTrigger } from '@/shared/ui/menu'
+import '@/shared/ui/scroller.css'
+import { BLOCKS, addBlock, grouped } from './blocks'
 import { TypedKey } from './typed-key'
 
 export function BlockMenu({
@@ -35,19 +36,25 @@ export function BlockMenu({
       <MenuContent
         align="start"
         aria-label={t('postEdit.slash.label')}
-        className="block-choices"
+        className="block-choices flex flex-col overflow-hidden p-0"
         onCloseAutoFocus={(event) => {
           event.preventDefault()
           editor.view.focus()
         }}
       >
-        {BLOCKS.map((block) => (
-          <MenuItem key={block.id} onSelect={() => addBlock(editor, block, place.current)}>
-            <block.icon />
-            {t(`postEdit.blocks.${block.id}`)}
-            <TypedKey typed={block.typed} />
-          </MenuItem>
-        ))}
+        <div className="scroller">
+          {grouped(BLOCKS).map((group) => (
+            <MenuGroup key={group.id} heading={t(`postEdit.blockGroups.${group.id}`)}>
+              {group.blocks.map((block) => (
+                <MenuItem key={block.id} onSelect={() => addBlock(editor, block, place.current)}>
+                  <block.icon />
+                  {t(`postEdit.blocks.${block.id}`)}
+                  <TypedKey typed={block.typed} />
+                </MenuItem>
+              ))}
+            </MenuGroup>
+          ))}
+        </div>
       </MenuContent>
     </Menu>
   )

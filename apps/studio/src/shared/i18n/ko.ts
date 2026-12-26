@@ -89,7 +89,6 @@ export const ko = {
     },
   },
   cardEdit: {
-    back: '카드 목록',
     titleLabel: '제목',
     titlePlaceholder: '제목 (비워 두면 지금 시각)',
     memo: '메모',
@@ -125,24 +124,26 @@ export const ko = {
   },
   home: {
     title: '홈',
-    help: '블로그에 들어온 사람이 처음 보는 화면이에요. 칸을 눌러 바로 고쳐요.',
-    actions: '고친 홈 적용하기',
-    onlyMine: '아직 나만 보여요',
-    apply: '블로그에 적용',
-    applied: '블로그에 적용했어요.',
-    profile: '소개',
-    automatic: '아래는 발행한 글로 저절로 채워져요',
+    help: '블로그에 들어온 사람이 처음 보는 모습이에요.',
+    edit: '프로필 편집',
+    save: '저장',
+    saved: '프로필을 저장했어요.',
+    profile: '프로필',
     automaticParts: '블로그 정보, 글쓰기 기록, 최근 글',
-    name: { label: '블로그 이름', placeholder: '블로그 이름을 적어 주세요' },
-    tagline: { label: '한 줄 소개', placeholder: '이름 바로 아래에 보일 짧은 말이에요' },
-    description: { label: '소개', placeholder: '어떤 글을 쓰는 곳인지 소개해 보세요' },
-    links: {
-      add: '{{site}} 링크',
-      address: '{{site}} 주소',
-      id: '아이디',
-      done: '확인',
-      remove: '빼기',
-      wrong: '주소를 다시 확인해 주세요.',
+    picture: {
+      label: '프로필 사진',
+      add: '사진 올리기',
+      change: '사진 바꾸기',
+      remove: '없애기',
+      uploading: '올리는 중…',
+    },
+    name: { label: '블로그 이름' },
+    description: { label: '블로그 소개', placeholder: '어떤 글을 쓰는 곳인지 소개해 보세요' },
+    links: { id: '아이디', wrong: '주소를 다시 확인해 주세요.' },
+    leave: {
+      title: '고친 내용을 버릴까요?',
+      lost: '저장하지 않은 내용은 사라져요.',
+      button: '버리기',
     },
   },
   posts: {
@@ -171,9 +172,14 @@ export const ko = {
       public: '공개',
       changed: '공개 · 고친 내용은 아직',
     },
+    chips: {
+      label: '글 골라 보기',
+      all: '전체',
+    },
     show: {
       label: '공개 상태로 추리기',
-      all: '전체',
+      none: '필터',
+      all: '모든 글',
       public: '공개',
       private: '나만 보기',
     },
@@ -182,8 +188,7 @@ export const ko = {
       private: '나만 보는 글이 없어요.',
     },
     pick: {
-      start: '여러 편 고르기',
-      stop: '고르기 끝내기',
+      start: '고르기',
       one: '{{title}} 고르기',
     },
     needs: {
@@ -234,8 +239,6 @@ export const ko = {
       select: '내 그림 고르기',
       remove: '표지 없애기',
     },
-    back: '글 목록',
-    backLabel: '글 목록으로',
     menu: '더 보기',
     addBelow: '아래에 블록 더하기',
     preview: {
@@ -304,6 +307,10 @@ export const ko = {
       table: '표',
       figure: '그림',
     },
+    blockGroups: {
+      basic: '기본 블록',
+      media: '미디어',
+    },
     blockAliases: {
       paragraph: '글',
       heading1: '',
@@ -320,6 +327,8 @@ export const ko = {
     },
     slash: {
       label: '블록 고르기',
+      search: '블록 이름으로 찾기',
+      close: '메뉴 닫기',
     },
     dragHandle: '블록 옮기기',
     figure: {
@@ -446,6 +455,7 @@ export const ko = {
     },
   },
   common: {
+    path: '지금 위치',
     loading: '불러오는 중…',
     reload: '다시 불러오기',
     retry: '다시 시도',

@@ -4,10 +4,14 @@ import { Plugin, PluginKey } from '@tiptap/pm/state'
 import { Decoration, DecorationSet } from '@tiptap/pm/view'
 import type { UploadedImage } from '@/shared/api'
 import { uploadImage as sendImage } from '../api/upload-image'
-import { shrinkImage } from '../lib/shrink-image'
+import { cropToSquare, shrinkImage } from '../lib/shrink-image'
 
 export async function uploadImage(file: File) {
   return sendImage(await shrinkImage(file))
+}
+
+export async function uploadSquareImage(file: File, side: number) {
+  return sendImage(await cropToSquare(file, side))
 }
 
 type Action = { add: { id: number; pos: number }[] } | { remove: number }

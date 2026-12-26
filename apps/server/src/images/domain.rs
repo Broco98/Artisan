@@ -11,6 +11,7 @@ pub enum ImageUser {
     Card(Uuid),
     PostBody(Uuid),
     PostPublished(Uuid),
+    BlogProfile,
 }
 
 impl ImageUser {

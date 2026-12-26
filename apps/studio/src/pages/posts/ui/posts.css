@@ -36,9 +36,15 @@
   gap: var(--space-2);
 }
 
-.posts-sort {
+.posts-tool {
+  min-width: 0;
   color: var(--color-text-soft);
   font-weight: 500;
+}
+
+.posts-tool[data-on="true"] {
+  background: var(--color-selected);
+  color: var(--color-text);
 }
 
 .posts-nothing {
@@ -49,39 +55,38 @@
   color: var(--color-text-soft);
 }
 
-.posts-filters {
+.posts-chips {
+  position: relative;
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
+  flex-wrap: wrap;
+  gap: var(--space-1);
   margin: 0 calc(var(--space-3) * -1) var(--space-2);
 }
 
-.posts-filters > div {
-  display: flex;
-  gap: var(--space-1);
-}
-
-.posts-filters button {
-  display: flex;
+.posts-chips a {
+  display: inline-flex;
   align-items: center;
   gap: var(--space-2);
+  max-width: 15em;
   min-height: var(--control-small);
   padding: 0 var(--space-3);
   border-radius: var(--radius);
   color: var(--color-text-soft);
-  white-space: nowrap;
 }
 
-.posts-filters button:hover {
+.posts-chips a:hover {
   background: var(--color-hover);
   color: var(--color-text);
 }
 
-.posts-filters div [aria-pressed="true"] {
+.posts-chips [aria-current] {
   background: var(--color-selected);
   color: var(--color-text);
   font-weight: 620;
+}
+
+.posts-chips a:focus-visible {
+  outline-offset: -2px;
 }
 
 .posts li {
@@ -102,19 +107,36 @@
 }
 
 .pick-post input {
+  display: grid;
+  place-items: center;
   width: 18px;
   height: 18px;
-  accent-color: var(--color-accent);
+  appearance: none;
+  border: 1.5px solid var(--color-line-strong);
+  border-radius: 5px;
+  background: var(--color-page);
   cursor: inherit;
 }
 
+.pick-post input:checked {
+  border-color: var(--color-accent);
+  background: var(--color-accent);
+}
+
+.pick-post input:checked::after {
+  content: "";
+  width: 5px;
+  height: 9px;
+  border: solid var(--color-on-accent);
+  border-width: 0 2px 2px 0;
+  translate: 0 -1px;
+  rotate: 45deg;
+}
+
 .cards .pick-post {
-  top: var(--space-1);
-  left: var(--space-1);
-  width: var(--control-small);
-  height: var(--control-small);
-  border-radius: var(--radius-small);
-  background: var(--color-page);
+  width: 38px;
+  height: 38px;
+  left: 0;
 }
 
 li:hover > .pick-post,
@@ -123,13 +145,56 @@ li:hover > .pick-post,
   opacity: 1;
 }
 
-.rows li:has(> .pick-post :checked) a {
+[data-picking] .pick-post {
+  right: 0;
+  bottom: 0;
+  justify-content: start;
+  width: auto;
+  height: auto;
+}
+
+[data-picking] .rows .pick-post {
+  grid-template: var(--control) / 34px;
+  right: calc(var(--space-3) * -1);
+}
+
+[data-picking] .cards .pick-post {
+  grid-template: 38px / 38px;
+}
+
+.rows li {
+  isolation: isolate;
+}
+
+[data-picking] .rows li::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0 calc(var(--space-3) * -1) 0 -48px;
+  border-radius: var(--radius);
+}
+
+[data-picking] .rows li:hover::before {
+  background: var(--color-hover);
+}
+
+[data-picking] .rows li:has(> .pick-post :checked)::before {
   background: var(--color-accent-soft);
+}
+
+[data-picking] .rows li:has(> .pick-post :checked) + li:has(> .pick-post :checked)::before {
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
+}
+
+[data-picking] .rows li:has(> .pick-post :checked):has(+ li > .pick-post :checked)::before {
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
 }
 
 .cards li:has(> .pick-post :checked) .front {
   border-color: var(--color-accent);
-  box-shadow: 0 0 0 1px var(--color-accent);
+  box-shadow: 0 0 0 3px var(--color-accent-soft);
 }
 
 .picked {
@@ -139,7 +204,7 @@ li:hover > .pick-post,
   left: calc(50% + var(--side) / 2);
   display: flex;
   align-items: center;
-  gap: var(--space-1);
+  gap: 6px;
   max-width: calc(100vw - 16px);
   padding: 6px 6px 6px var(--space-4);
   translate: -50%;
@@ -151,8 +216,8 @@ li:hover > .pick-post,
 }
 
 .picked b {
-  margin-right: var(--space-2);
-  font: 600 14px/1.5 var(--font-sans);
+  margin-right: 10px;
+  font: 500 14px/1.5 var(--font-sans);
 }
 
 .picked .round {
@@ -321,7 +386,7 @@ body:has(.picked) .toast {
 }
 
 @media (max-width: 959px) {
-  .posts-filters button {
+  .posts-chips a {
     min-height: var(--control);
   }
 
@@ -343,11 +408,20 @@ body:has(.picked) .toast {
   [data-picking] .rows a {
     margin-left: var(--space-5);
   }
+
+  [data-picking] .rows li::before {
+    left: calc(var(--space-3) * -1);
+  }
 }
 
 @container (max-width: 480px) {
-  .posts-filters button {
-    padding: 0 var(--space-2);
+  .posts-tool.pick {
+    width: var(--control);
+    padding: 0;
+  }
+
+  .posts-tool.pick .name {
+    display: none;
   }
 }
 
@@ -362,12 +436,29 @@ body:has(.picked) .toast {
   }
 
   .posts-tools {
-    justify-content: space-between;
+    gap: var(--space-1);
     width: 100%;
   }
 
-  .posts-tools .posts-sort {
+  .posts-tools > :first-child {
     margin-left: calc(var(--space-3) * -1);
+  }
+
+  .posts-tools .layouts {
+    margin-left: auto;
+  }
+
+  .posts-chips {
+    flex-wrap: nowrap;
+    margin-inline: calc(var(--space-4) * -1);
+    padding-inline: var(--space-1);
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .posts-chips a {
+    flex: none;
+    max-width: 12em;
   }
 
   .rows a {

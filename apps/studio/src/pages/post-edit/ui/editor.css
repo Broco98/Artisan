@@ -120,20 +120,29 @@
   padding: var(--space-2) var(--space-3) 0;
 }
 
-.block-choices,
-.block-choices > [cmdk-list-sizer] {
-  display: grid;
-  grid-auto-flow: column;
-  grid-template-rows: repeat(6, auto);
-  grid-auto-columns: minmax(0, 1fr);
-}
-
 .block-choices {
-  width: min(320px, calc(100vw - 16px));
+  width: min(300px, calc(100vw - 16px));
+  max-height: min(var(--room, var(--radix-dropdown-menu-content-available-height, 100dvh)), 390px);
 }
 
-.block-choices > [cmdk-list-sizer] {
-  grid-row: 1 / -1;
+.close-choices {
+  display: flex;
+  flex: none;
+  align-items: center;
+  height: 40px;
+  padding: 0 var(--space-4);
+  border-top: 1px solid var(--color-line);
+  text-align: left;
+}
+
+.close-choices:hover {
+  background: var(--color-hover);
+}
+
+.slash-typed.is-empty::after {
+  content: attr(data-decoration-content);
+  pointer-events: none;
+  color: var(--color-text-soft);
 }
 
 .typed {

@@ -52,7 +52,7 @@ docker compose logs artisan
 | `ARTISAN_DOMAIN` | 블로그의 도메인. DNS의 A 레코드가 이 서버를 가리켜야 Caddy가 인증서를 받는다. |
 | `POSTGRES_PASSWORD` | DB 비밀번호. DB 주소 안에 들어가므로 영문과 숫자만 쓴다. `openssl rand -hex 24`로 만든다. DB는 처음 만들 때의 비밀번호를 계속 쓰므로, 처음 띄운 뒤에는 바꾸지 않는다. |
 | `ARTISAN_BLOG_NAME`, `ARTISAN_BLOG_DESCRIPTION` | 블로그 이름과 소개. 블로그를 처음 만들 때만 쓴다. 그 뒤로는 관리 화면의 홈에서 고친다. |
-| `ARTISAN_BLOG_TAGLINE`, `ARTISAN_THREADS_URL`, `ARTISAN_GITHUB_URL` | 한 줄 소개와 링크. 비우면 숨긴다. 위와 같이 처음 만들 때만 쓴다. 링크는 `http://`나 `https://`로 시작한다. |
+| `ARTISAN_THREADS_URL`, `ARTISAN_GITHUB_URL` | 홈의 링크. 비우면 숨긴다. 위와 같이 처음 만들 때만 쓴다. 링크는 `http://`나 `https://`로 시작한다. |
 
 아래는 바꿀 일이 있을 때만 `.env`에 더한다.
 

@@ -60,7 +60,7 @@ pub async fn app(config: Config) -> anyhow::Result<App> {
     let first_profile = BlogProfile {
         name: config.blog_name,
         description: config.blog_description,
-        tagline: config.blog_tagline,
+        picture: None,
         threads_url: config.threads_url,
         github_url: config.github_url,
     };

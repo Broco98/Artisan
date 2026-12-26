@@ -55,7 +55,7 @@ test('주인은 새 글을 쓰고, 자동 저장을 기다리지 않고 탭을 �
   await expect(reopenedBody.locator('p strong')).toHaveText('굵은 글')
   await expect(reopenedBody.locator('p').first()).toHaveText('보통 글 굵은 글 끝')
 
-  await reopened.getByRole('link', { name: ko.postEdit.backLabel }).click()
+  await reopened.getByRole('navigation', { name: ko.common.path }).getByRole('link').click()
   const item = reopened.getByRole('link', { name: /E2E 첫 글/ })
   await expect(item.locator('.access')).toHaveCount(0)
 })

@@ -2,11 +2,12 @@ import { flip, size, type Middleware } from '@floating-ui/dom'
 import { Extension } from '@tiptap/core'
 import { PluginKey, type EditorState } from '@tiptap/pm/state'
 import { ReactRenderer } from '@tiptap/react'
-import Suggestion, { type SuggestionProps } from '@tiptap/suggestion'
-import { useEffect, useImperativeHandle, useState, type MouseEvent, type Ref } from 'react'
+import Suggestion, { exitSuggestion, type SuggestionProps } from '@tiptap/suggestion'
+import { useEffect, useImperativeHandle, useRef, useState, type MouseEvent, type Ref } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Command, CommandItem, CommandList } from '@/shared/ui/command'
-import { blocksNamed, canInsertHere, type Block } from './blocks'
+import i18n from '@/shared/i18n'
+import { Command, CommandGroup, CommandItem, CommandList } from '@/shared/ui/command'
+import { blocksNamed, canInsertHere, grouped, type Block } from './blocks'
 import { TypedKey } from './typed-key'
 
 function startsLine(state: EditorState, position: number): boolean {
@@ -43,6 +44,8 @@ export const SlashCommand = Extension.create({
         pluginKey: slashKey,
         char: '/',
         allowSpaces: true,
+        decorationClass: 'slash-typed',
+        decorationContent: i18n.t('postEdit.slash.search'),
         flip: false,
         floatingUi: { middleware: [measureWithoutLimit, flip({ padding: SCREEN_EDGE }), fitInScreen] },
         allow: ({ state, range }) => startsLine(state, range.from),
@@ -73,15 +76,13 @@ export const SlashCommand = Extension.create({
   },
 })
 
-const ONE_COLUMN = 6
-
 type SlashMenuProps = SuggestionProps<Block, Block>
 
 interface SlashMenuHandle {
   onKeyDown: (event: KeyboardEvent) => boolean
 }
 
-function SlashMenu({ items, command, ref }: SlashMenuProps & { ref?: Ref<SlashMenuHandle> }) {
+function SlashMenu({ editor, items, command, ref }: SlashMenuProps & { ref?: Ref<SlashMenuHandle> }) {
   const { t } = useTranslation()
   const [selected, setSelected] = useState(0)
   useEffect(() => setSelected(0), [items])
@@ -110,8 +111,10 @@ function SlashMenu({ items, command, ref }: SlashMenuProps & { ref?: Ref<SlashMe
     [items, selected, command],
   )
 
+  const list = useRef<HTMLDivElement>(null)
   useEffect(() => {
-    document.querySelector('[data-slash-menu] [data-selected=true]')?.scrollIntoView({ block: 'nearest' })
+    if (selected === 0) list.current?.scrollTo({ top: 0 })
+    else list.current?.querySelectorAll('[cmdk-item]')[selected]?.scrollIntoView({ block: 'nearest' })
   }, [selected])
 
   const keepEditorFocus = (e: MouseEvent) => e.preventDefault()
@@ -125,17 +128,25 @@ function SlashMenu({ items, command, ref }: SlashMenuProps & { ref?: Ref<SlashMe
       value={items[selected]?.id ?? ''}
       onValueChange={(id) => setSelected(Math.max(0, items.findIndex((item) => item.id === id)))}
       onMouseDown={keepEditorFocus}
-      className="max-h-(--room)"
+      className="block-choices"
     >
-      <CommandList className={items.length > ONE_COLUMN ? 'block-choices' : 'w-60'}>
-        {items.map((item) => (
-          <CommandItem key={item.id} value={item.id} onSelect={() => command(item)}>
-            <item.icon />
-            {t(`postEdit.blocks.${item.id}`)}
-            <TypedKey typed={item.typed} />
-          </CommandItem>
+      <CommandList ref={list}>
+        {grouped(items).map((group) => (
+          <CommandGroup key={group.id} heading={t(`postEdit.blockGroups.${group.id}`)}>
+            {group.blocks.map((block) => (
+              <CommandItem key={block.id} value={block.id} onSelect={() => command(block)}>
+                <block.icon />
+                {t(`postEdit.blocks.${block.id}`)}
+                <TypedKey typed={block.typed} />
+              </CommandItem>
+            ))}
+          </CommandGroup>
         ))}
       </CommandList>
+      <button type="button" className="close-choices" onClick={() => exitSuggestion(editor.view, slashKey)}>
+        {t('postEdit.slash.close')}
+        <TypedKey typed="esc" />
+      </button>
     </Command>
   )
 }

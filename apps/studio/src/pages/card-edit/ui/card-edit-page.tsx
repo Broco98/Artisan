@@ -6,7 +6,6 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { NEW_CARD, cardQuery, cardsKey, createCard, deleteCard, updateCard } from '@/entities/card'
 import {
-  BackLink,
   ConflictDialog,
   SaveStatus,
   useReload,
@@ -28,6 +27,7 @@ import {
   AlertDialogTrigger,
 } from '@/shared/ui/alert-dialog'
 import { Button } from '@/shared/ui/button'
+import { PagePath, PathLink } from '@/shared/ui/page-path'
 import { TopBar } from '@/shared/ui/top-bar'
 import { emptyMemo, isMemoEmpty } from './memo'
 import { MemoEditor } from './memo-editor'
@@ -70,7 +70,7 @@ function ExistingCard({ id }: { id: string }) {
     return (
       <>
         <TopBar always>
-          <CardsLink />
+          <CardPath />
         </TopBar>
         <Page>
           <p role="alert" className="text-destructive">
@@ -88,9 +88,13 @@ function Page({ children }: { children: ReactNode }) {
   return <main className="page flex flex-col gap-4">{children}</main>
 }
 
-function CardsLink() {
+function CardPath({ title }: { title?: string }) {
   const { t } = useTranslation()
-  return <BackLink to="/cards">{t('cardEdit.back')}</BackLink>
+  return (
+    <PagePath here={title === undefined ? undefined : title.trim() || t('posts.untitled')}>
+      <PathLink to="/cards">{t('cards.title')}</PathLink>
+    </PagePath>
+  )
 }
 
 interface Draft {
@@ -207,7 +211,7 @@ function CardFields({
   return (
     <>
       <TopBar always>
-        <CardsLink />
+        <CardPath title={title} />
         <SaveStatus status={autosave.status} text={status} />
         {hasCard && (
           <DeleteCard

@@ -73,7 +73,8 @@ test('주인은 공개 글을 비공개로 바꿨다가 같은 글 주소로 다
   await confirm.getByRole('button', { name: ko.postEdit.delete.confirm }).click()
   await expect(page).toHaveURL(/\/admin\/posts$/)
   await expect(page.getByRole('heading', { name: ko.posts.title })).toBeVisible()
-  await expect(page.getByRole('link', { name: /숨겼다 지울 글/ })).toHaveCount(0)
+  await expect(page.getByRole('main').getByRole('list')).toBeVisible()
+  await expect(page.getByRole('main').getByRole('listitem').filter({ hasText: '숨겼다 지울 글' })).toHaveCount(0)
   expect(await readerStatus(page, post.number)).toBe(404)
 })
 
