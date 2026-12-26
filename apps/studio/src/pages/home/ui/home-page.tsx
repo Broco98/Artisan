@@ -136,18 +136,20 @@ function PlaceText({
     return () => observer.disconnect()
   }, [value])
   return (
-    <textarea
-      ref={box}
-      className={className}
-      rows={1}
-      maxLength={most}
-      aria-label={label}
-      placeholder={placeholder}
-      value={value}
-      onChange={(event) => change(event.target.value.replace(/\n/g, ' '))}
-      onKeyDown={(event) => {
-        if (event.key === 'Enter' && !event.nativeEvent.isComposing) event.preventDefault()
-      }}
-    />
+    <label className={'home-field ' + className}>
+      <span>{label}</span>
+      <textarea
+        ref={box}
+        rows={1}
+        maxLength={most}
+        aria-label={label}
+        placeholder={placeholder}
+        value={value}
+        onChange={(event) => change(event.target.value.replace(/\n/g, ' '))}
+        onKeyDown={(event) => {
+          if (event.key === 'Enter' && !event.nativeEvent.isComposing) event.preventDefault()
+        }}
+      />
+    </label>
   )
 }

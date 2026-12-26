@@ -44,7 +44,7 @@ fn 사이드바(selector: &str) -> String {
 }
 
 #[sqlx::test]
-async fn 어느_화면에서나_사이드바에는_블로그_이름이_있고_맨_아래에는_아티잔_링크가_있다(
+async fn 어느_화면에서나_블로그_이름과_아티잔_링크는_사이드바에_있다(
     pool: PgPool,
 ) {
     let h = Harness::new(pool).await;
@@ -62,7 +62,14 @@ async fn 어느_화면에서나_사이드바에는_블로그_이름이_있고_�
         );
         assert_eq!(page.attrs(&사이드바("a.who"), "href"), ["/"], "{path}");
         assert_eq!(
-            page.texts("footer a[href='https://github.com/Broco98/Artisan']"),
+            page.texts("a[href='https://github.com/Broco98/Artisan']"),
+            ["Artisan으로 만든 블로그"],
+            "{path}"
+        );
+        assert_eq!(
+            page.texts(&사이드바(
+                "a[href='https://github.com/Broco98/Artisan']"
+            )),
             ["Artisan으로 만든 블로그"],
             "{path}"
         );

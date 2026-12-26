@@ -1,5 +1,5 @@
 import { ChevronRight, GripVertical, Pencil, Plus, Trash2 } from 'lucide-react'
-import { useEffect, useId, useRef, useState, type FormEvent, type RefObject } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 import type { CategoryTreeNode } from '@/shared/api'
@@ -7,7 +7,7 @@ import { Button } from '@/shared/ui/button'
 import { NoticePlace } from '@/shared/ui/notice'
 import { StudioDialog } from '@/shared/ui/studio-dialog'
 import { useCategoryDrag } from '../lib/use-category-drag'
-import { cleanName, isNudge, nudged } from '../model/tree'
+import { isNudge, nudged } from '../model/tree'
 import { useCategoryEdits } from '../model/use-category-edits'
 import './category-window.css'
 import { DeleteCategory } from './delete-category'
@@ -16,7 +16,7 @@ import { NameForm } from './name-form'
 
 const FOLD_FROM = 24
 
-type Naming = { id: string } | { under: string }
+type Naming = { id: string } | { under: string | null }
 
 export function CategoryWindow({ close }: { close: () => void }) {
   const { t } = useTranslation()
@@ -25,13 +25,17 @@ export function CategoryWindow({ close }: { close: () => void }) {
   const [folded, setFolded] = useState<ReadonlySet<string>>(
     () => new Set(roots.length > FOLD_FROM ? roots.map(({ id }) => id) : []),
   )
-  const [naming, setNaming] = useState<Naming | null>(null)
+  const [naming, setNaming] = useState<Naming | null>(() =>
+    query.isSuccess && roots.length === 0 ? { under: null } : null,
+  )
   const [deleting, setDeleting] = useState<CategoryTreeNode | null>(null)
   const list = useRef<HTMLUListElement>(null)
   const gripAfterMove = useRef<string | null>(null)
   const newName = useRef<HTMLInputElement>(null)
+  const newButton = useRef<HTMLButtonElement>(null)
   const help = useId()
-  const startsEmpty = useRef(roots.length === 0)
+  const [startsNaming] = useState(naming !== null)
+  const addingRoot = naming && 'under' in naming && naming.under === null
   function unfold(id: string) {
     setFolded((before) => new Set([...before].filter((each) => each !== id)))
   }
@@ -52,7 +56,7 @@ export function CategoryWindow({ close }: { close: () => void }) {
   const startDrag = useCategoryDrag(edits, list, unfold)
 
   function stopNaming(focus: string | null) {
-    flushSync(() => setNaming(null))
+    flushSync(() => setNaming((now) => (now === naming ? null : now)))
     if (focus) list.current?.querySelector<HTMLElement>(focus)?.focus({ preventScroll: true })
   }
 
@@ -145,7 +149,7 @@ export function CategoryWindow({ close }: { close: () => void }) {
               </button>
               <button
                 type="button"
-                className="round"
+                className="round remove"
                 aria-label={t('categories.deleteOf', { name })}
                 title={t('categories.delete.button')}
                 onClick={() => setDeleting(node)}
@@ -164,7 +168,7 @@ export function CategoryWindow({ close }: { close: () => void }) {
       title={t('categories.edit')}
       close={close}
       className="categories"
-      startAt={startsEmpty.current ? newName : undefined}
+      startAt={startsNaming ? newName : undefined}
       keepOpenOnEscape={(target) => target.closest('.edit-form') !== null}
     >
       <p id={help} className="sr-only">
@@ -207,58 +211,32 @@ export function CategoryWindow({ close }: { close: () => void }) {
           })}
         </ul>
       </div>
-      <AddLine
-        input={newName}
-        taken={(name) => takenWords(name, null)}
-        add={async (name) => {
-          await edits.add(name, null)
-          requestAnimationFrame(() => list.current?.lastElementChild?.scrollIntoView({ block: 'nearest' }))
-        }}
-      />
+      <div className="edit-foot">
+        {addingRoot ? (
+          <NameForm
+            className="edit-form"
+            buttons
+            field={newName}
+            label={t('categories.newLabel')}
+            taken={(name) => takenWords(name, null)}
+            save={async (name) => {
+              await edits.add(name, null)
+              requestAnimationFrame(() => list.current?.lastElementChild?.scrollIntoView({ block: 'nearest' }))
+            }}
+            close={(back) => {
+              stopNaming(null)
+              if (back) newButton.current?.focus({ preventScroll: true })
+            }}
+          />
+        ) : (
+          <Button ref={newButton} variant="secondary" onClick={() => setNaming({ under: null })}>
+            <Plus />
+            {t('categories.new')}
+          </Button>
+        )}
+      </div>
       <NoticePlace />
       <DeleteCategory node={deleting} remove={(node) => void edits.remove(node)} close={() => setDeleting(null)} />
     </StudioDialog>
-  )
-}
-
-function AddLine({
-  input,
-  taken,
-  add,
-}: {
-  input: RefObject<HTMLInputElement | null>
-  taken: (name: string) => string | null
-  add: (name: string) => Promise<void>
-}) {
-  const { t } = useTranslation()
-  const [problem, setProblem] = useState<string | null>(null)
-  function submit(event: FormEvent) {
-    event.preventDefault()
-    const field = input.current
-    const name = cleanName(field?.value ?? '')
-    if (!field || !name) return
-    const wrong = taken(name)
-    setProblem(wrong)
-    if (wrong) return
-    field.value = ''
-    void add(name)
-  }
-  return (
-    <form className="add-line" onSubmit={submit}>
-      <Plus />
-      <input
-        ref={input}
-        name="name"
-        maxLength={40}
-        autoComplete="off"
-        aria-label={t('categories.newLabel')}
-        aria-invalid={problem !== null || undefined}
-        placeholder={t('categories.new')}
-      />
-      <Button variant="secondary" size="sm">
-        {t('common.add')}
-      </Button>
-      {problem && <p role="alert">{problem}</p>}
-    </form>
   )
 }
