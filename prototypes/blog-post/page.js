@@ -8,42 +8,7 @@ const MANY_SECTIONS = 12
 const TAIL = ['plain', 'short', 'messy', 'long', 'code']
 const amount = ['messy', '12', '3'].includes(asked.get('amount')) ? asked.get('amount') : 'messy'
 
-const plainText = (html) => html.replace(/<[^>]*>/g, '').replaceAll('&lt;', '<').replaceAll('&gt;', '>').replaceAll('&amp;', '&').replaceAll('`', '')
-
-function colored(text) {
-  const parts = /(\/\/[^\n]*)|("(?:[^"\\\n]|\\.)*")|\b(pub|async|fn|let|return|if|SELECT|FROM|WHERE|ORDER BY|DESC|DELETE|AS)\b/g
-  let html = ''
-  let end = 0
-  for (const found of text.matchAll(parts)) {
-    const kind = found[1] ? 'comment' : found[2] ? 'string' : 'keyword'
-    html += `${safe(text.slice(end, found.index))}<span class="hl-${kind}">${safe(found[0])}</span>`
-    end = found.index + found[0].length
-  }
-  return html + safe(text.slice(end))
-}
-
-function render(blocks) {
-  const used = new Set()
-  const sections = []
-  const html = each(blocks, (block) => {
-    if (typeof block === 'string') return block
-    if ('code' in block) {
-      return `<div data-code-block><div data-code-head><span class="name">${safe(block.language || 'code')}</span><button type="button" data-copy-code>복사</button></div><pre tabindex="0"><code>${block.language === 'text' ? safe(block.code) : colored(block.code)}</code></pre></div>`
-    }
-    const title = plainText(block.text)
-    if (!title.trim()) return ''
-    if (block.heading > 3) return `<h${block.heading}>${block.text}</h${block.heading}>`
-    const slug = title.toLowerCase().replace(/[^\p{L}\p{N}\s_-]/gu, '').trim().replace(/[\s-]+/g, '-') || '제목'
-    let id = slug
-    for (let suffix = 2; used.has(id); suffix += 1) id = `${slug}-${suffix}`
-    used.add(id)
-    sections.push({ id, title, deep: block.heading === 3 && sections.some((section) => !section.deep && section.top), top: block.heading === 2 })
-    return `<h${block.heading} id="${safe(id)}"><a data-anchor href="#${safe(id)}" aria-hidden="true" tabindex="-1">#</a>${block.text.replace(/`([^`]*)`/g, '<code>$1</code>')}</h${block.heading}>`
-  })
-  return { html, sections }
-}
-
-const carried = () => ({ amount })
+const carried = () => ({ amount, ...(asked.has('bare') && { bare: 1 }), ...(asked.has('loose') && { loose: 1 }) })
 const state = (more) => new URLSearchParams({ ...carried(), ...frame(), ...more })
 const address = (post) => `index.html?${state({ post: post.place })}`
 
@@ -74,6 +39,7 @@ function show() {
   const at = Math.min(Math.max(Number(asked.get('post')) || 0, 0), posts.length - 1)
   const title = leads[chosen.lead].title
   const post = title === undefined ? posts[at] : { ...posts[at], title }
+  if (asked.has('loose')) root.dataset.loose = ''
   const cover = { auto: post.cover, yes: COVERS[0], no: '' }[chosen.cover]
   const { html, sections } = render(bodies[chosen.body === 'auto' ? TAIL[at % TAIL.length] : chosen.body])
   document.title = `${post.title.trim() || '제목 없음'} · ${blog.name}`
@@ -82,7 +48,7 @@ function show() {
     <main class="reading">
       <article>
         <header>
-          <div class="headline"><p class="meta"><span class="path">${each(pathOf(post), (topic) => `<a class="name" href="${homeAddress({ topic: topic.id })}">${safe(topic.name)}</a>`)}</span>${dateOf(post)}<span>${minutesOf(post)} 읽기</span></p><button type="button" class="round" data-copy-link aria-label="링크 복사">${icon('link')}</button></div>
+          <div class="headline"><p class="meta"><span class="path">${'loose' in root.dataset ? '미분류' : each(pathOf(post), (topic) => `<a class="name" href="${homeAddress({ topic: topic.id })}">${safe(topic.name)}</a>`)}</span>${dateOf(post)}<span>${minutesOf(post)} 읽기</span></p><button type="button" class="round" data-copy-link aria-label="링크 복사">${icon('link')}</button></div>
           <h1${isLong(post) ? ' class="long"' : ''}>${titleOf(post)}</h1>
           ${cover ? `<img class="cover" src="${coverOf(cover)}" alt="">` : ''}
         </header>
@@ -118,6 +84,14 @@ function follow() {
 
 const copy = async (text, done) => say((await navigator.clipboard.writeText(text).then(() => true, () => false)) ? done : '복사하지 못했습니다.')
 
+if (asked.has('bare')) root.dataset.bare = ''
+document.addEventListener('click', (event) => {
+  const away = event.target.closest('a')
+  if (!('bare' in root.dataset) || !away || away.getAttribute('href').startsWith('#')) return
+  event.preventDefault()
+  event.stopPropagation()
+  say('미리보기에서는 다른 화면으로 가지 않아요.')
+}, true)
 stage.addEventListener('click', (event) => {
   const target = event.target.closest('a, button')
   if (!target) return

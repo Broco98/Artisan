@@ -129,3 +129,5 @@
   .steps { grid-template-columns: minmax(0, 1fr); gap: var(--space-4); }
   .steps .next { grid-column: 1; }
 }
+
+[data-bare] .switch, [data-loose] .others { display: none; }
