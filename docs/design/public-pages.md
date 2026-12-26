@@ -13,7 +13,7 @@
 
 - 템플릿의 Tailwind 클래스나 `apps/server/assets/public.css`를 고치면 `scripts/public-css.sh`로 `apps/server/static/public.css`를 다시 만들어 함께 커밋한다. `scripts/check.sh public-css`가 어긋남을 잡는다. 서버가 그 파일을 바이너리에 넣어 내므로 관리 화면을 빌드하지 않아도 공개 페이지에 모양이 있다.
 - 공개 CSS는 내용 해시를 붙인 주소(`/assets/public.css?v=<해시>`)로 걸고 1년 `immutable`로 캐시한다. CSS가 바뀌면 주소가 바뀌어서 괜찮다. 주소에서 해시를 빼면 독자 브라우저가 옛 CSS를 계속 쓴다.
-- 공개 CSS의 원본은 `apps/server/assets/public.css`와 그것이 모으는 `apps/server/assets/public/`의 파일(테마, 틀, 글 목록, 홈, 404, 글 페이지), 색·글자·간격의 기준 `packages/styles/tokens.css`, 본문 모양 `packages/styles/post-body.css`, 코드 색 `packages/styles/code-highlight.css`다. 본문 모양과 코드 색은 글쓰기 화면과 같이 쓰므로 두 앱이 같이 쓰는 `packages/styles/`에 있다([post-body.md](post-body.md), [code-highlight.md](code-highlight.md)).
+- 공개 CSS의 원본은 `apps/server/assets/public.css`와 그것이 모으는 `apps/server/assets/public/`의 파일(테마, 틀, 글 목록, 홈, 404, 글 페이지), 색·글자·간격의 기준 `packages/styles/tokens.css`, 본문 모양 `packages/styles/post-body.css`, 코드 색 `packages/styles/code-highlight.css`, 차례 `packages/styles/contents.css`다. 본문 모양과 코드 색, 차례는 글쓰기 화면과 같이 쓰므로 두 앱이 같이 쓰는 `packages/styles/`에 있다([post-body.md](post-body.md), [code-highlight.md](code-highlight.md)).
 - 본문에는 `@tailwindcss/typography`(`prose`)를 쓰지 않는다. 시안의 본문 모양을 그대로 적으려면 그 플러그인의 값을 거의 다 덮어야 했고, 글쓰기 화면에는 그 플러그인이 없어 두 화면이 어긋났다.
 
 ## 틀
@@ -22,13 +22,24 @@
 
 - 사이드바에는 위에서부터 둥근 블로그 아이콘과 이름, 홈, 전체 글, 카테고리, 테마 단추가 있다. 아이콘은 블로그 이름의 첫 글자다.
 - 카테고리는 지금 보는 카테고리를 짙은 회색(`aria-current="page"`), 지금 보는 글의 카테고리를 옅은 회색(`aria-current="true"`)으로 칠하고, 그 상위의 `<details>`를 펼쳐 둔다. 하위가 있는 카테고리만 `<details>`다. 이름은 글 목록으로 가는 링크이고 오른쪽 화살표는 펼치기만 한다.
-- 창이 960px 이상이면 사이드바(264px)가 늘 보이고 접을 수 있다. 좁으면 서랍이 된다. 위쪽 막대는 서랍일 때와 사이드바를 접었을 때만 있고, 메뉴 단추와 블로그 이름이 있다.
+- 창이 960px 이상이면 사이드바(264px)가 늘 보이고, 접으면 56px 아이콘 줄이 남는다. 좁으면 서랍이 된다. 위쪽 막대는 서랍일 때만 있고, 메뉴 단추와 블로그 이름이 있다.
+- 접은 아이콘 줄에는 접기 단추, 블로그 아이콘, 홈, 전체 글, 카테고리, 테마 단추가 있다. 카테고리는 폴더 단추를 누르면 옆에 뜬다. 같은 `nav.tree`의 자리만 CSS로 옮긴 것이라 링크를 두 벌 두지 않는다. 처음에는 접으면 사이드바가 통째로 사라졌다. 관리 화면은 아이콘 줄이 남아서, 두 화면을 뒤집으면 메뉴가 나타났다 사라지고 글이 옆으로 밀렸다. 아이콘의 이름은 마우스나 초점이 닿으면 옆에 뜬다.
 - 본문의 줄바꿈은 창이 아니라 본문 칸(`.main`)의 너비를 따른다(`@container`). 사이드바를 접으면 본문 배치도 바뀐다. `.main`은 컨테이너라서 그 안의 `position: fixed`가 창이 아니라 `.main`에 붙을 수 있다. 읽기 막대, 알림, 기록의 설명은 `layout.html`의 `overlay` 블록에 두어 `.main` 밖에 그린다.
 - 바깥 링크(GitHub, Threads)와 블로그 소개는 홈에만 있다. "Artisan으로 만든 블로그"는 사이드바 맨 아래, 테마 단추 옆에 있다. 전에는 본문 아래에 있어서 글이 짧으면 화면 가운데에 떠 보였다. 서랍이나 접은 사이드바에서는 메뉴를 열어야 보인다. 이 링크는 자바스크립트가 없어도 보이고, 테마 단추만 숨는다.
 - 사이드바의 모양(펼침 표시는 왼쪽, 글 수는 오른쪽 끝)은 관리 화면의 사이드바와 같다. 주인이 두 화면을 오가므로 한쪽만 고치지 않는다.
 - 블로그 이름, 블로그 소개, 프로필 사진, Threads·GitHub 주소는 `blogs` 표에 있고 주인이 관리 화면의 홈에서 고친다. 서버 설정(`ARTISAN_BLOG_NAME` 등)은 블로그를 처음 만들 때만 쓴다([ADR 0031](../adr/0031-owner-edits-blog-profile-in-the-studio.md)). 비운 것은 화면에서 빠진다. 링크가 `http://`나 `https://`가 아니면 서버가 뜨지 않고, 관리 화면에서도 저장하지 않는다. `javascript:` 같은 주소가 링크로 나가지 않게 하려는 것이다. 검사는 `config::WebAddress`가 하고, `Config`와 블로그 프로필은 링크를 `Option<WebAddress>`로 들고 다닌다. 없는 링크를 빈 문자열로 두는 것은 `blogs` 표의 열과 API뿐이다(`blog/store.rs`, `blog/http.rs`).
 - 404 페이지는 최근 글을 발행일 최신순으로 3편(`reading::RECENT_POSTS`) 보인다.
 - 아이콘은 `icons.html`의 `icon(name, size)` 매크로다. askama 매크로는 `{% call icons::icon("home", 18) %}{% endcall %}`처럼 `endcall`까지 적어야 한다.
+
+### 관리 화면 안에서 열릴 때
+
+관리 화면의 독자 화면은 이 페이지를 `iframe`에 그대로 띄운다([ADR 0033](../adr/0033-owner-and-reader-share-one-frame.md)). `public.js`의 `studio`가 첫 그림 전에 자기를 담은 `iframe`의 `data-reader`를 보고, `whole`이면 `html`에 `data-studio="whole"`을 단다. 이때 달라지는 것은 하나뿐이다.
+
+- 블로그의 위쪽 막대를 감춘다. 관리 화면의 막대가 같은 자리에 있기 때문이다. 화면 너비와 상관없이 그 막대의 높이만큼 위를 비운다.
+
+접은 사이드바는 관리 화면과 같은 기억(`artisan-sidebar`)을 쓴다. 어느 쪽에서 접어도 다른 쪽이 `storage` 이벤트로 따라 접히고, 접은 폭도 56px로 같아 글의 자리가 그대로다.
+
+그 밖의 모양은 바꾸지 않는다. 독자가 보는 것과 달라지면 독자 화면이 아니다. 독자의 브라우저에는 `iframe`이 없으므로 아무 일도 하지 않는다.
 
 ## 관리 화면의 홈
 
@@ -59,7 +70,7 @@
 - 글 하나는 링크 하나다. 그 안에 날짜, 제목, 카테고리, 카드 앞면(`.front`)이 모두 있고, 리스트인지 카드인지는 `html[data-post-view="list|card"]`를 보고 CSS가 배치한다. 보기만 바꿀 때 다시 받지 않는다. 리스트에서는 `.front`가 `display: none`이고 그림이 `loading="lazy"`라 표지를 내려받지 않는다.
 - 카드 앞면은 표지 그림(발행본의 `published_cover`)이고, 없으면 첫 문단, 첫 문단도 없으면 글 아이콘이다. 첫 문단은 `content::Document::summary`로 얻는다.
 - 하위가 없는 카테고리의 목록에서는 글마다 카테고리 이름을 보이지 않는다. 모두 같기 때문이다.
-- 목록 위에는 카테고리를 고르는 단추(`nav.chips`)가 있다. 전체 글과 하위가 없는 최상위에서는 최상위 카테고리를, 하위가 있는 가지에서는 그 하위를 보인다. 고를 것이 하나뿐이면 없다. 이름표는 "글 골라 보기"다. 사이드바의 `nav[aria-label="카테고리"]`와 겹치지 않게 하려는 것이다(Playwright의 역할 찾기는 이름 일부만 맞아도 고른다).
+- 목록 위에는 카테고리를 고르는 단추(`nav.chips`)가 있다. 지금 보는 곳의 바로 아래만 보인다. 전체 글에서는 최상위 카테고리를, 하위가 있는 가지에서는 그 하위를 보이고, 하위가 없는 카테고리에는 줄이 없다. 전에는 하위가 없으면 최상위를 모두 보였는데, 왼쪽 메뉴와 같은 것이 되풀이되어 지금 보는 카테고리와 상관없는 이름만 가득했다. 전체 글에서 고를 것이 하나뿐일 때도 없다. 이름표는 "글 골라 보기"다. 사이드바의 `nav[aria-label="카테고리"]`와 겹치지 않게 하려는 것이다(Playwright의 역할 찾기는 이름 일부만 맞아도 고른다).
 - 보기는 리스트가 기본이다. 독자가 바꾸면 `localStorage`의 `artisan-post-view`가 기억한다. 주소에 `?view=`가 있으면 그것이 먼저다. 첫 그림 전에 `html`의 속성을 바꾸므로 리스트가 번쩍이지 않는다. 자바스크립트가 없으면 카테고리 단추, 정렬, 더 보기 링크가 `?view=card`를 이어 간다.
 - 주소는 `?q=`(검색어, 전체 글에만), `?page=`(받을 묶음), `?sort=old`, `?view=card`다. 묶음은 20편이다. `?loaded=N`은 `?page=`의 묶음(없으면 첫 묶음)부터 N번째 묶음까지를 한 번에 그리라는 뜻이고(최대 20묶음), 자바스크립트가 받은 만큼을 `history.replaceState`로 주소에 남긴다. 시작 묶음도 남긴다(`?page=3&loaded=5`). 그래서 중간 묶음으로 들어와 이어 받은 뒤 글을 열었다가 뒤로 와도 서버가 같은 묶음들을 한 번에 그려, 브라우저가 스크롤 위치를 되살린다. `[data-post-list]`의 `data-first`와 `data-loaded`가 그린 첫 묶음과 끝 묶음이다.
 - 무한 스크롤은 `[data-more-zone]`가 화면 아래 300px 안에 들면 `[data-more-link]`의 묶음을 받아 붙인다. 목록용 API는 없다. 자바스크립트가 없으면 "더 보기"가 그냥 링크다. 받다가 실패하면 `data-failed`가 달려 링크가 다시 보인다.
@@ -98,7 +109,7 @@
 글 상세는 목록을 거치지 않고 `/posts/<글 번호>`로 바로 열 수 있는 독립 페이지다. 서버의 `reading`에서 블로그와 글 번호로 `post_detail`을 호출하면 발행본, 공개 카테고리 경로, 렌더링한 본문과 차례, 읽는 시간, 글 끝의 이동 대상을 함께 얻는다. `post_detail`이 `post`, `categories`, `post_end`를 조합하며 HTTP 계층에서 화면에 쓸 경로를 구성한다. 화면은 날짜 표기와 배치, 주소 복사를 맡는다.
 
 - 현재 공개된 마지막 발행본에서 제목, 표지와 본문을 읽는다. 발행본이 속한 카테고리의 현재 경로를 표시한다. 개인 글, 비공개로 전환한 글, 삭제한 글과 없는 번호는 모두 같은 404로 응답한다.
-- [미리보기](posts.md#관리-화면-모듈-설계)는 편집 중인 내용을, 상세는 발행본을 같은 `post_page`에 전달한다. 화면을 공유하되 미리보기를 위해 공개 조회에 편집본을 받는 옵션을 두지 않는다. 미리보기에는 아직 주소가 없는 글이 있으므로 `link_to_copy`가 없으면 링크 복사 단추를 그리지 않는다.
+- [관리 화면의 독자 화면](posts.md#관리-화면-모듈-설계)은 편집 중인 내용을, 상세는 발행본을 같은 `post_page`에 전달한다. 화면을 공유하되 그것을 위해 공개 조회에 편집본을 받는 옵션을 두지 않는다. 독자 화면에는 아직 주소가 없는 글이 있으므로 `link_to_copy`가 없으면 링크 복사 단추를 그리지 않는다.
 - 글 끝에는 해당 카테고리와 하위에서 현재 글을 제외한 최신 공개 글을 최대 4편 보여 준다. 이전·다음은 전체 공개 글의 최초 발행일과 글 번호 순으로 정한다. 같은 글을 카테고리에서 열든 공유 주소로 열든 이어 읽을 글이 같다. 보던 목록으로 돌아가는 동작은 목록의 정렬과 위치를 복원한다.
 
 ## 글 페이지 · 현재 구현
@@ -117,7 +128,7 @@
 - 제목 앞의 `#` 고리(`a[data-anchor]`)는 마우스로 쓰는 것이라 `aria-hidden`이고 Tab으로 가지 않는다. 키보드와 읽기 프로그램은 차례로 간다.
 - 글자가 없는 제목은 HTML에도 내지 않는다(`content::html::render`). 차례에 빈 링크가 생기지 않게 하려는 것이다.
 - 차례는 그 `id`로 가는 링크라 자바스크립트 없이도 간다. 3단계 제목(`h4`)은 차례에 없다. 제목이 둘보다 적으면 차례가 없다.
-- 본문 칸이 1000px 이상이면 차례가 오른쪽(`aside.contents`)에 있다. 창으로는 사이드바를 연 채 1264px, 접으면 1000px부터다. 좁으면 제목 아래에 접힌 차례(`details.contents-fold`)를 둔다. 접는 차례는 제목이 12개를 넘고 1단계 제목이 둘 이상이면 1단계 제목만 보인다(`Contents::folded`). 휴대폰에서 차례가 화면을 다 차지하지 않게 하려는 것이다. 제목을 누르면 다시 접힌다.
+- 본문 칸이 1000px 이상이면 차례가 오른쪽(`aside.contents`)에 있다. 창으로는 사이드바를 연 채 1264px, 접으면 1056px부터다. 좁으면 제목 아래에 접힌 차례(`details.contents-fold`)를 둔다. 접는 차례는 제목이 12개를 넘고 1단계 제목이 둘 이상이면 1단계 제목만 보인다(`Contents::folded`). 휴대폰에서 차례가 화면을 다 차지하지 않게 하려는 것이다. 제목을 누르면 다시 접힌다.
 - 지금 읽는 제목(`aria-current="location"`)은 자바스크립트(`contents`)가 단다. 위쪽 막대 아래, 제목의 `scroll-margin-top`보다 8px 더 내려간 선을 지난 마지막 제목이다. 차례로 가면 제목이 `scroll-margin-top`에 서므로 그 제목이 바로 켜진다. 차례가 길면 켜진 항목이 보이도록 차례 안에서 민다. 글 끝쪽 제목은 페이지가 끝나 그 선까지 못 올라오므로, 맨 아래까지 내렸으면 화면에 보이는 마지막 제목을 켜고, 차례나 `#` 고리로 누른 제목은 휠·터치·키 입력이 올 때까지 그대로 켠다.
 
 ### 글 끝
@@ -177,11 +188,11 @@
 ## 자바스크립트
 
 - 공개 페이지의 자바스크립트는 `apps/server/assets/public.js` 하나다. 손으로 쓰는 파일이라 `apps/server`의 oxlint(`packages/lint`의 규칙)가 주석을 막고, 서버가 `include_str!`로 바이너리에 넣는다. CSS처럼 내용 해시를 붙인 주소(`/assets/public.js?v=<해시>`)로 1년 `immutable`로 낸다. 빌드 단계는 없다.
-- 기능마다 객체 하나(`theme`, `drawer`, `sidebar`, `postView`, `postList`, `writingRecord`, `copying`, `readingBar`, `contents`)를 두고 `features` 배열에 넣는다. `beforePaint()`는 `<head>`에서 스크립트를 읽자마자 돌고, `ready()`는 DOM을 다 읽은 뒤 돈다. 접힌 사이드바가 펼쳐졌다 접히는 깜빡임이 없으려면 첫 그림 전에 `html`에 표시를 달아야 한다. 그래서 스크립트를 `defer` 없이 `<head>`에 둔다. 기능을 더할 때는 객체를 만들어 `features`에 넣는다.
-- 자바스크립트가 하는 일은 속성으로 드러나고 CSS가 그 속성을 본다: `html[data-js]`(스크립트가 돈다), `html[data-theme="light|dark"]`(고른 테마, 아래 "테마"), `html[data-sidebar="closed"]`(넓은 화면에서 접음), `html[data-drawer="open"]`(서랍이 열림), `html[data-post-view="card"]`(목록을 카드로 봄).
+- 기능마다 객체 하나(`studio`, `theme`, `drawer`, `topics`, `sidebar`, `postView`, `postList`, `writingRecord`, `copying`, `readingBar`, `contents`)를 두고 `features` 배열에 넣는다. `beforePaint()`는 `<head>`에서 스크립트를 읽자마자 돌고, `ready()`는 DOM을 다 읽은 뒤 돈다. 접힌 사이드바가 펼쳐졌다 접히는 깜빡임이 없으려면 첫 그림 전에 `html`에 표시를 달아야 한다. 그래서 스크립트를 `defer` 없이 `<head>`에 둔다. 기능을 더할 때는 객체를 만들어 `features`에 넣는다.
+- 자바스크립트가 하는 일은 속성으로 드러나고 CSS가 그 속성을 본다: `html[data-js]`(스크립트가 돈다), `html[data-theme="light|dark"]`(고른 테마, 아래 "테마"), `html[data-sidebar="closed"]`(넓은 화면에서 접음), `html[data-topics="open"]`(접은 줄에서 카테고리를 펼침), `html[data-drawer="open"]`(서랍이 열림), `html[data-post-view="card"]`(목록을 카드로 봄).
 - 서랍을 열면 초점이 서랍으로 가고 뒤쪽(`[data-main]`)은 `inert`가 된다. `Esc`나 바깥을 누르면 닫히고 초점이 메뉴 단추로 돌아온다.
 - 사이드바의 카테고리가 많아 지금 카테고리가 가려지면 보이는 자리로 민다.
-- 사이드바를 접은 것은 브라우저마다 `localStorage`의 `artisan-sidebar`에 둔다. 단축키는 ⌘\ / Ctrl+\다. 테마처럼 뒤로 가기로 돌아온 페이지(bfcache, `pageshow`)에서도 기억한 상태를 다시 건다. 다른 페이지에서 접고 돌아왔을 때 옛 상태가 남지 않게 하려는 것이다.
+- 사이드바를 접은 것은 관리 화면과 함께 브라우저마다 `localStorage`의 `artisan-sidebar`에 둔다. 단축키는 ⌘\ / Ctrl+\다. 테마처럼 뒤로 가기로 돌아온 페이지(bfcache, `pageshow`)에서도 기억한 상태를 다시 건다. 다른 페이지에서 접고 돌아왔을 때 옛 상태가 남지 않게 하려는 것이다.
 
 ### 자바스크립트가 없을 때
 

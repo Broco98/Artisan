@@ -9,7 +9,7 @@
 | Studio · [PostList](posts.md) | 범위, 검색어, 정렬, 페이지 | 편집본 기준 글 요약과 다음 묶음. 전체 목록과 전역 검색의 조회 조건은 독립적이다. |
 | Studio · [PostEditing](posts.md) | 글 ID, 수정 내용, 발행·비공개·삭제 의사 | 현재 글과 저장 상태. 버전 충돌, 발행 전 저장, 실패 후 복구까지 맡는다. |
 | Studio · [Category](posts.md) | 카테고리 ID와 이름 또는 이동할 부모와 위치 | 두 단계 트리, 경로, 글 수, 이동·삭제 결과. 주소에 쓰는 번호는 유지한다. |
-| Studio · [PostPreview](posts.md) | 글 ID와 버튼을 누른 시점의 제목, 표지, 본문, 카테고리 | 저장 전 내용으로 그린 블로그의 글 페이지. 너비 전환은 받은 결과를 재사용한다. |
+| Studio · [SeeAsReader](posts.md) | 지금 화면에 맞는 블로그 주소, 또는 저장 전 내용으로 그린 페이지 | 실제 블로그 페이지를 띄운 독자 화면. 뒤집기, 스크롤과 입력 위치 되돌리기, 블로그 링크 따라가기를 맡는다. |
 | Blog · [PostList](public-pages.md) | 블로그, 전체 또는 카테고리 번호, 정렬, 페이지 | 공개 경로와 글 수, 마지막 발행본 요약. 홈과 전체 글이 같은 조회를 쓴다. |
 | Blog · [PostDetail](public-pages.md) | 블로그와 글 번호 | 발행본, 차례, 같은 카테고리의 다른 글, 전체 발행일 기준 이전·다음 글 또는 404 |
 | [Content](content.md) | 한 버전의 본문 JSON | 검증한 문서에서 요약, 검색 텍스트, 그림 참조, HTML과 차례를 필요한 만큼 얻는다. |
@@ -52,7 +52,9 @@ apps/studio/src/
 │   │       ├── category-chips.tsx
 │   │       └── picked-bar.tsx
 │   └── post-edit/
-│       ├── model/use-post-editing.ts
+│       ├── model/
+│       │   ├── use-post-editing.ts
+│       │   └── use-reader-sight.ts
 │       └── ui/
 │           ├── post-edit-page.tsx
 │           ├── post-editor.tsx
@@ -61,8 +63,9 @@ apps/studio/src/
 │           ├── slash-command.tsx
 │           ├── category-select.tsx
 │           ├── cover-picker.tsx
+│           ├── contents.tsx
 │           ├── publish-window.tsx
-│           └── post-preview.tsx
+│           └── reader-choice.tsx
 ├── features/
 │   ├── manage-categories/
 │   │   ├── model/
@@ -72,14 +75,29 @@ apps/studio/src/
 │   │   ├── lib/drag-category.ts
 │   │   └── ui/
 │   │       ├── category-tree.tsx
+│   │       ├── category-posts.tsx
 │   │       └── category-window.tsx
+│   ├── see-as-reader/
+│   │   ├── model/
+│   │   │   ├── reader.ts
+│   │   │   ├── use-reading.ts
+│   │   │   └── use-follow.ts
+│   │   ├── lib/
+│   │   │   ├── reader-place.ts
+│   │   │   └── watch-reader-page.ts
+│   │   └── ui/
+│   │       ├── lens-bar.tsx
+│   │       ├── reader-frames.tsx
+│   │       └── reader-note.tsx
 │   ├── new-post/ui/new-post.tsx
 │   ├── autosave/
 │   └── image-upload/model/image-uploads.ts
 ├── entities/
 │   ├── post/
 │   │   ├── api/posts.ts
-│   │   └── ui/post-access.tsx
+│   │   └── ui/
+│   │       ├── post-access.tsx
+│   │       └── post-mark.tsx
 │   └── category/api/categories.ts
 └── shared/
     ├── api/types/
@@ -97,8 +115,8 @@ apps/studio/src/
 | --- | --- |
 | [OwnerLayout](../../apps/studio/src/app/layout/owner-layout.tsx) | 사이드바에 `manage-categories`와 `new-post`를 배치한다. 로그인한 모든 화면에서 `⌘ K`나 `Ctrl K`로 검색 창을 연다. 사이드바를 여는 단추는 화면마다 두는 위쪽 막대(`shared/ui/top-bar.tsx`)가 `StudioFrameContext`로 받아 그린다. 본문 위에 떠 있지 않으므로 제목이나 링크를 가리지 않는다. |
 | [PostsPage](../../apps/studio/src/pages/posts/ui/posts-page.tsx)와 [PostSearch](../../apps/studio/src/app/layout/post-search.tsx) | `entities/post`의 `postsQuery`로 같은 `GET /api/posts`를 사용한다. 목록은 주소의 범위와 정렬을 유지하고 검색 창은 별도의 검색어로 전체 글을 조회한다. |
-| [CategoryTree](../../apps/studio/src/features/manage-categories/ui/category-tree.tsx)와 [CategoryWindow](../../apps/studio/src/features/manage-categories/ui/category-window.tsx) | `useCategories`가 생성·변경·삭제 및 이동 후 트리와 목록을 갱신하고, `useCategoryEdits`가 알림과 되돌리기를 더한다. 발행 창의 새 카테고리 단축 동작도 이 모듈을 쓴다. 경로 표시는 목록, 전역 검색, 편집기가 `entities/category`의 `categoryPath`를 함께 쓴다. 두 엔티티는 서로를 가져오지 않는다. |
-| [PostEditPage](../../apps/studio/src/pages/post-edit/ui/post-edit-page.tsx) | [usePostEditing](../../apps/studio/src/pages/post-edit/model/use-post-editing.ts)이 자동 저장, 버전 충돌, 이동 전 저장, 발행과 비공개 전환을 관리한다. 미리보기와 편집기는 한 편집 세션을 쓴다. |
+| [CategoryTree](../../apps/studio/src/features/manage-categories/ui/category-tree.tsx)와 [CategoryWindow](../../apps/studio/src/features/manage-categories/ui/category-window.tsx) | `useCategories`가 생성·변경·삭제 및 이동 후 트리와 목록을 갱신하고, `useCategoryEdits`가 알림과 되돌리기를 더한다. 글의 카테고리를 고르며 새로 만드는 동작도 이 모듈을 쓴다. 경로 표시는 목록, 전역 검색, 편집기가 `entities/category`의 `categoryPath`를 함께 쓴다. 두 엔티티는 서로를 가져오지 않는다. |
+| [PostEditPage](../../apps/studio/src/pages/post-edit/ui/post-edit-page.tsx) | [usePostEditing](../../apps/studio/src/pages/post-edit/model/use-post-editing.ts)이 자동 저장, 버전 충돌, 이동 전 저장, 발행과 비공개 전환을 관리한다. `useReaderSight`가 그 편집 세션의 지금 내용으로 독자 화면을 정한다. |
 | [CoverPicker](../../apps/studio/src/pages/post-edit/ui/cover-picker.tsx) | 본문 그림을 참조하거나 `GET /api/posts/covers`에서 받은 기본 표지를 선택한다. 새 파일은 본문과 같은 `image-upload`의 `uploadImage`로 보낸다. |
 
 알림은 [notice.tsx](../../apps/studio/src/shared/ui/notice.tsx)의 `useNotice`로 띄운다. 창이 열려 있으면 창 밖은 누를 수 없으므로, 되돌리기가 필요한 창은 `NoticePlace`를 두어 알림을 창 안으로 옮긴다. 되돌릴 수 없는 일은 [ask-dialog.tsx](../../apps/studio/src/shared/ui/ask-dialog.tsx)로 묻는다. 브라우저의 `confirm`은 쓰지 않는다.
@@ -145,11 +163,11 @@ flowchart LR
 ### 순환을 피하는 세 지점
 
 1. **관리용 카테고리 검색**은 `categories → posts` 방향을 지킨다. `posts/store.rs`에서 같은 블로그의 카테고리와 부모 행을 조인해 경로를 검색한다. 카테고리 변경 직후에도 새 이름으로 검색할 수 있고 `posts → categories` 호출이 생기지 않는다. 관리용 글 수는 편집본으로, 독자용 글 수는 `reading`에서 공개 발행본으로 집계한다.
-2. **독자 미리보기**는 `reading`이 주인 전용 라우트(`reading::owner_router`)로 맡는다. 공개 글 페이지를 그리는 것이 `reading`이고 `posts`는 `reading`을 부를 수 없기 때문이다. 관리 화면이 보낸 내용을 발행본 모양으로 바꿔 공개 글과 같은 `post_page`에 넘긴다. 공개 조회(`published_by_number`)는 그대로 발행본만 읽으므로 편집본이 공개 주소로 나갈 길이 없다.
+2. **주인이 보는 독자 화면의 글**은 `reading`이 주인 전용 라우트(`reading::owner_router`)로 맡는다. 공개 글 페이지를 그리는 것이 `reading`이고 `posts`는 `reading`을 부를 수 없기 때문이다. 관리 화면이 보낸 내용을 발행본 모양으로 바꿔 공개 글과 같은 `post_page`에 넘긴다. 공개 조회(`published_by_number`)는 그대로 발행본만 읽으므로 편집본이 공개 주소로 나갈 길이 없다.
 3. **그림 열람**을 위해 `content`와 `images`는 [ImageFile](../../apps/server/src/image_file.rs) 값만 공유한다. `posts`가 두 모듈의 결과를 조합한다. `images`는 공개 발행본과 프로필의 사용 기록을 자체 쿼리로 확인한다. Rust 의존 검사에는 SQL의 테이블 참조가 포함되지 않는다.
 
 ## 기존 데이터와 검증
 
 [마이그레이션](../../apps/server/migrations/20261218120000_writing.sql)은 기존 카테고리 번호순으로 표시 순서를 초기화하고 글의 본문 검색 텍스트를 채운다. 편집본과 발행본 각각에서 첫 본문 그림을 기존 글의 표지로 옮긴다. 독자 검색에 쓰는 발행본의 검색 텍스트는 [다음 마이그레이션](../../apps/server/migrations/20261225200000_published_search_text.sql)이 채운다. 이후 표지는 본문과 독립적으로 선택하며 표지만 바꾼 경우도 변경으로 센다.
 
-[서버 테스트](../../apps/server/tests)에서 조회 범위, 발행 조건, 표지 공개 여부와 이동 규칙을 확인한다. [Studio 통합 시나리오](../../apps/studio/e2e/artisan.spec.ts)는 사이드바에서 하위 카테고리를 만들고 글을 작성해 미리보기, 발행, 재편집, 검색을 거치는 흐름을 다룬다. [검사 안내](../agents/checks.md)에 따라 `scripts/check.sh`로 실행한다.
+[서버 테스트](../../apps/server/tests)에서 조회 범위, 발행 조건, 표지 공개 여부와 이동 규칙을 확인한다. [Studio 통합 시나리오](../../apps/studio/e2e/artisan.spec.ts)는 사이드바에서 하위 카테고리를 만들고 글을 작성해 독자 화면 확인, 발행, 재편집, 검색을 거치는 흐름을 다룬다. [검사 안내](../agents/checks.md)에 따라 `scripts/check.sh`로 실행한다.
