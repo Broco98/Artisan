@@ -15,9 +15,13 @@
 .edit-scroll {
   flex: 1;
   min-height: 0;
-  padding: var(--space-2) var(--space-4);
+  padding: var(--space-2) var(--space-4) 64px;
   overflow-y: auto;
   scrollbar-width: thin;
+}
+
+.edit-list > li:last-child {
+  scroll-margin-bottom: 64px;
 }
 
 .edit-none {
@@ -115,6 +119,14 @@
   height: 17px;
 }
 
+.edit-actions .remove {
+  color: var(--color-danger);
+}
+
+.edit-actions .remove:hover {
+  background: var(--color-danger-soft);
+}
+
 .edit-form {
   display: grid;
   grid-column: 3 / -1;
@@ -137,43 +149,33 @@
   border-color: var(--color-danger);
 }
 
-.edit-form p,
-.add-line p {
+.edit-form p {
   grid-column: 1 / -1;
   padding: 2px var(--space-2);
   color: var(--color-danger);
   font: var(--type-caption);
 }
 
-.edit-form input::placeholder,
-.add-line input::placeholder {
+.edit-form input::placeholder {
   color: var(--color-text-soft);
   opacity: 1;
 }
 
-.add-line {
+.edit-foot {
   display: grid;
-  grid-template-columns: 24px minmax(0, 1fr) auto;
   align-items: center;
   flex: none;
-  gap: 0 var(--space-2);
+  min-height: 68px;
   padding: var(--space-2) var(--space-5);
   border-top: 1px solid var(--color-line);
 }
 
-.add-line > .lucide {
-  color: var(--color-text-soft);
+.edit-foot .edit-form {
+  padding: 0;
 }
 
-.add-line input {
+.edit-foot > button {
   width: 100%;
-  height: var(--control);
-  outline: 0;
-  font: 500 16px/1.5 var(--font-sans);
-}
-
-.add-line:not(:focus-within) button {
-  visibility: hidden;
 }
 
 @media (max-width: 959px) {
@@ -223,7 +225,7 @@
     margin-left: 18px;
   }
 
-  .add-line {
+  .edit-foot {
     padding-inline: var(--space-4);
   }
 }

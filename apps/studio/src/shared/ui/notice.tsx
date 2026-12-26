@@ -3,8 +3,7 @@ import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 import './notice.css'
 
-const READING_MS = 4000
-const DECIDING_MS = 7000
+const SHOWN_MS = 4000
 
 interface Notice {
   words: string
@@ -38,7 +37,7 @@ export function NoticeProvider({ children }: { children: ReactNode }) {
   }, [])
   useEffect(() => {
     if (!notice || held) return
-    const timer = setTimeout(() => setNotice(null), notice.undo ? DECIDING_MS : READING_MS)
+    const timer = setTimeout(() => setNotice(null), SHOWN_MS)
     return () => clearTimeout(timer)
   }, [notice, held])
   const notices = useMemo(() => ({ say, moveInto }), [say])
@@ -48,7 +47,7 @@ export function NoticeProvider({ children }: { children: ReactNode }) {
       {createPortal(
         <div
           aria-live="polite"
-          onPointerEnter={() => setHeld(true)}
+          onPointerMove={() => setHeld(true)}
           onPointerLeave={() => setHeld(false)}
           onFocus={() => setHeld(true)}
           onBlur={() => setHeld(false)}

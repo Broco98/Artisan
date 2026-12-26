@@ -24,6 +24,10 @@ test('휴대폰의 카테고리 편집 창에서 만들고, 넣고, 이름을 �
   const button = (name: string) => editor.getByRole('button', { name, exact: true })
   const names = editor.locator('.edit-list .name')
   const newName = editor.getByLabel(ko.categories.newLabel)
+  const add = button(ko.categories.new)
+  await expect(add.or(newName)).toBeVisible()
+  if (await add.isVisible()) await add.click()
+  await expect(newName).toBeFocused()
   for (const name of ['개발', '디자인']) {
     await newName.fill(name)
     await newName.press('Enter')
@@ -34,6 +38,7 @@ test('휴대폰의 카테고리 편집 창에서 만들고, 넣고, 이름을 �
   await expect(editor.getByRole('alert')).toHaveText(ko.categories.takenAtRoot)
 
   await button('개발에 하위 카테고리 추가').click()
+  await expect(newName).toHaveCount(0)
   for (const name of ['Rust', 'TypeScript']) {
     await editor.getByLabel(ko.categories.childName).fill(name)
     await page.keyboard.press('Enter')
@@ -65,6 +70,32 @@ test('휴대폰의 카테고리 편집 창에서 만들고, 넣고, 이름을 �
   await expect(names.filter({ hasText: 'TypeScript' })).toHaveCount(0)
   await page.reload()
   await expect((await openEditor(page)).locator('.edit-list .name')).toContainText(['개발', 'Rust', '디자인'])
+})
+
+test('새 카테고리 단추는 이름 칸으로 바뀌고, 알림은 커서가 그 자리에 있어도 저절로 사라진다', async ({
+  browser,
+  baseURL,
+}) => {
+  const computer = await browser.newContext({ ...devices['Desktop Chrome'], baseURL })
+  const page = await computer.newPage()
+  await logIn(page)
+  await page.getByRole('button', { name: ko.categories.edit }).click()
+  const editor = page.getByRole('dialog', { name: ko.categories.edit })
+  const add = editor.getByRole('button', { name: ko.categories.new, exact: true })
+  const name = editor.getByLabel(ko.categories.newLabel)
+  await expect(add.or(name)).toBeVisible()
+  if (await add.isVisible()) await add.click()
+  const box = (await editor.boundingBox())!
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height - 90)
+  await name.fill('잠깐 보일 알림')
+  await name.press('Enter')
+  const toast = editor.locator('.toast')
+  await expect(toast).toBeVisible()
+  await expect(name).toHaveValue('')
+  await expect(toast).toHaveCount(0, { timeout: 6_000 })
+  await name.press('Escape')
+  await expect(add).toBeFocused()
+  await computer.close()
 })
 
 test('카테고리 편집 창의 손잡이에서 화살표로 순서와 상위 카테고리를 바꾼다', async ({ page }) => {
