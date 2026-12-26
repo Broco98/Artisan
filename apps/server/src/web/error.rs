@@ -19,6 +19,8 @@ fn status(code: ErrorCode) -> StatusCode {
         ErrorCode::ImageTooLarge => StatusCode::PAYLOAD_TOO_LARGE,
         ErrorCode::ImageTypeNotAllowed => StatusCode::UNSUPPORTED_MEDIA_TYPE,
         ErrorCode::TooManyAttempts => StatusCode::TOO_MANY_REQUESTS,
+        ErrorCode::WrongPassword => StatusCode::FORBIDDEN,
+        ErrorCode::SetupLinkInvalid => StatusCode::GONE,
         ErrorCode::Internal => StatusCode::INTERNAL_SERVER_ERROR,
     }
 }

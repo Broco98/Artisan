@@ -1,5 +1,5 @@
 import { queryOptions } from '@tanstack/react-query'
-import { api, type LoginRequest, type Me } from '@/shared/api'
+import { api, isUnauthorized, type LoginRequest, type Me } from '@/shared/api'
 
 export const meQuery = queryOptions({
   queryKey: ['me'],
@@ -10,11 +10,15 @@ export const meQuery = queryOptions({
 
 export function logIn(password: string): Promise<Me> {
   const body: LoginRequest = { password }
-  return api<Me>('POST', '/api/session', body)
+  return api<Me>('POST', '/api/session', body, { sessionMayBeOver: true })
 }
 
-export function logOut(): Promise<void> {
-  return api<void>('DELETE', '/api/session')
+export async function logOut(): Promise<void> {
+  try {
+    await api<void>('DELETE', '/api/session', undefined, { sessionMayBeOver: true })
+  } catch (error) {
+    if (!isUnauthorized(error)) throw error
+  }
 }
 
 export function logOutEverywhere(): Promise<void> {

@@ -34,7 +34,11 @@ import { TagInput } from './tag-input'
 
 const route = getRouteApi('/owner/cards/$cardId')
 
-const alwaysRefetchOnOpen = { refetchOnMount: 'always', refetchOnWindowFocus: false } as const
+const refetchOnlyOnOpen = {
+  refetchOnMount: 'always',
+  refetchOnWindowFocus: false,
+  refetchOnReconnect: false,
+} as const
 
 export function CardEditPage() {
   const { cardId } = route.useParams()
@@ -59,7 +63,7 @@ export function CardEditPage() {
 
 function ExistingCard({ id }: { id: string }) {
   const { t } = useTranslation()
-  const card = useQuery({ ...cardQuery(id), ...alwaysRefetchOnOpen })
+  const card = useQuery({ ...cardQuery(id), ...refetchOnlyOnOpen })
 
   if (card.isError) {
     return (

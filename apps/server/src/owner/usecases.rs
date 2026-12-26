@@ -1,12 +1,11 @@
 use std::net::IpAddr;
 
-use anyhow::Context;
-use sqlx::PgPool;
+use sqlx::{PgExecutor, PgPool};
 use uuid::Uuid;
 
 use super::{
-    domain::{self, LoginAttempts, Session},
-    store,
+    domain::{self, LoginAttempts, NewPassword, OwnerAccount, PasswordTooShort, Session},
+    store::{self, NewSession},
 };
 use crate::{
     blog::{self, BlogProfile},
@@ -22,24 +21,37 @@ pub enum OwnerError {
     NoOwner,
     #[error("비밀번호가 맞지 않는다")]
     WrongPassword,
+    #[error("비밀번호는 {min}자 이상이어야 한다", min = domain::MIN_PASSWORD_CHARACTERS)]
+    PasswordTooShort,
+    #[error("비밀번호 설정 링크가 만료됐거나 이미 쓰였거나 새 링크로 바뀌었다")]
+    SetupLinkInvalid,
     #[error("비밀번호 해시: {0}")]
     Password(String),
     #[error(transparent)]
     Storage(#[from] sqlx::Error),
 }
 
-async fn hash_password(password: &str) -> Result<String, OwnerError> {
-    let password = password.to_owned();
+impl From<PasswordTooShort> for OwnerError {
+    fn from(_: PasswordTooShort) -> Self {
+        Self::PasswordTooShort
+    }
+}
+
+async fn hash_password(password: NewPassword) -> Result<String, OwnerError> {
     tokio::task::spawn_blocking(move || {
-        domain::hash_password(&password).map_err(|e| OwnerError::Password(e.to_string()))
+        password
+            .hash()
+            .map_err(|e| OwnerError::Password(e.to_string()))
     })
     .await
     .map_err(|e| OwnerError::Password(e.to_string()))?
 }
 
-async fn password_matches(password: &str, phc: &str) -> Result<bool, OwnerError> {
+async fn password_matches(password: &str, owner: &OwnerAccount) -> Result<bool, OwnerError> {
+    let Some(phc) = owner.password_hash.clone() else {
+        return Ok(false);
+    };
     let password = password.to_owned();
-    let phc = phc.to_owned();
     tokio::task::spawn_blocking(move || domain::password_matches(&password, &phc))
         .await
         .map_err(|e| OwnerError::Password(e.to_string()))
@@ -49,49 +61,138 @@ pub async fn prepare_blog(
     pool: &PgPool,
     clock: &dyn Clock,
     profile: &BlogProfile,
-    owner_password: &str,
 ) -> Result<BlogId, OwnerError> {
     if let Some(blog) = blog::first(pool).await? {
         blog::set_profile(pool, blog, profile).await?;
-        set_owner_password(pool, blog, owner_password).await?;
         return Ok(blog);
     }
-    create_blog(pool, clock, profile, owner_password).await
-}
-
-async fn set_owner_password(
-    pool: &PgPool,
-    blog: BlogId,
-    owner_password: &str,
-) -> Result<(), OwnerError> {
-    let owner = store::owner_of_blog(pool, blog)
-        .await?
-        .ok_or(OwnerError::NoOwner)?;
-    if password_matches(owner_password, &owner.password_hash).await? {
-        return Ok(());
-    }
-    let password_hash = hash_password(owner_password).await?;
-    let mut tx = pool.begin().await?;
-    store::set_password_hash(&mut *tx, blog, &password_hash).await?;
-    store::delete_all_sessions(&mut *tx, blog).await?;
-    tx.commit().await?;
-    tracing::info!("주인 비밀번호가 바뀌어 모든 기기를 로그아웃했다");
-    Ok(())
+    let (blog, _) = create_blog(pool, clock, profile).await?;
+    Ok(blog)
 }
 
 async fn create_blog(
     pool: &PgPool,
     clock: &dyn Clock,
     profile: &BlogProfile,
-    owner_password: &str,
-) -> Result<BlogId, OwnerError> {
-    let password_hash = hash_password(owner_password).await?;
+) -> Result<(BlogId, OwnerAccount), OwnerError> {
     let now = clock.now();
     let mut tx = pool.begin().await?;
     let blog = blog::insert(&mut *tx, profile, now).await?;
-    store::insert_owner(&mut *tx, blog, &password_hash, now).await?;
+    let owner = store::insert_owner(&mut *tx, blog, now).await?;
     tx.commit().await?;
-    Ok(blog)
+    Ok((blog, owner))
+}
+
+async fn owner_of(pool: &PgPool, blog: BlogId) -> Result<OwnerAccount, OwnerError> {
+    store::owner_of_blog(pool, blog)
+        .await?
+        .ok_or(OwnerError::NoOwner)
+}
+
+pub async fn password_is_registered(pool: &PgPool, blog: BlogId) -> Result<bool, OwnerError> {
+    Ok(owner_of(pool, blog).await?.password_hash.is_some())
+}
+
+pub async fn issue_password_setup(
+    pool: &PgPool,
+    clock: &dyn Clock,
+    blog: BlogId,
+) -> Result<String, OwnerError> {
+    let owner = owner_of(pool, blog).await?;
+    let code = domain::new_secret();
+    store::put_password_setup(
+        pool,
+        blog,
+        owner.id,
+        &domain::secret_hash(&code),
+        domain::password_setup_expiry(clock.now()),
+    )
+    .await?;
+    Ok(code)
+}
+
+pub async fn check_password_setup(
+    pool: &PgPool,
+    clock: &dyn Clock,
+    blog: BlogId,
+    code: &str,
+) -> Result<(), OwnerError> {
+    if store::password_setup_is_open(pool, blog, &domain::secret_hash(code), clock.now()).await? {
+        Ok(())
+    } else {
+        Err(OwnerError::SetupLinkInvalid)
+    }
+}
+
+pub async fn register_password(
+    pool: &PgPool,
+    clock: &dyn Clock,
+    blog: BlogId,
+    code: &str,
+    password: &str,
+) -> Result<String, OwnerError> {
+    check_password_setup(pool, clock, blog, code).await?;
+    let password_hash = hash_password(NewPassword::parse(password)?).await?;
+    let mut tx = pool.begin().await?;
+    if !store::use_password_setup(&mut *tx, blog, &domain::secret_hash(code), clock.now()).await? {
+        return Err(OwnerError::SetupLinkInvalid);
+    }
+    store::set_password_hash(&mut *tx, blog, &password_hash).await?;
+    store::delete_all_sessions(&mut *tx, blog).await?;
+    let owner = store::owner_of_blog(&mut *tx, blog)
+        .await?
+        .ok_or(OwnerError::NoOwner)?;
+    let token = start_session(&mut *tx, clock, blog, &owner).await?;
+    tx.commit().await?;
+    tracing::info!("링크로 비밀번호를 정했다. 다른 기기는 모두 로그아웃했다");
+    Ok(token)
+}
+
+pub struct PasswordChange<'a> {
+    pub current: &'a str,
+    pub new: &'a str,
+}
+
+pub async fn change_password(
+    pool: &PgPool,
+    clock: &dyn Clock,
+    attempts: &LoginAttempts,
+    ip: IpAddr,
+    blog: BlogId,
+    this_session: Uuid,
+    change: PasswordChange<'_>,
+) -> Result<(), OwnerError> {
+    let new_password = NewPassword::parse(change.new)?;
+    let owner = verify_password(pool, clock, attempts, ip, blog, change.current).await?;
+    let new_hash = hash_password(new_password).await?;
+    let current_hash = owner.password_hash.ok_or(OwnerError::WrongPassword)?;
+    let mut tx = pool.begin().await?;
+    if !store::replace_password_hash(&mut *tx, blog, &current_hash, &new_hash).await? {
+        return Err(OwnerError::WrongPassword);
+    }
+    store::delete_other_sessions(&mut *tx, blog, this_session).await?;
+    tx.commit().await?;
+    tracing::info!("비밀번호를 바꿨다. 다른 기기는 모두 로그아웃했다");
+    Ok(())
+}
+
+async fn verify_password(
+    pool: &PgPool,
+    clock: &dyn Clock,
+    attempts: &LoginAttempts,
+    ip: IpAddr,
+    blog: BlogId,
+    password: &str,
+) -> Result<OwnerAccount, OwnerError> {
+    let attempt = attempts
+        .begin(ip, clock.now())
+        .map_err(|_| OwnerError::LoginBlocked)?;
+    let owner = owner_of(pool, blog).await?;
+    if !password_matches(password, &owner).await? {
+        attempt.failed(clock.now());
+        return Err(OwnerError::WrongPassword);
+    }
+    Ok(owner)
 }
 
 pub async fn log_in(
@@ -102,37 +203,34 @@ pub async fn log_in(
     blog: BlogId,
     password: &str,
 ) -> Result<String, OwnerError> {
-    let attempt = attempts
-        .begin(ip, clock.now())
-        .map_err(|_| OwnerError::LoginBlocked)?;
-    let owner = store::owner_of_blog(pool, blog)
-        .await?
-        .ok_or(OwnerError::NoOwner)?;
-    if !password_matches(password, &owner.password_hash).await? {
-        attempt.failed(clock.now());
-        return Err(OwnerError::WrongPassword);
-    }
-    Ok(start_session(pool, clock, blog, owner.id).await?)
+    let owner = verify_password(pool, clock, attempts, ip, blog, password).await?;
+    start_session(pool, clock, blog, &owner).await
 }
 
 async fn start_session(
-    pool: &PgPool,
+    db: impl PgExecutor<'_>,
     clock: &dyn Clock,
     blog: BlogId,
-    owner_id: Uuid,
-) -> sqlx::Result<String> {
-    let token = hex::encode(rand::random::<[u8; 32]>());
+    owner: &OwnerAccount,
+) -> Result<String, OwnerError> {
+    let token = domain::new_secret();
     let now = clock.now();
-    store::insert_session(
-        pool,
+    let started = store::insert_session_while_password_is(
+        db,
         blog,
-        owner_id,
-        &domain::token_hash(&token),
-        now,
-        domain::session_expiry(now),
+        owner,
+        NewSession {
+            token_hash: &domain::secret_hash(&token),
+            created_at: now,
+            expires_at: domain::session_expiry(now),
+        },
     )
     .await?;
-    Ok(token)
+    if started {
+        Ok(token)
+    } else {
+        Err(OwnerError::WrongPassword)
+    }
 }
 
 pub struct ActiveSession {
@@ -146,7 +244,7 @@ pub async fn session_of_token(
     token: &str,
 ) -> sqlx::Result<Option<ActiveSession>> {
     let now = clock.now();
-    let Some(session) = store::session_by_token(pool, &domain::token_hash(token), now).await?
+    let Some(session) = store::session_by_token(pool, &domain::secret_hash(token), now).await?
     else {
         return Ok(None);
     };
@@ -170,10 +268,6 @@ pub async fn another_blog_owner_session(
     clock: &dyn Clock,
     profile: &BlogProfile,
 ) -> anyhow::Result<String> {
-    let unused_password = hex::encode(rand::random::<[u8; 16]>());
-    let blog = create_blog(pool, clock, profile, &unused_password).await?;
-    let owner = store::owner_of_blog(pool, blog)
-        .await?
-        .context("방금 만든 블로그의 주인")?;
-    Ok(start_session(pool, clock, blog, owner.id).await?)
+    let (blog, owner) = create_blog(pool, clock, profile).await?;
+    Ok(start_session(pool, clock, blog, &owner).await?)
 }

@@ -46,7 +46,7 @@
     font-size: 14px;
     white-space: nowrap;
   }
-  button:hover {
+  button:hover:where(:not([data-slot])) {
     background: #2b3f2e0d;
   }
   button:focus-visible,
@@ -1383,6 +1383,9 @@
     }
     .stage.closed .collectionTools {
       padding-left: 27px;
+    }
+    .stage.closed > main:not(.listing, .editing) {
+      padding-top: 56px;
     }
     .expand {
       top: 17px !important;

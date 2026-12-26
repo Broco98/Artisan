@@ -1,12 +1,16 @@
+mod support;
+
 use std::{
     fs,
     net::TcpListener,
     path::Path,
-    process::{Child, Command, Stdio},
+    process::{Child, Command},
     time::{Duration, Instant},
 };
 
+use sha2::{Digest, Sha256};
 use sqlx::PgPool;
+use support::Harness;
 use url::Url;
 
 const ARTISAN: &str = env!("CARGO_BIN_EXE_artisan");
@@ -32,7 +36,7 @@ fn 읽지_못하는_줄이_있는_env면_그_줄을_알리고_뜨지_않는다()
     let dir = tempfile::tempdir().unwrap();
     fs::write(
         dir.path().join(".env"),
-        "# 주인 비밀번호\n\nARTISAN_PASSWORD=새 비밀번호\nARTISAN_BLOG_NAME=\"내 블로그\"\n",
+        "# DB 비밀번호가 든 주소\n\nDATABASE_URL=숨길 값\nARTISAN_BLOG_NAME=\"내 블로그\"\n",
     )
     .unwrap();
 
@@ -41,12 +45,8 @@ fn 읽지_못하는_줄이_있는_env면_그_줄을_알리고_뜨지_않는다()
     assert!(!output.status.success());
     let stderr = String::from_utf8_lossy(&output.stderr);
     assert!(stderr.contains(".env 3번째 줄"), "{stderr}");
-    assert!(stderr.contains("ARTISAN_PASSWORD"), "{stderr}");
-    assert!(
-        !stderr.contains("새 비밀번호"),
-        "값은 보이지 않는다: {stderr}"
-    );
-    assert!(!stderr.contains("DATABASE_URL"), "{stderr}");
+    assert!(stderr.contains("(DATABASE_URL)"), "{stderr}");
+    assert!(!stderr.contains("숨길 값"), "값은 보이지 않는다: {stderr}");
 }
 
 #[test]
@@ -86,29 +86,105 @@ fn 사이드바_링크가_웹_주소가_아니면_어느_설정인지와_받는_
     }
 }
 
+fn database_url(pool: &PgPool) -> String {
+    let mut url = Url::parse(&std::env::var("DATABASE_URL").unwrap()).unwrap();
+    url.set_path(pool.connect_options().get_database().unwrap());
+    url.into()
+}
+
+fn setup_code_in(output: &str) -> String {
+    output
+        .lines()
+        .find_map(|line| line.strip_prefix("http://localhost:3000/admin/setup#code="))
+        .unwrap_or_else(|| panic!("링크만 있는 줄이 있다: {output}"))
+        .to_owned()
+}
+
 #[sqlx::test]
-async fn 예시_설정을_그대로_복사하면_서버가_뜬다(pool: PgPool) {
+async fn 예시_설정을_그대로_복사하면_서버가_뜨고_로그를_꺼도_비밀번호를_정할_링크를_보여_준다(
+    pool: PgPool,
+) {
     let dir = tempfile::tempdir().unwrap();
     fs::copy(ENV_EXAMPLE, dir.path().join(".env")).unwrap();
-    let mut database_url = Url::parse(&std::env::var("DATABASE_URL").unwrap()).unwrap();
-    database_url.set_path(pool.connect_options().get_database().unwrap());
     let port = free_port();
-    let log = fs::File::create(dir.path().join("artisan.log")).unwrap();
+    let stdout = dir.path().join("stdout.log");
+    let stderr = dir.path().join("stderr.log");
     let mut server = Running(
         artisan_in(dir.path())
-            .env("DATABASE_URL", database_url.as_str())
+            .env("DATABASE_URL", database_url(&pool))
             .env("ARTISAN_LISTEN", format!("127.0.0.1:{port}"))
-            .stdout(Stdio::null())
-            .stderr(log)
+            .env("RUST_LOG", "off")
+            .stdout(fs::File::create(&stdout).unwrap())
+            .stderr(fs::File::create(&stderr).unwrap())
             .spawn()
             .unwrap(),
     );
 
-    let home = wait_for_home(&mut server, port, &dir.path().join("artisan.log")).await;
+    let home = wait_for_home(&mut server, port, &stderr).await;
 
     assert!(home.contains("내 블로그"), "{home}");
     assert!(home.contains("생각을 모으고 글을 씁니다"), "{home}");
     assert!(home.contains("배운 것을 정리합니다"), "{home}");
+    let code = setup_code_in(&fs::read_to_string(&stdout).unwrap());
+    assert_eq!(code.len(), 64, "256비트 코드를 16진수로 쓴다");
+}
+
+#[sqlx::test]
+async fn reset_password_명령은_서버가_도는_동안_쓸_수_있는_링크를_보여_준다(
+    pool: PgPool,
+) {
+    let h = Harness::new(pool).await;
+    let dir = tempfile::tempdir().unwrap();
+
+    let output = artisan_in(dir.path())
+        .arg("reset-password")
+        .env("DATABASE_URL", database_url(&h.pool))
+        .output()
+        .unwrap();
+
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let link: (Vec<u8>,) = sqlx::query_as("SELECT code_hash FROM password_setups")
+        .fetch_one(&h.pool)
+        .await
+        .unwrap();
+    let code = setup_code_in(&String::from_utf8_lossy(&output.stdout));
+    assert_eq!(link.0, Sha256::digest(code.as_bytes()).to_vec());
+}
+
+#[sqlx::test]
+async fn 블로그가_없는데_reset_password를_부르면_서버를_먼저_띄우라고_알린다(
+    pool: PgPool,
+) {
+    let dir = tempfile::tempdir().unwrap();
+
+    let output = artisan_in(dir.path())
+        .arg("reset-password")
+        .env("DATABASE_URL", database_url(&pool))
+        .output()
+        .unwrap();
+
+    assert!(!output.status.success());
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(stderr.contains("서버를 한 번 띄운 뒤"), "{stderr}");
+}
+
+#[test]
+fn 모르는_명령이면_쓰는_법을_알리고_서버를_띄우지_않는다() {
+    let dir = tempfile::tempdir().unwrap();
+
+    let output = artisan_in(dir.path())
+        .arg("reset-pasword")
+        .output()
+        .unwrap();
+
+    assert!(!output.status.success());
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(stderr.contains("reset-password"), "{stderr}");
+    assert!(!stderr.contains("DATABASE_URL"), "{stderr}");
 }
 
 fn free_port() -> u16 {

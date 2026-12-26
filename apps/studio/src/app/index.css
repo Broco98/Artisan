@@ -5,3 +5,9 @@
 @import "@artisan/styles/fonts.css";
 @import "@artisan/styles/post-body.css";
 @import "@artisan/styles/code-highlight.css";
+
+:root {
+  --primary: #007d6a;
+  --primary-foreground: #fff;
+  --ring: #659584;
+}

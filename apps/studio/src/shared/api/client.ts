@@ -19,6 +19,13 @@ type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
 
 export interface ApiOptions {
   keepalive?: boolean
+  sessionMayBeOver?: boolean
+}
+
+let onSessionEnd = () => {}
+
+export function whenSessionEnds(listener: () => void) {
+  onSessionEnd = listener
 }
 
 const CSRF_GUARD_HEADER = 'X-Artisan'
@@ -54,6 +61,7 @@ export async function api<T>(
     keepalive,
   })
   if (!res.ok) {
+    if (res.status === 401 && !options.sessionMayBeOver) onSessionEnd()
     const data = (await res.json().catch(() => null)) as ErrorBody | null
     throw new ApiError(
       data?.error.code ?? 'internal',

@@ -31,12 +31,16 @@ import { PostEditor } from './post-editor'
 
 const route = getRouteApi('/owner/posts/$postId')
 
-const alwaysRefetchOnOpen = { refetchOnMount: 'always', refetchOnWindowFocus: false } as const
+const refetchOnlyOnOpen = {
+  refetchOnMount: 'always',
+  refetchOnWindowFocus: false,
+  refetchOnReconnect: false,
+} as const
 
 export function PostEditPage() {
   const { t } = useTranslation()
   const { postId } = route.useParams()
-  const post = useQuery({ ...postQuery(postId), ...alwaysRefetchOnOpen })
+  const post = useQuery({ ...postQuery(postId), ...refetchOnlyOnOpen })
 
   if (post.isError) {
     return (
