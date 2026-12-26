@@ -31,10 +31,10 @@ async function publishMany(page: Page, label: string, count: number) {
   }
 }
 
-const items = (page: Page) => page.locator('[data-post-list] > li')
+const items = (page: Page) => page.locator('[data-post-list] .post-item')
 
 async function total(page: Page): Promise<number> {
-  return Number(await page.locator('main .sec-h .n').first().innerText())
+  return Number(await page.locator('main .list-head .count').innerText())
 }
 
 async function scrollToEnd(page: Page) {
@@ -61,30 +61,14 @@ test('전체 글은 끝까지 스크롤하면 20편씩 붙고, 다 받으면 모
   await expect(page.getByText(`${all}편을 모두 봤어요`)).toBeVisible()
 })
 
-test('홈의 글쓰기 기록을 펼치면 늦게 도착한 글이 기록을 밀지 않고 닫으면 이어서 읽는다', async ({ page }) => {
-  await publishMany(page, '기록과 이어 읽기', 21)
-  let release!: () => void
-  const held = new Promise<void>((resolve) => {
-    release = resolve
-  })
-  await page.route(/\/\?page=2$/, async (route) => {
-    await held
-    await route.continue()
-  })
-  await page.goto('/')
-  const count = await total(page)
-  const busy = page.locator('[data-more-busy]')
-  const toggle = page.locator('details.record-fold summary')
+test('이어 붙은 글은 같은 해의 묶음에 들어가고, 앞 글과 같은 날이면 날짜를 되풀이하지 않는다', async ({ page }) => {
+  await publishMany(page, '해로 묶기', POSTS)
+  await page.goto('/posts')
   await scrollToEnd(page)
-  await expect(busy).toBeVisible()
-  await toggle.click()
-  await page.locator('[data-record-scroll]').scrollIntoViewIfNeeded()
-  release()
-  await expect(busy).toBeHidden()
-  await expect(items(page)).toHaveCount(20)
-  await expect(page.locator('.record-cells i').last()).toBeInViewport()
-  await toggle.click()
-  await expect(items(page)).toHaveCount(Math.min(count, 40))
+  await expect(items(page)).toHaveCount(40)
+
+  await expect(page.locator('[data-post-list] .year')).toHaveCount(1)
+  await expect(page.locator('[data-post-list] .starts-day')).toHaveCount(1)
 })
 
 test('정렬을 바꾸면 첫 20편부터 다시 보이고, 보기만 바꾸면 받은 글이 그대로다', async ({ page }) => {
@@ -92,21 +76,40 @@ test('정렬을 바꾸면 첫 20편부터 다시 보이고, 보기만 바꾸면 
   await page.goto('/posts')
   await scrollToEnd(page)
   await expect(items(page)).toHaveCount(40)
-  const firstTitle = await page.locator('[data-post-list] > li .card').first().innerText()
+  const firstTitle = await items(page).first().getByRole('heading').innerText()
+  const front = items(page).first().locator('.front')
+  await expect(front).toBeHidden()
 
-  await page.getByRole('switch', { name: '목록으로 보기' }).click()
-  await expect(page).toHaveURL(/view=list/)
-  await expect(page.locator('[data-post-list]')).toHaveAttribute('data-view', 'list')
+  await page.getByRole('link', { name: '카드로 보기' }).click()
+  await expect(page).toHaveURL(/view=card/)
+  await expect(page.getByRole('link', { name: '카드로 보기' })).toHaveAttribute('aria-current', 'true')
   await expect(items(page)).toHaveCount(40)
-  await expect(page.locator('[data-post-list] > li .row').first()).toBeVisible()
-  await expect(page.locator('[data-post-list] > li .card').first()).toBeHidden()
+  await expect(front).toBeVisible()
 
   await page.getByRole('link', { name: '최신순' }).click()
   await expect(page).toHaveURL(/sort=old/)
-  await expect(page).toHaveURL(/view=list/)
+  await expect(page).toHaveURL(/view=card/)
   await expect(items(page)).toHaveCount(20)
   await expect(page.getByRole('link', { name: '오래된순' })).toBeVisible()
-  expect(await page.locator('[data-post-list] > li .card').first().innerText()).not.toBe(firstTitle)
+  expect(await items(page).first().getByRole('heading').innerText()).not.toBe(firstTitle)
+})
+
+test('고른 보기는 다른 목록으로 가도 이어지고, 주소에 적힌 보기가 먼저다', async ({ page }) => {
+  await publishMany(page, '보기 기억', 1)
+  await page.goto('/posts')
+  const html = page.locator('html')
+  await page.getByRole('link', { name: '카드로 보기' }).click()
+
+  await page.goto('/posts')
+  await expect(html).toHaveAttribute('data-post-view', 'card')
+  await expect(page.getByRole('link', { name: '카드로 보기' })).toHaveAttribute('aria-current', 'true')
+  await page.goto('/posts?view=list')
+  await expect(html).toHaveAttribute('data-post-view', 'list')
+
+  await page.goto('/posts')
+  await page.getByRole('link', { name: '리스트로 보기' }).click()
+  await page.goto('/posts')
+  await expect(html).toHaveAttribute('data-post-view', 'list')
 })
 
 test('글을 열었다가 뒤로 가면 받은 글과 스크롤 위치가 그대로다', async ({ page }) => {
@@ -114,12 +117,12 @@ test('글을 열었다가 뒤로 가면 받은 글과 스크롤 위치가 그대
   await page.goto('/posts')
   await scrollToEnd(page)
   await expect(items(page)).toHaveCount(40)
-  const target = items(page).nth(35)
+  const target = items(page).nth(20)
   await target.scrollIntoViewIfNeeded()
   const before = await page.evaluate(() => window.scrollY)
-  const href = await target.locator('.card').getAttribute('href')
+  const href = await target.getByRole('link').getAttribute('href')
 
-  await target.locator('.card').click()
+  await target.getByRole('link').click()
   await expect(page).toHaveURL(href ?? '')
   await page.goBack()
 
@@ -133,21 +136,21 @@ test('중간 묶음으로 들어와 이어 받은 뒤 글을 열었다가 뒤로
   await publishMany(page, '중간부터 뒤로 가기', POSTS)
   await page.goto('/posts?page=2')
   await expect(items(page)).toHaveCount(20)
-  const firstHref = await items(page).first().locator('.card').getAttribute('href')
+  const firstHref = await items(page).first().getByRole('link').getAttribute('href')
   await scrollToEnd(page)
   await expect(items(page)).toHaveCount(40)
   await expect(page).toHaveURL(/\/posts\?page=2&loaded=3$/)
-  const target = items(page).nth(35)
+  const target = items(page).nth(20)
   await target.scrollIntoViewIfNeeded()
   const before = await page.evaluate(() => window.scrollY)
-  const href = await target.locator('.card').getAttribute('href')
+  const href = await target.getByRole('link').getAttribute('href')
 
-  await target.locator('.card').click()
+  await target.getByRole('link').click()
   await expect(page).toHaveURL(href ?? '')
   await page.goBack()
 
   await expect(items(page)).toHaveCount(40)
-  await expect(items(page).first().locator('.card')).toHaveAttribute('href', firstHref ?? '')
+  await expect(items(page).first().getByRole('link')).toHaveAttribute('href', firstHref ?? '')
   await expect.poll(() => page.evaluate((expected) => Math.abs(window.scrollY - expected), before)).toBeLessThan(8)
 })
 
@@ -164,14 +167,63 @@ test('자바스크립트를 끈 브라우저에서는 더 보기로 다음 20편
   await expect(items(reader)).toHaveCount(20)
   await reader.getByRole('link', { name: '최신순' }).click()
   await expect(reader).toHaveURL(/sort=old/)
-  await reader.getByRole('switch', { name: '목록으로 보기' }).click()
-  await expect(reader).toHaveURL(/sort=old&view=list/)
-  await expect(reader.locator('[data-post-list]')).toHaveAttribute('data-view', 'list')
+  await reader.getByRole('link', { name: '카드로 보기' }).click()
+  await expect(reader).toHaveURL(/sort=old&view=card/)
+  await expect(reader.locator('html')).toHaveAttribute('data-post-view', 'card')
 
   await reader.getByRole('link', { name: '더 보기' }).click()
 
-  await expect(reader).toHaveURL(/page=2&sort=old&view=list/)
+  await expect(reader).toHaveURL(/page=2&sort=old&view=card/)
   await expect(items(reader).first()).toBeVisible()
-  await expect(reader.locator('[data-post-list]')).toHaveAttribute('data-view', 'list')
+  await expect(reader.locator('html')).toHaveAttribute('data-post-view', 'card')
+  await noScript.close()
+})
+
+test('검색한 글도 스크롤하면 이어 붙고, 카드 보기와 정렬을 바꾸거나 다시 검색해도 이어진다', async ({ page }) => {
+  await publishMany(page, '찾을 낱말', 25)
+  await publishMany(page, '다른 것', 1)
+  await page.goto('/posts')
+  const search = page.getByRole('searchbox', { name: '글 검색' })
+  await search.fill('찾을 본문')
+  await search.press('Enter')
+
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('검색 결과')
+  await expect(search).toHaveValue('찾을 본문')
+  expect(await total(page)).toBe(25)
+  await scrollToEnd(page)
+  await expect(items(page)).toHaveCount(25)
+  await expect(page.getByText('25편을 모두 봤어요')).toBeVisible()
+  expect(new URL(page.url()).searchParams.get('q')).toBe('찾을 본문')
+  await page.reload()
+  await expect(items(page)).toHaveCount(25)
+
+  await page.getByRole('link', { name: '카드로 보기' }).click()
+  await page.getByRole('link', { name: '최신순' }).click()
+  await expect(items(page).first().getByRole('heading')).toHaveText('찾을 낱말 1')
+  await search.fill('찾을 낱말 25')
+  await search.press('Enter')
+  await expect(items(page).first().getByRole('heading')).toHaveText('찾을 낱말 25')
+  await expect(page).toHaveURL(/sort=old&view=card/)
+
+  await page.getByRole('link', { name: '검색 지우기' }).click()
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('전체 글')
+  await expect(search).toHaveValue('')
+  await expect(page).toHaveURL(/\/posts\?sort=old&view=card$/)
+})
+
+test('자바스크립트를 끈 휴대폰에서도 검색하고, 맞는 글이 없으면 없다고 알린다', async ({ page, browser, baseURL }) => {
+  await publishMany(page, '스크립트 없이 검색', 1)
+  const noScript = await browser.newContext({ ...devices['Pixel 7'], baseURL, javaScriptEnabled: false })
+  const reader = await noScript.newPage()
+  await reader.goto('/posts')
+  const search = reader.getByRole('searchbox', { name: '글 검색' })
+
+  await search.fill('스크립트 없이 검색')
+  await search.press('Enter')
+  await expect(items(reader)).toHaveCount(1)
+  await search.fill('어디에도 없는 낱말')
+  await search.press('Enter')
+
+  await expect(reader.getByText('‘어디에도 없는 낱말’에 맞는 글이 없어요.')).toBeVisible()
   await noScript.close()
 })

@@ -17,9 +17,9 @@ use crate::{
 pub const PAGE_SIZE: u32 = 20;
 pub const MAX_LOADED_PAGES: u32 = 20;
 pub const RECENT_POSTS: i64 = 3;
-
-pub const COVER_COLORS: usize = 6;
+pub const HOME_POSTS: i64 = 5;
 pub const OTHER_POSTS_IN_CATEGORY: i64 = 4;
+pub const MAX_SEARCH_CHARS: usize = 100;
 
 pub struct PublishedSummary {
     pub number: i64,
@@ -34,7 +34,6 @@ pub struct PublishedCard {
     pub body: Value,
     pub published_on: NaiveDate,
     pub category_name: String,
-    pub category_number: i64,
 }
 
 pub struct PublishedVersion {
@@ -73,7 +72,7 @@ impl PageRange {
         let first = first.max(1);
         let last = loaded
             .unwrap_or(first)
-            .clamp(first, first + MAX_LOADED_PAGES - 1);
+            .clamp(first, first.saturating_add(MAX_LOADED_PAGES - 1));
         Self { first, last }
     }
 
@@ -87,12 +86,39 @@ impl PageRange {
     }
 }
 
+pub struct SearchWords(Vec<String>);
+
+impl SearchWords {
+    pub fn new(typed: &str) -> Option<Self> {
+        let kept: String = typed
+            .trim()
+            .chars()
+            .map(|c| if c.is_control() { ' ' } else { c })
+            .take(MAX_SEARCH_CHARS)
+            .collect();
+        let words: Vec<String> = kept.split_whitespace().map(str::to_owned).collect();
+        (!words.is_empty()).then_some(Self(words))
+    }
+
+    pub fn as_slice(&self) -> &[String] {
+        &self.0
+    }
+
+    pub fn text(&self) -> String {
+        self.0.join(" ")
+    }
+}
+
+pub struct SearchResults {
+    pub page: PostCardPage,
+    pub total: i64,
+}
+
 pub struct ReaderCategory {
     pub id: Uuid,
     pub number: i64,
     pub name: String,
     pub post_count: i64,
-    pub cover_color: usize,
     pub children: Vec<ReaderCategory>,
 }
 
@@ -101,22 +127,15 @@ pub fn reader_categories(
     public_counts: &HashMap<Uuid, i64>,
 ) -> Vec<ReaderCategory> {
     tree.into_iter()
-        .filter_map(|node| {
-            let color = (node.category.number - 1) as usize % COVER_COLORS;
-            reader_category(node, public_counts, color)
-        })
+        .filter_map(|node| reader_category(node, public_counts))
         .collect()
 }
 
-fn reader_category(
-    node: CategoryNode,
-    counts: &HashMap<Uuid, i64>,
-    cover_color: usize,
-) -> Option<ReaderCategory> {
+fn reader_category(node: CategoryNode, counts: &HashMap<Uuid, i64>) -> Option<ReaderCategory> {
     let children: Vec<ReaderCategory> = node
         .children
         .into_iter()
-        .filter_map(|child| reader_category(child, counts, cover_color))
+        .filter_map(|child| reader_category(child, counts))
         .collect();
     let own = counts.get(&node.category.id).copied().unwrap_or(0);
     let post_count = own + children.iter().map(|c| c.post_count).sum::<i64>();
@@ -125,7 +144,6 @@ fn reader_category(
         number: node.category.number,
         name: node.category.name,
         post_count,
-        cover_color,
         children,
     })
 }
@@ -158,19 +176,13 @@ pub fn category_path(categories: &[ReaderCategory], number: i64) -> Vec<&ReaderC
     Vec::new()
 }
 
-pub struct Cover {
-    pub image_url: Option<String>,
-    pub color: usize,
-}
-
 pub struct PostCard {
     pub number: i64,
     pub title: String,
     pub excerpt: String,
     pub category_name: String,
     pub published_on: NaiveDate,
-    pub reading_minutes: u32,
-    pub cover: Cover,
+    pub cover: Option<String>,
 }
 
 pub struct PostCardPage {
@@ -185,42 +197,30 @@ pub struct UnreadablePublishedBody {
     pub error: ContentError,
 }
 
-pub fn post_card(
-    card: PublishedCard,
-    categories: &[ReaderCategory],
-) -> Result<PostCard, UnreadablePublishedBody> {
+pub fn post_card(card: PublishedCard) -> Result<PostCard, UnreadablePublishedBody> {
     let document = content::parse(&card.body).map_err(|error| UnreadablePublishedBody {
         number: card.number,
         error,
     })?;
-    let color = find_category(categories, card.category_number).map_or(0, |c| c.cover_color);
-    let (excerpt, reading_minutes) = document.summary();
+    let (excerpt, _) = document.summary();
     Ok(PostCard {
         number: card.number,
         title: card.title,
         excerpt,
         category_name: card.category_name,
         published_on: card.published_on,
-        reading_minutes,
-        cover: Cover {
-            image_url: card.cover,
-            color,
-        },
+        cover: card.cover,
     })
 }
 
 pub fn card_page(
     mut cards: Vec<PublishedCard>,
-    categories: &[ReaderCategory],
     range: &PageRange,
 ) -> Result<PostCardPage, UnreadablePublishedBody> {
     let shown = usize::try_from(range.shown_posts()).unwrap_or(usize::MAX);
     let has_more = cards.len() > shown;
     cards.truncate(shown);
-    let cards = cards
-        .into_iter()
-        .map(|card| post_card(card, categories))
-        .collect::<Result<_, _>>()?;
+    let cards = cards.into_iter().map(post_card).collect::<Result<_, _>>()?;
     Ok(PostCardPage { cards, has_more })
 }
 
@@ -266,7 +266,8 @@ pub struct PostEnd {
 
 const YEAR_DAYS: u64 = 365;
 const WRITING_LEVEL_STARTS: [i64; 3] = [300, 1_500, 5_000];
-const PUBLISHED_DAY_LEVEL: u8 = 3;
+const PUBLISHED_DAY_LEVEL: u8 = 1;
+pub const DAYS_IN_WEEK: usize = 7;
 const WEEK: Days = Days::new(7);
 
 pub struct BlogInfo {
@@ -280,8 +281,16 @@ pub struct BlogInfo {
 
 pub struct WritingRecordYear {
     pub days: Vec<RecordDay>,
+    pub weeks: Vec<RecordWeek>,
     pub writing_days: usize,
     pub published_posts: usize,
+}
+
+pub struct RecordWeek {
+    pub first_day: NaiveDate,
+    pub last_day: NaiveDate,
+    pub published_posts: usize,
+    pub total_posts: usize,
 }
 
 pub struct RecordDay {
@@ -354,7 +363,7 @@ pub fn blog_info_and_writing_record(
     for post in posts {
         *published_on_day.entry(post.published_on).or_default() += 1;
     }
-    let days = first_drawn
+    let days: Vec<RecordDay> = first_drawn
         .iter_days()
         .take_while(|date| *date <= today)
         .map(|date| RecordDay {
@@ -363,6 +372,11 @@ pub fn blog_info_and_writing_record(
             published_posts: published_on_day.get(&date).copied().unwrap_or(0),
         })
         .collect();
+    let posts_before = posts
+        .iter()
+        .filter(|p| p.published_on < first_drawn)
+        .count();
+    let weeks = record_weeks(&days, posts_before);
     let publishing_weeks: BTreeSet<NaiveDate> =
         posts.iter().map(|p| week_of(p.published_on)).collect();
     let info = BlogInfo {
@@ -378,10 +392,27 @@ pub fn blog_info_and_writing_record(
     };
     let record = WritingRecordYear {
         days,
+        weeks,
         writing_days,
         published_posts: posts.iter().filter(|p| in_year(&p.published_on)).count(),
     };
     (info, record)
+}
+
+fn record_weeks(days: &[RecordDay], posts_before: usize) -> Vec<RecordWeek> {
+    let mut total_posts = posts_before;
+    days.chunks(DAYS_IN_WEEK)
+        .map(|week| {
+            let published_posts = week.iter().map(|day| day.published_posts).sum();
+            total_posts += published_posts;
+            RecordWeek {
+                first_day: week[0].date,
+                last_day: week[week.len() - 1].date,
+                published_posts,
+                total_posts,
+            }
+        })
+        .collect()
 }
 
 fn week_of(date: NaiveDate) -> NaiveDate {

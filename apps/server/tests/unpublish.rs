@@ -110,7 +110,7 @@ async fn 비공개_글을_다시_발행하면_그때의_글이_같은_글_주소
     let page = reply.page();
     assert_eq!(page.texts("h1"), ["고친 제목"]);
     assert_eq!(
-        page.attrs("main .v-meta > time", "datetime"),
+        page.attrs("main .post-meta > time", "datetime"),
         ["2026-12-04"]
     );
     assert!(

@@ -239,7 +239,7 @@ async fn 다시_발행하면_발행본만_바뀌고_글_번호와_발행일은_�
     assert_eq!(page.texts("h1"), ["고친 제목"]);
     assert!(page.source.contains("<p>고친 본문</p>"), "{}", page.source);
     assert_eq!(
-        page.attrs("main .v-meta > time", "datetime"),
+        page.attrs("main .post-meta > time", "datetime"),
         ["2026-12-04"]
     );
 }

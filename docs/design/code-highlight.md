@@ -29,25 +29,24 @@
 
 | 종류 | 클래스 | 변수 | 밝은 | 어두운 | 쓰임 |
 | --- | --- | --- | --- | --- | --- |
-| 키워드 | `hl-keyword` | `--hl-keyword` | `#cf222e` | `#ff7b72` | `fn`, `let`, `pub`, `if`, `self`, 낱말 연산자(`and`, `typeof`, `AS`) |
-| 문자열 | `hl-string` | `--hl-string` | `#0a3069` | `#a5d6ff` | 문자열, 문자, 정규식, 마크다운 인라인 코드 |
-| 주석 | `hl-comment` | `--hl-comment` | `#59636e` | `#8b949e` | 주석(기울임) |
-| 함수·매크로 | `hl-function` | `--hl-function` | `#8250df` | `#d2a8ff` | 함수 이름, `println!` |
-| 타입 | `hl-type` | `--hl-type` | `#953800` | `#ffa657` | `String`, 클래스, 트레잇 |
-| 변수 | `hl-variable` | `--hl-variable` | `#0550ae` | `#79c0ff` | 셸 `$HOME`, 형식 자리표시 `{}`·`%d`, Ruby `@x`, CSS `--x` |
-| 숫자 | `hl-number` | `--hl-number` | `#0550ae` | `#79c0ff` | 숫자(CSS 단위 포함) |
-| 상수 | `hl-constant` | `--hl-constant` | `#0550ae` | `#79c0ff` | `true`, `null`, 대문자 상수, Ruby 심볼 |
-| 속성 | `hl-property` | `--hl-property` | `#0550ae` | `#79c0ff` | JSON·YAML·TOML 키, CSS 속성과 선택자, HTML 속성 |
-| 태그 | `hl-tag` | `--hl-tag` | `#116329` | `#7ee787` | HTML 태그 이름, CSS 태그 선택자 |
-| 메타 | `hl-meta` | `--hl-meta` | `#0550ae` | `#79c0ff` | `#[derive]`, `@Override`, `#include` 줄, 디프 머리 |
-| 제목 | `hl-heading` | `--hl-heading` | `#0550ae` | `#79c0ff` | 마크다운 제목, TOML `[표]`(굵게) |
-| 더한 줄 | `hl-inserted` | `--hl-inserted` | `#116329` | `#aff5b4` | 디프 `+` 줄 |
-| 뺀 줄 | `hl-deleted` | `--hl-deleted` | `#82071e` | `#ffdcd7` | 디프 `-` 줄 |
+| 키워드 | `hl-keyword` | `--hl-keyword` | `#8f4650` | `#dda6ab` | `fn`, `let`, `pub`, `if`, `self`, 낱말 연산자(`and`, `typeof`, `AS`) |
+| 문자열 | `hl-string` | `--hl-string` | `#38695a` | `#a3cdbd` | 문자열, 문자, 정규식, 마크다운 인라인 코드 |
+| 주석 | `hl-comment` | `--hl-comment` | `#696964` | `#a6a6a0` | 주석(기울임) |
+| 함수·매크로 | `hl-function` | `--hl-function` | `#6a5893` | `#c3b6e2` | 함수 이름, `println!` |
+| 타입 | `hl-type` | `--hl-type` | `#855530` | `#d9b795` | `String`, 클래스, 트레잇 |
+| 변수 | `hl-variable` | `--hl-variable` | `#416589` | `#a8c4e2` | 셸 `$HOME`, 형식 자리표시 `{}`·`%d`, Ruby `@x`, CSS `--x` |
+| 숫자 | `hl-number` | `--hl-number` | `#416589` | `#a8c4e2` | 숫자(CSS 단위 포함) |
+| 상수 | `hl-constant` | `--hl-constant` | `#416589` | `#a8c4e2` | `true`, `null`, 대문자 상수, Ruby 심볼 |
+| 속성 | `hl-property` | `--hl-property` | `#416589` | `#a8c4e2` | JSON·YAML·TOML 키, CSS 속성과 선택자, HTML 속성 |
+| 태그 | `hl-tag` | `--hl-tag` | `#38695a` | `#a3cdbd` | HTML 태그 이름, CSS 태그 선택자 |
+| 메타 | `hl-meta` | `--hl-meta` | `#416589` | `#a8c4e2` | `#[derive]`, `@Override`, `#include` 줄, 디프 머리 |
+| 제목 | `hl-heading` | `--hl-heading` | `#416589` | `#a8c4e2` | 마크다운 제목, TOML `[표]`(굵게) |
+| 더한 줄 | `hl-inserted` | `--hl-inserted` | `#38695a` | `#a3cdbd` | 디프 `+` 줄 |
+| 뺀 줄 | `hl-deleted` | `--hl-deleted` | `#8f4650` | `#dda6ab` | 디프 `-` 줄 |
 
-- 시안의 `.hl-*` 여섯 가지(키워드, 문자열, 주석, `built_in`, 타입, 변수)는 값을 그대로 따랐다. 시안의 `.hl-built_in`(함수·매크로)은 뜻대로 `hl-function`이라 부른다.
-- 시안에 없는 종류는 시안과 같은 GitHub Primer 색 체계(prettylights)에서 골랐다(조율 결정 6): 숫자·상수·속성·메타·제목은 Primer의 constant, 태그는 entity-tag, 더한 줄·뺀 줄은 markup-inserted·markup-deleted 글자색. 어두운 제목은 Primer 값(`#1f6feb`)이 코드 바탕에서 4.07:1이라 constant 값을 썼다.
-- 밝은 테마 주석은 시안 `#6e7781`(코드 바탕 위 4.25:1) 대신 Primer의 더 진한 `#59636e`다(결정 6).
-- 대비(코드 바탕 밝은 `#f7f7f8`, 글쓰기 화면 `#f5f5f5`, 어두운 `#111113`)는 모두 4.5:1을 넘는다. 가장 낮은 것은 밝은 함수색 4.71(글쓰기 화면 4.63), 밝은 키워드 5.00(4.91)이다.
+- 색은 여섯 가지(키워드, 문자열, 주석, 함수, 타입, 변수)다. 나머지 종류는 뜻이 가까운 변수를 그대로 가리킨다. 처음에는 GitHub Primer의 색을 썼는데, 무채색에 가까운 화면에서 코드만 튀어 2026-12-25에 채도를 낮췄다([글 페이지 시안](../../prototypes/blog-post/README.md)).
+- 더한 줄과 뺀 줄은 문자열, 키워드와 색이 같다. 디프에서는 줄 머리의 `+`, `-`가 뜻을 먼저 알린다.
+- 대비는 모두 4.5:1을 넘는다. 가장 낮은 값은 공개 페이지의 밝은 코드 바탕(`#f9f9f8`)에서 5.24, 글쓰기 화면(`#f5f5f5`)에서 5.06, 어두운 바탕(`#202020`)에서 6.66다.
 
 ## 이름을 같은 색 변수에 잇는 법
 

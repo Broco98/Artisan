@@ -145,24 +145,37 @@ test('넓은 화면에서 다른 화면이 사이드바를 접은 뒤 브라우�
   await wide.close()
 })
 
-test('글 페이지 맨 위에서는 위쪽 막대에 경로가 없고, 스크롤해 제목이 가려지면 경로가 나타난다', async ({ page }) => {
-  const shelf = await shelfWithPost(page, '경로')
-  await page.goto(`/posts/${shelf.postNumber}`)
-  const crumbs = page.getByRole('navigation', { name: '경로' })
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText(shelf.title)
-  await expect(crumbs).toBeHidden()
+test('휴대폰에서 메뉴를 열면 초점이 메뉴로 가고 뒤쪽은 막히며, Esc로 닫으면 메뉴 단추로 돌아온다', async ({ page }) => {
+  await shelfWithPost(page, '서랍 초점')
+  await page.goto('/')
+  const menu = page.getByRole('button', { name: '메뉴' })
+  const main = page.locator('[data-main]')
 
-  await page.evaluate(() => window.scrollTo(0, 600))
-  await expect(crumbs).toBeVisible()
-  await expect(crumbs.getByRole('link', { name: shelf.parent })).toHaveAttribute(
-    'href',
-    `/categories/${shelf.parentNumber}`,
-  )
-  await expect(crumbs.getByRole('link', { name: shelf.child })).toBeVisible()
-  await expect(crumbs).toContainText(shelf.title)
+  await menu.click()
+  await expect(page.getByRole('button', { name: '사이드바 접기' })).toBeFocused()
+  await expect(main).toHaveAttribute('inert')
 
-  await page.evaluate(() => window.scrollTo(0, 0))
-  await expect(crumbs).toBeHidden()
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('navigation', { name: '카테고리' })).toBeHidden()
+  await expect(main).not.toHaveAttribute('inert')
+  await expect(menu).toBeFocused()
+})
+
+test('넓은 화면에서 위쪽 막대는 사이드바를 접었을 때만 있고 블로그 이름으로 홈에 간다', async ({ page, browser, baseURL }) => {
+  const shelf = await shelfWithPost(page, '위쪽 막대')
+  const wide = await browser.newContext({ baseURL, viewport: { width: 1280, height: 800 } })
+  const reader = await wide.newPage()
+  await reader.goto(`/posts/${shelf.postNumber}`)
+  const bar = reader.locator('[data-top-bar]')
+  await expect(bar).toBeHidden()
+
+  await reader.getByRole('button', { name: '사이드바 접기' }).click()
+  await expect(bar).toBeVisible()
+  await expect(reader.getByRole('button', { name: '사이드바 펼치기' })).toBeFocused()
+
+  await bar.getByRole('link', { name: E2E.blogName }).click()
+  await expect(reader).toHaveURL('/')
+  await wide.close()
 })
 
 test('공개 페이지의 글자는 Pretendard로, 코드는 JetBrains Mono로 그린다', async ({ page }) => {

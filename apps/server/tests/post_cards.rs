@@ -60,44 +60,30 @@ fn 글자(count: usize) -> String {
     "가".repeat(count)
 }
 
-fn 점으로_나눈_줄(line: &str) -> String {
-    line.replace('·', " · ")
-        .split_whitespace()
-        .collect::<Vec<_>>()
-        .join(" ")
-}
-
-fn 카드_아래_줄(page: &Page) -> Vec<String> {
-    page.texts("main .card .m")
-        .iter()
-        .map(|line| 점으로_나눈_줄(line))
-        .collect()
-}
-
 #[sqlx::test]
 async fn 읽는_시간은_500자까지_1분이고_501자부터_2분이다(pool: PgPool) {
     let h = Harness::new(pool).await;
     let owner = h.log_in().await;
     let category = 카테고리(&h, &owner, "개발").await;
-    공개_글(&h, &owner, "오백", 본문(vec![문단(&글자(500))]), &category).await;
-    공개_글(
-        &h,
-        &owner,
-        "오백일",
-        본문(vec![문단(&글자(501))]),
-        &category,
-    )
-    .await;
-    공개_글(&h, &owner, "천", 본문(vec![문단(&글자(1000))]), &category).await;
-    공개_글(&h, &owner, "천일", 본문(vec![문단(&글자(1001))]), &category).await;
 
-    let page = h.get("/posts?sort=old").await.page();
-
-    let minutes: Vec<String> = 카드_아래_줄(&page)
-        .into_iter()
-        .map(|line| line.rsplit(" · ").next().unwrap().to_owned())
-        .collect();
-    assert_eq!(minutes, ["1분", "2분", "2분", "3분"]);
+    for (index, (count, expected)) in [
+        (500, "1분 읽기"),
+        (501, "2분 읽기"),
+        (1_000, "2분 읽기"),
+        (1_001, "3분 읽기"),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        공개_글(&h, &owner, "글", 본문(vec![문단(&글자(count))]), &category).await;
+        let page = h.get(&format!("/posts/{}", index + 1)).await.page();
+        assert!(
+            page.texts("main .post-meta > span")
+                .contains(&expected.to_owned()),
+            "{count}자: {}",
+            page.source
+        );
+    }
 }
 
 #[sqlx::test]
@@ -123,24 +109,17 @@ async fn 직접_지정한_그림만_표지로_보인다(pool: PgPool) {
     );
     let page = h.get("/posts?sort=old").await.page();
 
-    assert_eq!(page.texts("main .card .cover:not(.img) .cv-cat"), ["사진"]);
     assert_eq!(
-        page.texts("main .card .cover:not(.img) .cv-title"),
-        ["글자만"]
+        page.attrs("main .post-item .front img", "src"),
+        [first["url"].as_str().unwrap()]
     );
-    assert_eq!(page.texts("main .card h3"), ["그림 글"]);
-    let covers = page.attrs("main .card .cover.img", "style");
-    assert_eq!(covers.len(), 1);
-    assert!(
-        covers[0].contains(first["url"].as_str().unwrap()),
-        "{covers:?}"
-    );
-    assert_eq!(page.attrs("main .row .cover.img", "style"), covers);
-    assert_eq!(page.attrs("main .row.nocover", "href"), ["/posts/1"]);
+    assert_eq!(page.texts("main .post-item .glimpse"), ["그림이 없는 글"]);
 }
 
 #[sqlx::test]
-async fn 카드와_목록의_한_줄은_본문_첫_문단의_앞부분을_보인다(pool: PgPool) {
+async fn 표지가_없는_글은_본문_첫_문단을_보이고_글자가_없으면_아이콘을_보인다(
+    pool: PgPool,
+) {
     let h = Harness::new(pool).await;
     let owner = h.log_in().await;
     let category = 카테고리(&h, &owner, "개발").await;
@@ -153,67 +132,64 @@ async fn 카드와_목록의_한_줄은_본문_첫_문단의_앞부분을_보인
         &category,
     )
     .await;
+    공개_글(&h, &owner, "그림뿐", 본문(vec![그림(&image)]), &category).await;
 
-    let page = h.get("/posts").await.page();
+    let page = h.get("/posts?sort=old").await.page();
 
-    assert_eq!(page.texts("main .card p"), ["첫 문단입니다"]);
-    assert_eq!(page.texts("main .row-intro"), ["첫 문단입니다"]);
+    assert_eq!(page.texts("main .post-item .glimpse"), ["첫 문단입니다"]);
+    assert_eq!(page.texts("main .post-item .front > svg").len(), 1);
+}
+
+fn 글의_줄(page: &Page) -> Vec<String> {
+    page.texts("main .post-item a")
+        .iter()
+        .map(|line| line.split_whitespace().collect::<Vec<_>>().join(" "))
+        .collect()
 }
 
 #[sqlx::test]
-async fn 카드_아래_줄은_카테고리_발행일_읽는_시간이고_올해가_아니면_연도를_쓴다(
+async fn 목록은_글을_발행한_해로_묶고_달과_날이_바뀐_글을_표시한다(
     pool: PgPool,
 ) {
     let h = Harness::new(pool).await;
     let owner = h.log_in().await;
     let category = 카테고리(&h, &owner, "회고").await;
-    공개_글(&h, &owner, "작년 글", 본문(vec![문단("본문")]), &category).await;
-    h.clock.advance(TimeDelta::days(40));
+    for title in ["작년 첫 글", "같은 날 글"] {
+        공개_글(&h, &owner, title, 본문(vec![문단("본문")]), &category).await;
+    }
+    h.clock.advance(TimeDelta::days(1));
+    공개_글(
+        &h,
+        &owner,
+        "다음 날 글",
+        본문(vec![문단("본문")]),
+        &category,
+    )
+    .await;
+    h.clock.advance(TimeDelta::days(39));
     let owner = h.log_in().await;
     공개_글(&h, &owner, "올해 글", 본문(vec![문단("본문")]), &category).await;
 
     let page = h.get("/posts?sort=old").await.page();
 
+    assert_eq!(page.texts("main .year h2"), ["2026년", "2027년"]);
+    assert_eq!(page.attrs("main .year", "data-year"), ["2026", "2027"]);
     assert_eq!(
-        카드_아래_줄(&page),
-        ["회고 · 2026년 12월 4일 · 1분", "회고 · 1월 13일 · 1분"]
+        글의_줄(&page),
+        [
+            "12월 4일 작년 첫 글 회고 본문",
+            "12월 4일 같은 날 글 회고 본문",
+            "12월 5일 다음 날 글 회고 본문",
+            "1월 13일 올해 글 회고 본문",
+        ]
     );
     assert_eq!(
-        page.texts("main .row-meta")
-            .iter()
-            .map(|line| 점으로_나눈_줄(line))
-            .collect::<Vec<_>>(),
-        ["회고 · 2026년 12월 4일 · 1분", "회고 · 1월 13일 · 1분"]
+        page.attrs("main .post-item", "class"),
+        [
+            "post-item starts-month starts-day",
+            "post-item",
+            "post-item starts-day",
+            "post-item starts-month starts-day",
+        ]
     );
-}
-
-#[sqlx::test]
-async fn 글자_표지의_색은_상위_카테고리를_번호_순으로_돌려_쓰고_하위는_상위를_따른다(
-    pool: PgPool,
-) {
-    let h = Harness::new(pool).await;
-    let owner = h.log_in().await;
-    let mut tops = Vec::new();
-    for n in 1..=7 {
-        tops.push(카테고리(&h, &owner, &format!("분류 {n}")).await);
-    }
-    let child = 하위_카테고리(&h, &owner, "하위", &tops[1]).await;
-    for (n, top) in tops.iter().enumerate() {
-        공개_글(
-            &h,
-            &owner,
-            &format!("글 {n}"),
-            본문(vec![문단("본문")]),
-            top,
-        )
-        .await;
-    }
-    공개_글(&h, &owner, "하위 글", 본문(vec![문단("본문")]), &child).await;
-
-    let page = h.get("/posts?sort=old").await.page();
-
-    let classes = page.attrs("main .card .cover", "class");
-    let color = |class: &str| class.rsplit("cover-color-").next().unwrap().to_owned();
-    let colors: Vec<String> = classes.iter().map(|c| color(c)).collect();
-    assert_eq!(colors, ["0", "1", "2", "3", "4", "5", "0", "1"]);
 }

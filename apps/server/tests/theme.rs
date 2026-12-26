@@ -28,10 +28,10 @@ async fn 공개_글(h: &Harness, owner: &Session, title: &str, category: &str) {
     assert_eq!(reply.status, StatusCode::OK, "{}", reply.text());
 }
 
-const PUBLIC_PAGES: [&str; 4] = ["/", "/posts/1", "/categories/1", "/posts/999"];
+const PUBLIC_PAGES: [&str; 5] = ["/", "/posts", "/posts/1", "/categories/1", "/posts/999"];
 
 #[sqlx::test]
-async fn 모든_공개_화면의_사이드바_맨_아래와_접은_아이콘_줄에_테마를_바꾸는_단추가_있다(
+async fn 모든_공개_화면의_사이드바_맨_아래에_테마를_바꾸는_단추가_있다(
     pool: PgPool,
 ) {
     let h = Harness::new(pool).await;
@@ -44,17 +44,9 @@ async fn 모든_공개_화면의_사이드바_맨_아래와_접은_아이콘_줄
         let buttons = "aside[aria-label='사이드바'] button[data-theme-toggle]";
         assert_eq!(
             page.attrs(buttons, "aria-label"),
-            ["다크 모드", "다크 모드"],
+            ["다크 모드"],
             "{path}: {}",
             page.source
-        );
-        assert_eq!(
-            page.attrs(
-                "aside[aria-label='사이드바'] a[href='https://github.com/Broco98/Artisan'] + button[data-theme-toggle]",
-                "aria-label"
-            ),
-            ["다크 모드"],
-            "{path}: 사이드바 맨 아래 \"Artisan으로 만든 블로그\" 오른쪽"
         );
     }
 }

@@ -1,6 +1,6 @@
 {
   const root = document.documentElement
-  const narrowScreen = window.matchMedia('(max-width: 860px)')
+  const narrowScreen = window.matchMedia('(max-width: 959px)')
 
   const browserMemory = {
     read(key) {
@@ -71,18 +71,27 @@
     open() {
       root.dataset.drawer = 'open'
       drawer.showState()
+      document.querySelector('.side [data-sidebar-toggle]')?.focus({ preventScroll: true })
     },
     close() {
+      if (!drawer.isOpen()) return
       delete root.dataset.drawer
       drawer.showState()
     },
+    dismiss() {
+      if (!drawer.isOpen()) return
+      drawer.close()
+      document.querySelector('[data-drawer-open]')?.focus({ preventScroll: true })
+    },
     toggle() {
-      if (drawer.isOpen()) drawer.close()
+      if (drawer.isOpen()) drawer.dismiss()
       else drawer.open()
     },
     showState() {
+      const open = drawer.isOpen()
+      document.querySelector('[data-main]')?.toggleAttribute('inert', open)
       for (const button of document.querySelectorAll('[data-drawer-open]')) {
-        button.setAttribute('aria-expanded', String(drawer.isOpen()))
+        button.setAttribute('aria-expanded', String(open))
       }
     },
     ready() {
@@ -92,14 +101,14 @@
           drawer.open()
         })
       }
-      for (const scrim of document.querySelectorAll('[data-drawer-close]')) {
-        scrim.addEventListener('click', (event) => {
+      for (const veil of document.querySelectorAll('[data-drawer-close]')) {
+        veil.addEventListener('click', (event) => {
           event.preventDefault()
-          drawer.close()
+          drawer.dismiss()
         })
       }
       document.addEventListener('keydown', (event) => {
-        if (event.key === 'Escape' && drawer.isOpen()) drawer.close()
+        if (event.key === 'Escape') drawer.dismiss()
       })
       window.addEventListener('pageshow', () => drawer.close())
       narrowScreen.addEventListener('change', () => drawer.close())
@@ -122,11 +131,25 @@
       else delete root.dataset.sidebar
       browserMemory.write(SIDEBAR_MEMORY, closing ? 'closed' : 'open')
     },
+    showCurrentCategory() {
+      const scroller = document.querySelector('[data-side-scroll]')
+      const row = scroller?.querySelector('[aria-label="카테고리"] [aria-current]')
+      if (!row) return
+      const inside = scroller.getBoundingClientRect()
+      const { top, bottom } = row.getBoundingClientRect()
+      if (top < inside.top || bottom > inside.bottom) scroller.scrollTop += top - inside.top - inside.height / 3
+    },
     ready() {
-      for (const button of document.querySelectorAll('[data-sidebar-toggle]')) {
+      sidebar.showCurrentCategory()
+      const buttons = [...document.querySelectorAll('[data-sidebar-toggle]')]
+      for (const button of buttons) {
         button.addEventListener('click', () => {
-          if (narrowScreen.matches) drawer.close()
-          else sidebar.toggle()
+          if (narrowScreen.matches) {
+            drawer.dismiss()
+            return
+          }
+          sidebar.toggle()
+          buttons.find((other) => other !== button)?.focus({ preventScroll: true })
         })
       }
       document.addEventListener('keydown', (event) => {
@@ -140,66 +163,105 @@
     },
   }
 
-  const crumbs = {
+  const POST_VIEW_MEMORY = 'artisan-post-view'
+
+  const postView = {
+    known(name) {
+      return name === 'list' || name === 'card' ? name : null
+    },
+    wanted() {
+      const asked = new URLSearchParams(window.location.search).get('view')
+      return postView.known(asked) ?? postView.known(browserMemory.read(POST_VIEW_MEMORY))
+    },
+    current() {
+      return root.dataset.postView === 'card' ? 'card' : 'list'
+    },
+    applyWanted() {
+      const wanted = postView.wanted()
+      if (wanted && root.dataset.postView) root.dataset.postView = wanted
+    },
+    beforePaint() {
+      postView.applyWanted()
+    },
+    showState() {
+      const view = postView.current()
+      for (const link of document.querySelectorAll('[data-view-link]')) {
+        if (link.dataset.viewLink === view) link.setAttribute('aria-current', 'true')
+        else link.removeAttribute('aria-current')
+      }
+      for (const link of document.querySelectorAll('[data-list-link]')) {
+        const url = new URL(link.href)
+        if (view === 'card') url.searchParams.set('view', 'card')
+        else url.searchParams.delete('view')
+        link.href = `${url.pathname}${url.search}`
+      }
+      for (const field of document.querySelectorAll('[data-view-field]')) field.disabled = view !== 'card'
+    },
     ready() {
-      const bar = document.querySelector('[data-top-bar]')
-      const title = document.querySelector('main h1')
-      if (!bar || !title || !bar.querySelector('[data-crumb]')) return
-      const barHeight = bar.offsetHeight
-      const observer = new IntersectionObserver(
-        ([entry]) => {
-          const titleHidden = !entry.isIntersecting && entry.boundingClientRect.top < barHeight
-          if (titleHidden) bar.dataset.titleHidden = ''
-          else delete bar.dataset.titleHidden
-        },
-        { rootMargin: `-${barHeight}px 0px 0px 0px` },
-      )
-      observer.observe(title)
+      const links = document.querySelectorAll('[data-view-link]')
+      if (!links.length) return
+      postView.showState()
+      for (const link of links) {
+        link.addEventListener('click', (event) => {
+          event.preventDefault()
+          root.dataset.postView = link.dataset.viewLink
+          browserMemory.write(POST_VIEW_MEMORY, postView.current())
+          postView.showState()
+          postList.remember()
+        })
+      }
+      window.addEventListener('pageshow', () => {
+        postView.applyWanted()
+        postView.showState()
+      })
     },
   }
 
   const postList = {
     list: null,
     zone: null,
-    record: null,
     busy: false,
     observer: null,
     state() {
-      const { view, sort, first, loaded } = postList.list.dataset
-      return { view, sort, first: Number(first), loaded: Number(loaded) }
+      const { searchText, sort, first, loaded } = postList.list.dataset
+      return { searchText, sort, first: Number(first), loaded: Number(loaded) }
     },
-    address(page, { view, sort, loaded }) {
-      const pairs = []
-      if (page > 1) pairs.push(`page=${page}`)
-      if (sort === 'old') pairs.push('sort=old')
-      if (view === 'list') pairs.push('view=list')
-      if (loaded > page) pairs.push(`loaded=${loaded}`)
-      return pairs.length ? `${window.location.pathname}?${pairs.join('&')}` : window.location.pathname
+    address(page, { searchText, sort, loaded }) {
+      const query = new URLSearchParams()
+      if (searchText) query.set('q', searchText)
+      if (page > 1) query.set('page', page)
+      if (sort === 'old') query.set('sort', 'old')
+      if (postView.current() === 'card') query.set('view', 'card')
+      if (loaded > page) query.set('loaded', loaded)
+      const pairs = query.toString()
+      return pairs ? `${window.location.pathname}?${pairs}` : window.location.pathname
     },
     remember() {
       const state = postList.state()
-      const url = postList.address(state.first, state)
-      window.history.replaceState(window.history.state, '', url)
+      window.history.replaceState(window.history.state, '', postList.address(state.first, state))
     },
-    showView(view) {
+    joinYear(year, more) {
+      const dateOf = (item) => item.querySelector('time').dateTime
+      const items = [...more.querySelectorAll('.post-item')]
+      const before = dateOf(year.querySelector('.post-item:last-child'))
+      const after = dateOf(items[0])
+      if (after.slice(0, 7) === before.slice(0, 7)) items[0].classList.remove('starts-month')
+      if (after === before) items[0].classList.remove('starts-day')
+      year.querySelector('ul').append(...items)
+    },
+    append(incoming) {
       const { list } = postList
-      list.dataset.view = view
-      const state = { ...postList.state(), loaded: 1 }
-      const switcher = document.querySelector('[data-view-link]')
-      if (switcher) {
-        switcher.classList.toggle('is-list', view === 'list')
-        switcher.setAttribute('aria-checked', String(view === 'list'))
-        switcher.title = view === 'list' ? '카드로 보기' : '목록으로 보기'
-        switcher.href = postList.address(1, { ...state, view: view === 'list' ? 'card' : 'list' })
+      for (const section of incoming.children) {
+        const year = document.importNode(section, true)
+        const last = list.lastElementChild
+        if (last?.dataset.year === year.dataset.year) postList.joinYear(last, year)
+        else list.append(year)
       }
-      const sorter = document.querySelector('[data-sort-link]')
-      if (sorter) sorter.href = postList.address(1, { ...state, sort: state.sort === 'old' ? 'new' : 'old' })
-      postList.remember()
     },
     async loadMore() {
       const { zone, list } = postList
       const link = zone.querySelector('[data-more-link]')
-      if (postList.busy || !link || postList.record?.open) return
+      if (postList.busy || !link) return
       postList.busy = true
       delete zone.dataset.failed
       zone.querySelector('[data-more-busy]')?.removeAttribute('hidden')
@@ -210,13 +272,13 @@
         })
         if (!response.ok) throw new Error(String(response.status))
         const next = new DOMParser().parseFromString(await response.text(), 'text/html')
-        if (postList.record?.open) return
         const incoming = next.querySelector('[data-post-list]')
         if (!incoming) throw new Error('no list')
-        list.append(...[...incoming.children].map((item) => document.importNode(item, true)))
+        postList.append(incoming)
         list.dataset.loaded = String(state.loaded + 1)
         const incomingZone = next.querySelector('[data-more-zone]')
         zone.replaceChildren(...(incomingZone ? [...incomingZone.children].map((c) => document.importNode(c, true)) : []))
+        postView.showState()
         postList.remember()
       } catch {
         zone.dataset.failed = ''
@@ -224,43 +286,68 @@
         zone.querySelector('[data-more-busy]')?.setAttribute('hidden', '')
         postList.busy = false
       }
-      if (!zone.dataset.failed && zone.querySelector('[data-more-link]')) {
+      if (!('failed' in zone.dataset) && zone.querySelector('[data-more-link]')) {
         postList.observer.unobserve(zone)
         postList.observer.observe(zone)
       }
     },
+    showCurrentChoice() {
+      const chips = document.querySelector('[data-chips]')
+      const current = chips?.querySelector('[aria-current]')
+      if (current) chips.scrollLeft = current.offsetLeft - (chips.clientWidth - current.offsetWidth) / 2
+    },
     ready() {
+      postList.showCurrentChoice()
       postList.list = document.querySelector('[data-post-list]')
-      if (!postList.list) return
       postList.zone = document.querySelector('[data-more-zone]')
-      document.querySelector('[data-view-link]')?.addEventListener('click', (event) => {
-        event.preventDefault()
-        postList.showView(postList.list.dataset.view === 'list' ? 'card' : 'list')
-      })
-      if (!postList.zone) return
-      postList.record = document.querySelector('details.record-fold')
+      if (!postList.list || !postList.zone) return
       postList.observer = new IntersectionObserver(
         ([entry]) => {
           if (entry.isIntersecting) postList.loadMore()
         },
         { rootMargin: '0px 0px 300px 0px' },
       )
-      const observeWhenClosed = () => {
-        postList.observer.unobserve(postList.zone)
-        if (!postList.record?.open) postList.observer.observe(postList.zone)
-      }
-      postList.record?.addEventListener('toggle', observeWhenClosed)
-      observeWhenClosed()
+      postList.observer.observe(postList.zone)
     },
   }
 
+  const TIP_GAP_PX = 8
+
   const writingRecord = {
-    ready() {
-      for (const scroller of document.querySelectorAll('[data-record-scroll]')) {
-        const showToday = () => { scroller.scrollLeft = scroller.scrollWidth }
-        scroller.closest('details')?.addEventListener('toggle', showToday)
-        showToday()
+    show(record, view) {
+      for (const tab of record.querySelectorAll('[data-record-tab]')) {
+        tab.setAttribute('aria-pressed', String(tab.dataset.recordTab === view))
       }
+      for (const part of record.querySelectorAll('[data-record-view]')) part.hidden = part.dataset.recordView !== view
+    },
+    showTip(tip, cell) {
+      if (cell.title) {
+        cell.dataset.about = cell.title
+        cell.removeAttribute('title')
+      }
+      tip.textContent = cell.dataset.about
+      tip.hidden = false
+      const { left, width, top } = cell.getBoundingClientRect()
+      const half = tip.offsetWidth / 2 + TIP_GAP_PX
+      tip.style.left = `${Math.min(Math.max(left + width / 2, half), root.clientWidth - half)}px`
+      tip.style.top = `${top - tip.offsetHeight - TIP_GAP_PX}px`
+    },
+    ready() {
+      const record = document.querySelector('[data-record]')
+      const tip = document.querySelector('[data-tip]')
+      if (!record || !tip) return
+      const scroller = record.querySelector('[data-record-scroll]')
+      scroller.scrollLeft = scroller.scrollWidth
+      record.addEventListener('click', (event) => {
+        const tab = event.target.closest('[data-record-tab]')
+        if (tab) writingRecord.show(record, tab.dataset.recordTab)
+      })
+      document.addEventListener('pointerover', (event) => {
+        const cell = event.target instanceof Element && event.target.closest('[data-record-scroll] :is([title], [data-about])')
+        if (cell) writingRecord.showTip(tip, cell)
+        else tip.hidden = true
+      })
+      document.addEventListener('scroll', () => (tip.hidden = true), { passive: true, capture: true })
     },
   }
 
@@ -320,7 +407,7 @@
       const draw = () => {
         const scrollable = root.scrollHeight - window.innerHeight
         const read = scrollable > 0 ? Math.min(1, window.scrollY / scrollable) : 0
-        bar.style.transform = `scaleX(${read})`
+        bar.style.scale = `${read} 1`
       }
       window.addEventListener('scroll', onNextFrame(draw), { passive: true })
       window.addEventListener('resize', onNextFrame(draw))
@@ -333,6 +420,7 @@
 
   const contents = {
     entries: [],
+    nav: null,
     pinned: null,
     passedLine: 0,
     reading() {
@@ -346,8 +434,14 @@
     show() {
       const reading = contents.reading()
       for (const { link, heading } of contents.entries) {
-        if (heading === reading) link.setAttribute('aria-current', 'location')
-        else link.removeAttribute('aria-current')
+        const here = heading === reading
+        if (here === link.hasAttribute('aria-current')) continue
+        if (!here) {
+          link.removeAttribute('aria-current')
+          continue
+        }
+        link.setAttribute('aria-current', 'location')
+        contents.nav.scrollTop = link.offsetTop - contents.nav.clientHeight / 2
       }
     },
     headingOf(link) {
@@ -355,9 +449,9 @@
       return id ? document.getElementById(id) : null
     },
     ready() {
-      const toc = document.querySelector('[data-toc]')
-      if (!toc) return
-      contents.entries = [...toc.querySelectorAll('a[href^="#"]')]
+      contents.nav = document.querySelector('aside [data-contents]')
+      if (!contents.nav) return
+      contents.entries = [...contents.nav.querySelectorAll('a[href^="#"]')]
         .map((link) => ({ link, heading: contents.headingOf(link) }))
         .filter((entry) => entry.heading)
       if (!contents.entries.length) return
@@ -366,9 +460,10 @@
       contents.passedLine = Math.max(bar?.offsetHeight ?? 0, scrollMargin) + PASSED_LINE_SLACK_PX
       document.addEventListener('click', (event) => {
         if (!(event.target instanceof Element)) return
-        const link = event.target.closest('[data-toc] a[href^="#"], a[data-anchor]')
+        const link = event.target.closest('[data-contents] a[href^="#"], a[data-anchor]')
         const heading = link && contents.headingOf(link)
         if (!heading) return
+        link.closest('[data-contents-fold]')?.removeAttribute('open')
         contents.pinned = heading
         contents.show()
       })
@@ -384,7 +479,7 @@
     },
   }
 
-  const features = [scripting, theme, drawer, sidebar, crumbs, postList, writingRecord, copying, readingBar, contents]
+  const features = [scripting, theme, drawer, sidebar, postView, postList, writingRecord, copying, readingBar, contents]
 
   for (const feature of features) feature.beforePaint?.()
 

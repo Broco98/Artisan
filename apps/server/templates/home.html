@@ -1,43 +1,55 @@
 {% extends "layout.html" %}
 {% import "icons.html" as icons %}
 {% block content %}
-<div class="wrap wide home">
-<section class="home-hero">
-<span class="avatar" aria-hidden="true">{{ frame.blog_initial() }}</span>
-<div>
+<header class="profile">
+<span class="mark" aria-hidden="true">{{ frame.blog_initial() }}</span>
 <h1>{{ frame.blog_name }}</h1>
-{% if !frame.tagline.is_empty() %}<p>{{ frame.tagline }}</p>{% endif %}
-</div>
-</section>
-{% if !blog_description.is_empty() %}
-<section class="intro"><p>{{ blog_description }}</p></section>
+{% if !tagline.is_empty() %}<p class="tagline">{{ tagline }}</p>{% endif %}
+{% if !blog_description.is_empty() %}<p class="intro">{{ blog_description }}</p>{% endif %}
+{% if github_url.is_some() || threads_url.is_some() %}
+<p class="links">
+{% if let Some(url) = github_url %}<a href="{{ url }}">{% call icons::logo("github") %}{% endcall %}GitHub</a>{% endif %}
+{% if let Some(url) = threads_url %}<a href="{{ url }}">{% call icons::logo("threads") %}{% endcall %}Threads</a>{% endif %}
+</p>
 {% endif %}
-<section class="home-recent" aria-label="전체 글">
-{% include "post_section_head.html" %}
-{% if list.items.is_empty() %}
-<div class="empty-box">{% call icons::icon("posts", 22) %}{% endcall %}<p>아직 공개한 글이 없어요.</p></div>
-{% else %}
-{% include "post_list.html" %}
-{% endif %}
-</section>
-<details class="record-fold"><summary>블로그 정보와 글쓰기 기록</summary>
+</header>
 <dl class="blog-info" aria-label="블로그 정보">
 {% for item in blog_info %}<div><dt>{{ item.name }}</dt><dd>{{ item.value }}</dd></div>
 {% endfor %}</dl>
-<section class="writing-record" aria-labelledby="writing-record-title">
-<h2 id="writing-record-title" class="writing-record-title">글쓰기 기록</h2>
-<div class="record-scroll" data-record-scroll>
-<div class="record-grid" style="--weeks: {{ writing_record.weeks }}">
-<div class="record-months" aria-hidden="true">{% for month in writing_record.months %}<span style="grid-column: {{ month.column }}">{{ month.name }}</span>{% endfor %}</div>
-<div class="record-weekdays" aria-hidden="true"><span></span><span>월</span><span></span><span>수</span><span></span><span>금</span><span></span></div>
-<div class="record-cells">{% for cell in writing_record.cells %}<i class="level-{{ cell.level }}{% if cell.published %} published{% endif %}" title="{{ cell.title }}"></i>{% endfor %}</div>
+<section class="block writing-record" aria-labelledby="writing-record-title" data-record>
+<div class="block-head">
+<h2 id="writing-record-title">글쓰기 기록</h2>
+<div class="record-tabs needs-js" role="group" aria-label="기록 보기"><button type="button" aria-pressed="true" data-record-tab="day">일별</button><button type="button" aria-pressed="false" data-record-tab="week">주간</button><button type="button" aria-pressed="false" data-record-tab="sum">누적</button></div>
+</div>
+<div class="record-scroll" tabindex="0" role="img" aria-label="지난 1년 동안 {{ writing_record.writing_days }}일 글을 썼고, {{ writing_record.published_posts }}편을 발행했어요" data-record-scroll>
+<div class="record" style="--weeks: {{ writing_record.weeks.len() }}">
+<div class="record-cells" data-record-view="day">{% for cell in writing_record.cells %}<i class="level-{{ cell.level }}" title="{{ cell.title }}"></i>{% endfor %}</div>
+<div class="record-bars" data-record-view="week" hidden>{% for week in writing_record.weeks %}<i title="{{ week.published.title }}"><u style="height: {{ week.published.height_percent }}%"></u></i>{% endfor %}</div>
+<div class="record-bars" data-record-view="sum" hidden>{% for week in writing_record.weeks %}<i title="{{ week.total.title }}"><u style="height: {{ week.total.height_percent }}%"></u></i>{% endfor %}</div>
+<div class="record-months">{% for month in writing_record.months %}<span style="grid-column: {{ month.column }}">{{ month.name }}</span>{% endfor %}</div>
 </div>
 </div>
 <div class="record-foot">
-<p class="record-summary">지난 1년 동안 <strong>{{ writing_record.writing_days }}일</strong> 글을 썼고, <strong>{{ writing_record.published_posts }}편</strong>을 발행했어요</p>
-<p class="record-legend"><span class="legend-name">글 쓴 날</span> 적음 <i class="level-0"></i><i class="level-1"></i><i class="level-2"></i><i class="level-3"></i><i class="level-4"></i> 많음<span class="legend-gap"></span><i class="level-3 published"></i> 발행한 날</p>
+<p class="record-summary">지난 1년 동안 {{ writing_record.writing_days }}일 글을 썼고, {{ writing_record.published_posts }}편을 발행했어요</p>
+<p class="record-legend" data-record-view="day" aria-hidden="true">적음 <i class="level-0"></i><i class="level-1"></i><i class="level-2"></i><i class="level-3"></i><i class="level-4"></i> 많음</p>
+<p class="record-legend" data-record-view="week" hidden>가장 많은 주 {{ writing_record.most_in_a_week }}편</p>
+<p class="record-legend" data-record-view="sum" hidden>모두 {{ writing_record.total_posts }}편</p>
 </div>
 </section>
-</details>
+<section class="block home-recent" aria-labelledby="home-recent-title">
+<div class="block-head">
+<h2 id="home-recent-title">최근 글</h2>
+{% if has_more_posts() %}<a class="quiet" href="/posts">전체 글 {{ frame.total_posts }}편 보기</a>{% endif %}
 </div>
+{% if recent_posts.is_empty() %}
+<p class="empty">아직 공개한 글이 없어요.</p>
+{% else %}
+<ul class="lines">
+{% for post in recent_posts %}
+<li><a href="/posts/{{ post.number }}"><b>{{ post.title }}</b><span class="name">{{ post.category_name }}</span><time datetime="{{ post.published_on }}">{{ post.published_on_text }}</time></a></li>
+{% endfor %}
+</ul>
+{% endif %}
+</section>
 {% endblock %}
+{% block overlay %}<div class="tip" hidden data-tip></div>{% endblock %}

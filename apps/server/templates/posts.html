@@ -1,0 +1,60 @@
+{% extends "layout.html" %}
+{% import "icons.html" as icons %}
+{% block html_attributes %} data-post-view="{{ list.view_name() }}"{% endblock %}
+{% block title %}{% if let Some(text) = list.searched_text() %}{{ text }} · {% endif %}{{ list.name }} · {{ frame.blog_name }}{% endblock %}
+{% block content %}
+{% if let Some(above) = list.above %}<p class="path"><a class="name" href="{{ above.href }}" data-list-link>{{ above.name }}</a></p>{% endif %}
+<div class="list-head">
+<div class="list-title"><h1 class="name" title="{{ list.name }}">{{ list.name }}</h1><span class="count">{{ list.total }}</span></div>
+{% if let Some(search) = list.search_box %}
+<form class="search" role="search" action="{{ search.action }}" data-search>
+{% call icons::icon("search", 17) %}{% endcall %}
+<input type="search" name="q" value="{{ search.text }}" maxlength="{{ search.max_chars }}" aria-label="글 검색" placeholder="제목과 본문에서 찾기" autocomplete="off" enterkeyhint="search">
+{% if list.oldest_first %}<input type="hidden" name="sort" value="old">{% endif %}
+<input type="hidden" name="view" value="card"{% if !list.as_cards %} disabled{% endif %} data-view-field>
+{% if let Some(href) = search.clear_href %}<a class="search-clear" href="{{ href }}" aria-label="검색 지우기" title="검색 지우기" data-list-link>{% call icons::icon("close", 16) %}{% endcall %}</a>{% endif %}
+</form>
+{% endif %}
+{% if list.total > 0 %}
+<div class="list-tools">
+<a class="sort" href="{{ list.sort_href }}" title="{% if list.oldest_first %}최신순으로 바꾸기{% else %}오래된순으로 바꾸기{% endif %}" data-sort-link data-list-link>{% call icons::icon("sort", 18) %}{% endcall %}<span>{% if list.oldest_first %}오래된순{% else %}최신순{% endif %}</span></a>
+<div class="view-switch" role="group" aria-label="보기 방식"><a href="{{ list.list_href }}" aria-label="리스트로 보기" title="리스트로 보기"{% if !list.as_cards %} aria-current="true"{% endif %} data-view-link="list">{% call icons::icon("list", 17) %}{% endcall %}</a><a href="{{ list.cards_href }}" aria-label="카드로 보기" title="카드로 보기"{% if list.as_cards %} aria-current="true"{% endif %} data-view-link="card">{% call icons::icon("grid", 17) %}{% endcall %}</a></div>
+</div>
+{% endif %}
+</div>
+{% if !list.choices.is_empty() %}
+<nav class="chips" aria-label="글 골라 보기" data-chips>{% for choice in list.choices %}<a href="{{ choice.href }}" title="{{ choice.name }}"{% if choice.current %} aria-current="page"{% endif %} data-list-link><span class="name">{{ choice.name }}</span> <span class="count">{{ choice.post_count }}</span></a>{% endfor %}</nav>
+{% endif %}
+{% if list.total == 0 %}
+<p class="empty">{% if let Some(text) = list.searched_text() %}‘{{ text }}’에 맞는 글이 없어요.{% else %}아직 공개한 글이 없어요.{% endif %}</p>
+{% else %}
+<div class="post-list" data-post-list{% if let Some(text) = list.searched_text() %} data-search-text="{{ text }}"{% endif %} data-sort="{{ list.sort_name() }}" data-first="{{ list.first_page }}" data-loaded="{{ list.last_page }}">
+{% for group in list.years %}
+<section class="year" data-year="{{ group.year }}">
+<h2>{{ group.year }}<span>년</span></h2>
+<ul>
+{% for post in group.posts %}
+<li class="post-item{% if post.starts_month %} starts-month{% endif %}{% if post.starts_day %} starts-day{% endif %}">
+<a href="/posts/{{ post.number }}">
+<time datetime="{{ post.published_on }}"><span class="month">{{ post.month() }}월</span> <span class="day">{{ post.day() }}일</span></time>
+<h3>{{ post.title }}</h3>
+{% if list.shows_category %}<span class="where">{{ post.category_name }}</span>{% endif %}
+<span class="front" aria-hidden="true">{% if let Some(url) = post.cover_image_url %}<img src="{{ url }}" alt="" loading="lazy">{% else if !post.excerpt.is_empty() %}<span class="glimpse">{{ post.excerpt }}</span>{% else %}{% call icons::icon("posts", 22) %}{% endcall %}{% endif %}</span>
+</a>
+</li>
+{% endfor %}
+</ul>
+</section>
+{% endfor %}
+</div>
+{% if list.more_href.is_some() || list.show_end %}
+<div class="more-zone" data-more-zone>
+{% if let Some(href) = list.more_href %}
+<a class="more-button" data-more-link data-list-link href="{{ href }}">더 보기</a>
+<div class="more-mark" data-more-busy hidden aria-live="polite"><span class="spin" aria-hidden="true"></span>글을 더 불러오는 중이에요</div>
+{% endif %}
+{% if list.show_end %}<div class="end-mark">{{ list.total }}편을 모두 봤어요</div>{% endif %}
+</div>
+{% endif %}
+{% endif %}
+{% endblock %}

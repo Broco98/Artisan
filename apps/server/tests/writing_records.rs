@@ -262,7 +262,7 @@ async fn 발행한_날은_비공개로_바꿔도_글쓰기_기록에_남는다(p
     assert_eq!(그날(&h, "12월 4일").await, 칸("level-0", "기록 없음"));
     assert_eq!(
         그날(&h, "12월 5일").await,
-        칸("level-3 published", "글을 쓰고 1편 발행")
+        칸("level-1", "글을 쓰고 1편 발행")
     );
     숨긴다(&h, &owner, &post).await;
     assert_eq!(그날(&h, "12월 5일").await, 칸("level-1", "글을 썼어요"));
@@ -336,7 +336,7 @@ async fn 홈에는_요청한_블로그의_글쓰기_기록만_보인다(pool: Pg
     assert_eq!(그날(&h, "12월 3일").await, 칸("level-0", "기록 없음"));
     assert_eq!(
         그날(&h, "12월 4일").await,
-        칸("level-3 published", "글을 쓰고 1편 발행")
+        칸("level-1", "글을 쓰고 1편 발행")
     );
 }
 
@@ -373,7 +373,7 @@ async fn 칸은_그날_쓴_양이_300자_1500자_5000자를_넘을_때마다_한
 }
 
 #[sqlx::test]
-async fn 공개_글을_발행한_날은_점을_찍고_적어도_3단계로_칠하며_발행한_편_수를_보인다(
+async fn 공개_글을_발행한_날은_쓴_양으로_칠하고_발행한_편_수를_보인다(
     pool: PgPool,
 ) {
     let h = Harness::new(pool).await;
@@ -390,11 +390,11 @@ async fn 공개_글을_발행한_날은_점을_찍고_적어도_3단계로_칠�
 
     assert_eq!(
         그날(&h, "12월 1일").await,
-        칸("level-3 published", "글을 쓰고 2편 발행")
+        칸("level-1", "글을 쓰고 2편 발행")
     );
     assert_eq!(
         그날(&h, "12월 2일").await,
-        칸("level-4 published", "글을 쓰고 1편 발행")
+        칸("level-4", "글을 쓰고 1편 발행")
     );
     assert_eq!(그날(&h, "12월 4일").await, 칸("level-0", "기록 없음"));
 }
@@ -407,7 +407,7 @@ async fn 오늘까지_53주를_일요일부터_한_열에_한_주씩_그리고_�
 
     let page = h.get("/").await.page();
 
-    assert_eq!(page.attrs("main .record-grid", "style"), ["--weeks: 53"]);
+    assert_eq!(page.attrs("main .record", "style"), ["--weeks: 53"]);
     let cells = 기록_칸(&page);
     assert_eq!(cells.len(), 52 * 7 + 6);
     assert_eq!(cells[0].0, "2025년 11월 30일 · 기록 없음");
@@ -427,7 +427,7 @@ async fn 오늘까지_53주를_일요일부터_한_열에_한_주씩_그리고_�
     h.clock.set("2026-12-06T10:00:00+09:00");
     let page = h.get("/").await.page();
 
-    assert_eq!(page.attrs("main .record-grid", "style"), ["--weeks: 53"]);
+    assert_eq!(page.attrs("main .record", "style"), ["--weeks: 53"]);
     let cells = 기록_칸(&page);
     assert_eq!(cells.len(), 52 * 7 + 1);
     assert_eq!(cells[0].0, "2025년 12월 7일 · 기록 없음");
@@ -478,12 +478,16 @@ async fn 요약_줄은_지난_365일의_글_쓴_날과_그동안_발행한_공�
     );
     assert_eq!(
         그날(&h, "2025년 12월 4일").await,
-        칸("level-3 published", "글을 쓰고 1편 발행")
+        칸("level-1", "글을 쓰고 1편 발행")
     );
 }
 
+fn 보기(view: &str) -> String {
+    format!("main [data-record-view='{view}']")
+}
+
 #[sqlx::test]
-async fn 공개_글과_기록이_없으면_모든_칸이_기록_없음이고_범례는_다섯_단계와_발행한_날이다(
+async fn 공개_글과_기록이_없으면_모든_칸이_기록_없음이고_범례는_다섯_단계다(
     pool: PgPool,
 ) {
     let h = Harness::new(pool).await;
@@ -502,18 +506,63 @@ async fn 공개_글과_기록이_없으면_모든_칸이_기록_없음이고_범
         "지난 1년 동안 0일 글을 썼고, 0편을 발행했어요"
     );
     assert_eq!(
-        한_줄로(&page.texts("main .record-legend").concat()),
-        "글 쓴 날 적음 많음 발행한 날"
+        page.attrs("main .record-legend i", "class"),
+        ["level-0", "level-1", "level-2", "level-3", "level-4"]
+    );
+    for view in ["week", "sum"] {
+        assert!(
+            page.attrs(&format!("{} u", 보기(view)), "style")
+                .iter()
+                .all(|style| style == "height: 0.0%"),
+            "{view}"
+        );
+    }
+}
+
+#[sqlx::test]
+async fn 주간은_한_주에_발행한_글을_누적은_그때까지의_모든_공개_글을_막대로_보인다(
+    pool: PgPool,
+) {
+    let h = Harness::new(pool).await;
+    let owner = h.log_in().await;
+    let category = 카테고리(&h, &owner, "개발").await;
+    for at in [
+        "2024-05-01T10:00:00+09:00",
+        "2026-11-24T10:00:00+09:00",
+        "2026-12-01T10:00:00+09:00",
+        "2026-12-04T09:00:00+09:00",
+    ] {
+        h.clock.set(at);
+        본문을_쓴_공개_글(&h, &owner, &category, 10).await;
+    }
+    h.clock.set(CLOCK_START);
+
+    let page = h.get("/").await.page();
+
+    let last_three = |view: &str| -> Vec<(String, String)> {
+        let titles = page.attrs(&format!("{} > i", 보기(view)), "title");
+        let heights = page.attrs(&format!("{} > i > u", 보기(view)), "style");
+        assert_eq!(titles.len(), 53, "{view}");
+        titles.into_iter().zip(heights).skip(50).collect()
+    };
+    assert_eq!(
+        last_three("week"),
+        [
+            칸("11월 15일부터 한 주 · 0편 발행", "height: 0.0%"),
+            칸("11월 22일부터 한 주 · 1편 발행", "height: 50.0%"),
+            칸("11월 29일부터 한 주 · 2편 발행", "height: 100.0%"),
+        ]
     );
     assert_eq!(
-        page.attrs("main .record-legend i", "class"),
+        last_three("sum"),
         [
-            "level-0",
-            "level-1",
-            "level-2",
-            "level-3",
-            "level-4",
-            "level-3 published"
+            칸("11월 21일까지 · 모두 1편", "height: 25.0%"),
+            칸("11월 28일까지 · 모두 2편", "height: 50.0%"),
+            칸("12월 4일까지 · 모두 4편", "height: 100.0%"),
         ]
+    );
+    assert_eq!(
+        page.texts("main .record-legend")[1..],
+        ["가장 많은 주 2편", "모두 4편"]
     );
 }

@@ -26,8 +26,8 @@ pub fn render(blocks: &[Block], taken_ids: &[&str]) -> RenderedBody {
     let mut used_ids: HashSet<String> = taken_ids.iter().map(|id| (*id).to_owned()).collect();
     let mut sections = Vec::new();
     let mut html = String::new();
-    for (i, b) in blocks.iter().enumerate() {
-        if i > 0 {
+    for b in blocks.iter().filter(|b| !is_blank_heading(b)) {
+        if !html.is_empty() {
             html.push('\n');
         }
         match b {
@@ -45,6 +45,10 @@ pub fn render(blocks: &[Block], taken_ids: &[&str]) -> RenderedBody {
         }
     }
     RenderedBody { html, sections }
+}
+
+fn is_blank_heading(block: &Block) -> bool {
+    matches!(block, Block::Heading(_, text) if ir::plain_text(text).is_empty())
 }
 
 fn is_section(level: HeadingLevel) -> bool {

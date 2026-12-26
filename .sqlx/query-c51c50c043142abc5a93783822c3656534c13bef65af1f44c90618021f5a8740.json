@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "UPDATE posts\n           SET state = 'public',\n               number = $3,\n               published_on = $4,\n               published_title = title,\n               published_body = body,\n               published_cover = cover,\n               published_category_id = category_id,\n               published_at = $5\n           WHERE blog_id = $1 AND id = $2\n           RETURNING id, state AS \"state: PostState\", title, body, cover, category_id, version,\n                     created_at, updated_at, number, published_on, has_changes",
+  "query": "UPDATE posts\n           SET state = 'public',\n               number = $3,\n               published_on = $4,\n               published_title = title,\n               published_body = body,\n               published_cover = cover,\n               published_search_text = search_text,\n               published_category_id = category_id,\n               published_at = $5\n           WHERE blog_id = $1 AND id = $2\n           RETURNING id, state AS \"state: PostState\", title, body, cover, category_id, version,\n                     created_at, updated_at, number, published_on, has_changes",
   "describe": {
     "columns": [
       {
@@ -171,5 +171,5 @@
       false
     ]
   },
-  "hash": "6fdbe1c813a7e908ec1ae5af750d8ab4b66ce6430d8c60bccd078f82371b3364"
+  "hash": "c51c50c043142abc5a93783822c3656534c13bef65af1f44c90618021f5a8740"
 }

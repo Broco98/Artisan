@@ -42,7 +42,7 @@ async fn 공개_글(h: &Harness, owner: &Session, title: &str, category: &str) -
 }
 
 fn 글_제목(page: &Page) -> Vec<String> {
-    page.texts("main .card .cv-title, main .card h3")
+    page.texts("main .post-item h3")
 }
 
 fn 카테고리_목록(page: &Page) -> Vec<(String, String)> {
@@ -92,7 +92,7 @@ async fn 카테고리_글_목록에는_그_카테고리와_하위_카테고리�
     assert_eq!(page.texts("h1"), ["개발"]);
     assert_eq!(글_제목(&page), ["소유권", "개발 이야기"]);
     assert_eq!(
-        page.attrs("main .card time", "datetime"),
+        page.attrs("main .post-item time", "datetime"),
         ["2026-12-05", "2026-12-04"]
     );
     let rust_page = h.get("/categories/2").await.page();
@@ -100,8 +100,18 @@ async fn 카테고리_글_목록에는_그_카테고리와_하위_카테고리�
     assert_eq!(글_제목(&rust_page), ["소유권"]);
 }
 
+fn 고르는_단추(page: &Page) -> Vec<(String, String)> {
+    let links = "main nav[aria-label='글 골라 보기'] a";
+    page.texts(links)
+        .into_iter()
+        .zip(page.attrs(links, "href"))
+        .collect()
+}
+
+const 고른_단추: &str = "main nav[aria-label='글 골라 보기'] a[aria-current='page']";
+
 #[sqlx::test]
-async fn 카테고리_글_목록은_경로와_하위_카테고리_구역과_글_구역_순서로_수를_구역_머리에_둔다(
+async fn 목록_위에는_전체_글이면_상위_카테고리를_카테고리면_그_하위를_고르는_단추가_있다(
     pool: PgPool,
 ) {
     let h = Harness::new(pool).await;
@@ -110,25 +120,58 @@ async fn 카테고리_글_목록은_경로와_하위_카테고리_구역과_글_
     let rust = 하위_카테고리(&h, &owner, "Rust", &dev).await;
     let go = 하위_카테고리(&h, &owner, "Go", &dev).await;
     하위_카테고리(&h, &owner, "빈 하위", &dev).await;
+    let life = 카테고리(&h, &owner, "일상").await;
     공개_글(&h, &owner, "개발 이야기", &dev).await;
     공개_글(&h, &owner, "소유권", &rust).await;
     공개_글(&h, &owner, "고루틴", &go).await;
+    공개_글(&h, &owner, "산책", &life).await;
 
+    let all = h.get("/posts?sort=old&view=card").await.page();
     let top = h.get("/categories/1").await.page();
     let sub = h.get("/categories/2").await.page();
+    let single = h.get("/categories/5").await.page();
 
-    assert_eq!(top.texts("main .sec-h h2"), ["하위 카테고리", "글"]);
-    assert_eq!(top.texts("main .sec-h .n"), ["2", "3"]);
-    assert_eq!(top.texts("main a.sub"), ["Rust 1", "Go 1"]);
-    assert_eq!(top.texts("main .path a"), ["홈"]);
-    assert_eq!(sub.texts("main .sec-h h2"), ["글"]);
-    assert_eq!(sub.texts("main .sec-h .n"), ["1"]);
-    assert_eq!(sub.texts("main .path a"), ["홈", "개발"]);
-    assert!(!top.text().contains("글 3개"));
+    let tops = [
+        줄("전체 4", "/posts"),
+        줄("개발 3", "/categories/1"),
+        줄("일상 1", "/categories/5"),
+    ];
+    assert_eq!(
+        고르는_단추(&all),
+        tops.clone()
+            .map(|(name, href)| (name, format!("{href}?sort=old&view=card")))
+    );
+    assert_eq!(all.texts(고른_단추), ["전체 4"]);
+    let children = [
+        줄("전체 3", "/categories/1"),
+        줄("Rust 1", "/categories/2"),
+        줄("Go 1", "/categories/3"),
+    ];
+    assert_eq!(고르는_단추(&top), children);
+    assert_eq!(top.texts(고른_단추), ["전체 3"]);
+    assert_eq!(고르는_단추(&sub), children);
+    assert_eq!(sub.texts(고른_단추), ["Rust 1"]);
+    assert_eq!(고르는_단추(&single), tops);
+    assert_eq!(single.texts(고른_단추), ["일상 1"]);
 }
 
 #[sqlx::test]
-async fn 카테고리_글_목록의_경로는_위쪽_막대의_경로와_이름이_겹치지_않는다(
+async fn 공개_글이_든_카테고리가_하나뿐이면_고르는_단추가_없다(
+    pool: PgPool,
+) {
+    let h = Harness::new(pool).await;
+    let owner = h.log_in().await;
+    let dev = 카테고리(&h, &owner, "개발").await;
+    카테고리(&h, &owner, "빈 카테고리").await;
+    공개_글(&h, &owner, "개발 이야기", &dev).await;
+
+    for path in ["/posts", "/categories/1"] {
+        assert!(고르는_단추(&h.get(path).await.page()).is_empty(), "{path}");
+    }
+}
+
+#[sqlx::test]
+async fn 카테고리_글_목록_위에는_한_단계_위_목록으로_가는_링크가_정렬과_보기를_이어_간다(
     pool: PgPool,
 ) {
     let h = Harness::new(pool).await;
@@ -137,16 +180,35 @@ async fn 카테고리_글_목록의_경로는_위쪽_막대의_경로와_이름�
     let rust = 하위_카테고리(&h, &owner, "Rust", &dev).await;
     공개_글(&h, &owner, "소유권", &rust).await;
 
-    for path in ["/categories/1", "/categories/2"] {
-        let page = h.get(path).await.page();
+    let top = h.get("/categories/1").await.page();
+    let sub = h.get("/categories/2?sort=old&view=card").await.page();
+    let all = h.get("/posts").await.page();
 
-        assert_eq!(
-            page.attrs("nav[aria-label='경로']", "aria-label").len(),
-            1,
-            "{path}: {}",
-            page.source
-        );
-    }
+    assert_eq!(top.texts("main .path a"), ["전체 글"]);
+    assert_eq!(top.attrs("main .path a", "href"), ["/posts"]);
+    assert_eq!(sub.texts("main .path a"), ["개발"]);
+    assert_eq!(
+        sub.attrs("main .path a", "href"),
+        ["/categories/1?sort=old&view=card"]
+    );
+    assert!(all.texts("main .path").is_empty());
+}
+
+#[sqlx::test]
+async fn 하위가_없는_카테고리의_글_목록에는_글마다_카테고리_이름을_되풀이하지_않는다(
+    pool: PgPool,
+) {
+    let h = Harness::new(pool).await;
+    let owner = h.log_in().await;
+    let dev = 카테고리(&h, &owner, "개발").await;
+    let rust = 하위_카테고리(&h, &owner, "Rust", &dev).await;
+    공개_글(&h, &owner, "소유권", &rust).await;
+
+    let top = h.get("/categories/1").await.page();
+    let sub = h.get("/categories/2").await.page();
+
+    assert_eq!(top.texts("main .post-item .where"), ["Rust"]);
+    assert!(sub.texts("main .post-item .where").is_empty());
 }
 
 #[sqlx::test]
@@ -222,9 +284,7 @@ async fn 홈과_글_페이지와_카테고리_글_목록에는_공개_글이_있
 }
 
 #[sqlx::test]
-async fn 글_페이지와_글_목록의_카테고리_이름은_카테고리_주소로_링크된다(
-    pool: PgPool,
-) {
+async fn 글_페이지의_카테고리_이름은_카테고리_주소로_링크된다(pool: PgPool) {
     let h = Harness::new(pool).await;
     let owner = h.log_in().await;
     let dev = 카테고리(&h, &owner, "개발").await;
@@ -238,9 +298,6 @@ async fn 글_페이지와_글_목록의_카테고리_이름은_카테고리_주�
         post.attrs(links, "href"),
         ["/categories/1", "/categories/2"]
     );
-    let category = h.get("/categories/1").await.page();
-    assert_eq!(category.texts("main a.sub"), ["Rust 1"]);
-    assert_eq!(category.attrs("main a.sub", "href"), ["/categories/2"]);
 }
 
 #[sqlx::test]

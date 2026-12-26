@@ -4,10 +4,11 @@
 
 .post-body {
   font-size: 17px;
-  line-height: 1.78;
-  letter-spacing: -0.004em;
+  font-weight: 420;
+  line-height: 1.8;
+  letter-spacing: -0.01em;
   word-break: keep-all;
-  overflow-wrap: break-word;
+  overflow-wrap: anywhere;
 }
 
 .post-body > :first-child {
@@ -79,7 +80,27 @@
 }
 
 .post-body ol {
+  --digits: 1;
+
+  padding-left: calc(var(--digits) * 0.62em + 0.85em);
   list-style: decimal;
+}
+
+.post-body ol:has(> li:nth-child(10)) {
+  --digits: 2;
+}
+
+.post-body ol:has(> li:nth-child(100)),
+.post-body ol[start]:not([start="2"], [start="3"], [start="4"], [start="5"], [start="6"], [start="7"], [start="8"], [start="9"]) {
+  --digits: 3;
+}
+
+.post-body ol:has(> li:nth-child(1000)) {
+  --digits: 4;
+}
+
+.post-body li li li li > :is(ul, ol) {
+  padding-left: 0.9em;
 }
 
 .post-body li {
@@ -106,7 +127,7 @@
   display: block;
   margin: 1.5em 0;
   padding: 16px 20px;
-  border-radius: 12px;
+  border-radius: 10px;
   background: var(--body-soft);
   font-size: 16px;
   line-height: 1.7;
@@ -126,7 +147,7 @@
   margin: 1.5em 0;
   overflow: hidden;
   border: 1px solid var(--body-line);
-  border-radius: 12px;
+  border-radius: 10px;
   background: var(--body-code-bg);
 }
 
@@ -214,7 +235,7 @@
   height: auto;
   margin-inline: auto;
   border: 1px solid var(--body-line);
-  border-radius: 12px;
+  border-radius: 10px;
 }
 
 .post-body figcaption,
@@ -229,4 +250,29 @@
   margin: 2.6em 0;
   border: none;
   border-top: 1px solid var(--body-line);
+}
+
+.post-body hr + hr {
+  display: none;
+}
+
+@media (max-width: 720px) {
+  .post-body:where(:not(.tiptap)) > h2,
+  .post-body:where(.tiptap) > h1 {
+    font-size: 22px;
+  }
+
+  .post-body:where(:not(.tiptap)) > h3,
+  .post-body:where(.tiptap) > h2 {
+    font-size: 19px;
+  }
+
+  .post-body:where(:not(.tiptap)) > h4,
+  .post-body:where(.tiptap) > h3 {
+    font-size: 17px;
+  }
+
+  .post-body ul {
+    padding-left: 1.3em;
+  }
 }
