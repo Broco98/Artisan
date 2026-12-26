@@ -125,7 +125,7 @@ export const ko = {
   },
   home: {
     title: '홈',
-    help: '블로그에 들어온 사람이 처음 보는 화면이에요. 글자를 눌러 바로 고쳐요.',
+    help: '블로그에 들어온 사람이 처음 보는 화면이에요. 칸을 눌러 바로 고쳐요.',
     actions: '고친 홈 적용하기',
     onlyMine: '아직 나만 보여요',
     apply: '블로그에 적용',
@@ -134,7 +134,7 @@ export const ko = {
     automatic: '아래는 발행한 글로 저절로 채워져요',
     automaticParts: '블로그 정보, 글쓰기 기록, 최근 글',
     name: { label: '블로그 이름', placeholder: '블로그 이름을 적어 주세요' },
-    tagline: { label: '한 줄 소개', placeholder: '한 줄 소개를 적어 보세요' },
+    tagline: { label: '한 줄 소개', placeholder: '이름 바로 아래에 보일 짧은 말이에요' },
     description: { label: '소개', placeholder: '어떤 글을 쓰는 곳인지 소개해 보세요' },
     links: {
       add: '{{site}} 링크',

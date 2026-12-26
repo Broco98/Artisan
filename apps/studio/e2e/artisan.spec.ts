@@ -17,6 +17,9 @@ test('카테고리를 끌어 옮긴 뒤 글을 쓰고 미리보기, 발행, 전�
     await expect(editor.getByText(name, { exact: true })).toBeVisible()
   }
   await page.keyboard.press('Escape')
+  await expect(editor.getByRole('button', { name: ko.categories.new, exact: true })).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(editor).toHaveCount(0)
   const section = (name: string) => sidebar.locator('.topic').filter({ hasText: name })
   await section('아키텍처').dragTo(section('공부'), { steps: 8 })
   await expect(sidebar.locator('.tree ul').getByText('아키텍처')).toBeVisible()
