@@ -12,13 +12,18 @@ interface Notice {
 
 interface Notices {
   say: (words: string, undo?: () => void) => void
+  clear: () => void
   moveInto: (place: HTMLElement | null) => void
 }
 
-const NoticeContext = createContext<Notices>({ say: () => {}, moveInto: () => {} })
+const NoticeContext = createContext<Notices>({ say: () => {}, clear: () => {}, moveInto: () => {} })
 
 export function useNotice() {
   return useContext(NoticeContext).say
+}
+
+export function useClearNotice() {
+  return useContext(NoticeContext).clear
 }
 
 export function NoticePlace() {
@@ -35,12 +40,13 @@ export function NoticeProvider({ children }: { children: ReactNode }) {
     setHeld(false)
     setNotice({ words, undo })
   }, [])
+  const clear = useCallback(() => setNotice(null), [])
   useEffect(() => {
     if (!notice || held) return
     const timer = setTimeout(() => setNotice(null), SHOWN_MS)
     return () => clearTimeout(timer)
   }, [notice, held])
-  const notices = useMemo(() => ({ say, moveInto }), [say])
+  const notices = useMemo(() => ({ say, clear, moveInto }), [say, clear])
   return (
     <NoticeContext value={notices}>
       {children}

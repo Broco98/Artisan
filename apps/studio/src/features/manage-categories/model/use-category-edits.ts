@@ -1,28 +1,34 @@
 import { useNavigate, useSearch } from '@tanstack/react-router'
+import { useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { CategoryTreeNode } from '@/shared/api'
 import { errorMessage } from '@/shared/lib/error-message'
 import { quotedObject } from '@/shared/lib/korean'
-import { useNotice } from '@/shared/ui/notice'
+import { useClearNotice, useNotice } from '@/shared/ui/notice'
 import { findIn, isNameTaken, isSamePlace, refusedMove, whereNow, type Goal } from './tree'
 import { useCategories } from './use-categories'
 
 export function useCategoryEdits() {
   const { t } = useTranslation()
   const say = useNotice()
+  const clearNotice = useClearNotice()
+  const latest = useRef<Promise<unknown> | null>(null)
   const navigate = useNavigate()
   const { category: looking } = useSearch({ strict: false })
   const categories = useCategories()
   const { treeNow } = categories
 
   async function tell(change: Promise<unknown>, words: string, undo?: () => Promise<unknown>) {
+    latest.current = change
+    clearNotice()
     try {
       await change
     } catch (error) {
       say(errorMessage(error))
       return false
     }
-    say(words, undo && (() => void undo().catch((error: unknown) => say(errorMessage(error)))))
+    if (latest.current === change)
+      say(words, undo && (() => void undo().catch((error: unknown) => say(errorMessage(error)))))
     return true
   }
 
