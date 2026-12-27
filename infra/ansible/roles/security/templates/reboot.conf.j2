@@ -1,0 +1,2 @@
+Unattended-Upgrade::Automatic-Reboot "{{ security_reboot_after_updates | bool | lower }}";
+Unattended-Upgrade::Automatic-Reboot-Time "{{ security_reboot_time_utc }}";

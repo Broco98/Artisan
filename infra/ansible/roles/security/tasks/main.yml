@@ -1,0 +1,8 @@
+- name: SSH
+  ansible.builtin.import_tasks: ssh.yml
+
+- name: 방화벽
+  ansible.builtin.import_tasks: firewall.yml
+
+- name: 자동 업데이트
+  ansible.builtin.import_tasks: updates.yml
