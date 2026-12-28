@@ -15,7 +15,8 @@ Other design docs worth reading when the topic touches them:
 - `docs/user-stories.md`: what Artisan does, completion conditions, the tech layout, things to verify while building, and the build order
 - `docs/design/`: why the code is the way it is, and its traps, per area (code has no comments, so this is where that knowledge lives). Read the file for the area before changing it, and update it when the reason changes
 - `docs/research/`: findings on external APIs, Tistory automation, and Rust DB access, with sources
-- `docs/learning/`: notes on what would change if Artisan became a service (not to be built now)
+- `docs/product.md` and `docs/business.md`: who Artisan is for, what it deliberately leaves out, the build order, and how it earns money
+- `docs/learning/`: study notes comparing Artisan with other tools (Ghost, RSS)
 
 If any of these files don't exist, **proceed silently**. Don't flag their absence; don't suggest creating them upfront. The `/domain-modeling` skill (reached via `/grill-with-docs` and `/improve-codebase-architecture`) creates them lazily when terms or decisions actually get resolved.
 
