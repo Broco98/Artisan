@@ -1,3 +1,4 @@
+mod client_ip;
 mod csrf;
 mod error;
 mod json;
@@ -12,6 +13,7 @@ use axum::{
 };
 use uuid::Uuid;
 
+pub use client_ip::ClientIp;
 pub use csrf::require_artisan_header;
 pub use error::error_response;
 pub use json::Json;

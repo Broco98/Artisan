@@ -16,6 +16,7 @@ use super::{
 };
 use crate::{
     AppState,
+    content::SearchWords,
     error::{ApiError, ErrorCode},
     web::{Json, Owner, Path, Query},
 };
@@ -23,8 +24,8 @@ use crate::{
 pub fn router() -> Router<AppState> {
     Router::new()
         .route("/posts", get(list).post(create))
-        .route("/posts/preview", post(preview))
         .route("/posts/covers", get(covers))
+        .route("/posts/numbered/{number}", get(read_by_number))
         .route("/posts/{id}", get(read).put(update).delete(remove))
         .route("/posts/{id}/publish", post(publish))
         .route("/posts/{id}/unpublish", post(unpublish))
@@ -49,19 +50,28 @@ impl From<domain::PostState> for PostState {
     }
 }
 
-impl From<PostState> for domain::PostState {
-    fn from(state: PostState) -> Self {
-        match state {
-            PostState::Draft => Self::Draft,
-            PostState::Public => Self::Public,
-            PostState::Private => Self::Private,
+#[derive(Debug, Clone, Copy, Serialize, TS)]
+#[serde(rename_all = "lowercase")]
+#[ts(export)]
+pub enum PublishNeed {
+    Title,
+    Body,
+    Category,
+}
+
+impl From<domain::PublishNeed> for PublishNeed {
+    fn from(need: domain::PublishNeed) -> Self {
+        match need {
+            domain::PublishNeed::Title => Self::Title,
+            domain::PublishNeed::Body => Self::Body,
+            domain::PublishNeed::Category => Self::Category,
         }
     }
 }
 
 #[derive(Debug, Deserialize)]
 struct ListQuery {
-    state: Option<PostState>,
+    public: Option<bool>,
     category: Option<Uuid>,
     uncategorized: Option<bool>,
     q: Option<String>,
@@ -72,6 +82,8 @@ struct ListQuery {
 #[derive(Debug, Serialize, TS)]
 #[ts(export)]
 pub struct PostList {
+    pub public_total: i64,
+    pub private_total: i64,
     pub has_more: bool,
     pub posts: Vec<PostSummary>,
 }
@@ -90,6 +102,8 @@ pub struct PostSummary {
     pub updated_at: DateTime<Utc>,
     pub number: Option<i64>,
     pub has_changes: bool,
+    pub version: i64,
+    pub publish_needs: Vec<PublishNeed>,
 }
 
 impl From<domain::PostSummary> for PostSummary {
@@ -106,6 +120,8 @@ impl From<domain::PostSummary> for PostSummary {
             updated_at: summary.updated_at,
             number: summary.number,
             has_changes: summary.has_changes,
+            version: summary.version,
+            publish_needs: summary.publish_needs.into_iter().map(Into::into).collect(),
         }
     }
 }
@@ -203,14 +219,14 @@ async fn list(
     owner: Owner,
     Query(query): Query<ListQuery>,
 ) -> Result<Json<PostList>, ApiError> {
-    let posts = usecases::list(
+    let page = usecases::list(
         &state.pool,
         owner.blog,
         domain::ListFilter {
-            state: query.state.map(Into::into),
+            public: query.public,
             category: query.category,
             uncategorized: query.uncategorized.unwrap_or_default(),
-            search: query.q.unwrap_or_default().trim().to_owned(),
+            search: query.q.as_deref().and_then(SearchWords::new),
             oldest: query.oldest.unwrap_or_default(),
             page: query.page.unwrap_or(1),
         },
@@ -218,8 +234,15 @@ async fn list(
     .await
     .map_err(api_error)?;
     Ok(Json(PostList {
-        has_more: posts.len() > 20,
-        posts: posts.into_iter().take(20).map(PostSummary::from).collect(),
+        public_total: page.counts.public,
+        private_total: page.counts.private,
+        has_more: page.posts.len() > 20,
+        posts: page
+            .posts
+            .into_iter()
+            .take(20)
+            .map(PostSummary::from)
+            .collect(),
     }))
 }
 
@@ -237,6 +260,17 @@ async fn create(
     .await
     .map_err(api_error)?;
     Ok((StatusCode::CREATED, Json(post.into())))
+}
+
+async fn read_by_number(
+    State(state): State<AppState>,
+    owner: Owner,
+    Path(number): Path<i64>,
+) -> Result<Json<Post>, ApiError> {
+    let post = usecases::get_by_number(&state.pool, owner.blog, number)
+        .await
+        .map_err(api_error)?;
+    Ok(Json(post.into()))
 }
 
 async fn read(
@@ -313,25 +347,4 @@ async fn unpublish(
         .await
         .map_err(api_error)?;
     Ok(Json(post.into()))
-}
-
-#[derive(Serialize, TS)]
-#[ts(export)]
-pub struct PostPreview {
-    pub html: String,
-    pub reading_minutes: u32,
-}
-
-async fn preview(
-    _owner: Owner,
-    Json(body): Json<Value>,
-) -> Result<impl axum::response::IntoResponse, ApiError> {
-    let (html, reading_minutes) = usecases::preview(&body).map_err(api_error)?;
-    Ok((
-        [(axum::http::header::CACHE_CONTROL, "private, no-store")],
-        Json(PostPreview {
-            html,
-            reading_minutes,
-        }),
-    ))
 }

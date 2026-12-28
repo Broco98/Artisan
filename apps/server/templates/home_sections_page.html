@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>블로그 홈에서 저절로 채워지는 부분</title>
+<base target="_blank">
+<link rel="stylesheet" href="{{ crate::reading::http::templates::FONT_STYLESHEET }}">
+<link rel="stylesheet" href="{{ crate::reading::http::templates::stylesheet_href() }}">
+<script src="{{ crate::reading::http::templates::script_href() }}"></script>
+</head>
+<body class="sections-only">
+<div class="main">
+<main class="page">
+{% include "home_sections.html" %}
+</main>
+</div>
+<div class="tip" hidden data-tip></div>
+</body>
+</html>

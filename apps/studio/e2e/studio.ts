@@ -1,0 +1,113 @@
+import { expect, type FrameLocator, type Locator, type Page } from '@playwright/test'
+import { ko } from '../src/shared/i18n/ko.ts'
+import { E2E } from './env.ts'
+
+const publish = ko.postEdit.publish
+const headers = { 'X-Artisan': '1' }
+
+export interface Doc {
+  type: string
+  attrs?: Record<string, unknown>
+  marks?: { type: string; attrs?: Record<string, unknown> }[]
+  content?: Doc[]
+  text?: string
+}
+
+export const paragraph = (text: string): Doc => ({ type: 'paragraph', content: text ? [{ type: 'text', text }] : [] })
+
+export async function logIn(page: Page) {
+  const login = await page.request.post('/api/session', { headers, data: { password: E2E.password } })
+  expect(login.status()).toBe(200)
+}
+
+export async function createCategory(page: Page, name: string, parent_id?: string): Promise<string> {
+  const reply = await page.request.post('/api/categories', { headers, data: { name, parent_id } })
+  expect(reply.status(), await reply.text()).toBe(201)
+  return ((await reply.json()) as { id: string }).id
+}
+
+export async function createPost(page: Page, title: string, content: Doc[], category_id?: string): Promise<string> {
+  const created = await page.request.post('/api/posts', { headers })
+  expect(created.status()).toBe(201)
+  const { id, version } = (await created.json()) as { id: string; version: number }
+  const data = { version, title, category_id, body: { type: 'doc', content } }
+  const saved = await page.request.put(`/api/posts/${id}`, { headers, data })
+  expect(saved.status(), await saved.text()).toBe(200)
+  return id
+}
+
+export async function savedBlocks(page: Page, id: string): Promise<Doc[]> {
+  const reply = await page.request.get(`/api/posts/${id}`)
+  return ((await reply.json()) as { body: Doc }).body.content ?? []
+}
+
+export async function pick(picker: Locator, name: string) {
+  await picker.click()
+  await picker.page().getByRole('option', { name, exact: true }).click()
+  await expect(picker).toHaveText(name)
+}
+
+export async function openAccountMenu(page: Page) {
+  const openSidebar = page.getByRole('button', { name: ko.admin.openSidebar })
+  if (await openSidebar.isVisible()) await openSidebar.click()
+  await page.getByRole('button', { name: ko.admin.account.replace('{{name}}', E2E.blogName) }).click()
+}
+
+export async function pickFromAccountMenu(page: Page, name: string) {
+  await openAccountMenu(page)
+  await page.getByRole('menuitem', { name, exact: true }).click()
+}
+
+export async function pickFromPostMenu(page: Page, name: string) {
+  await page.getByRole('button', { name: ko.postEdit.menu, exact: true }).click()
+  await page.getByRole('menuitem', { name, exact: true }).click()
+}
+
+export async function openPublishWindow(page: Page, name: string): Promise<Locator> {
+  await page.getByRole('banner').getByRole('button', { name, exact: true }).click()
+  const window = page.getByRole('dialog', { name, exact: true })
+  await expect(window).toBeVisible()
+  return window
+}
+
+export async function publishFromWindow(page: Page, name: string): Promise<string> {
+  await page.getByRole('dialog', { name, exact: true }).getByRole('button', { name, exact: true }).click()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  const note = page.locator('.reader-note')
+  await expect(note).toContainText(ko.reader.done)
+  const address = await note.locator('.address-link').getAttribute('href')
+  await turnToMine(page)
+  return address!
+}
+
+export async function turnToReader(page: Page): Promise<FrameLocator> {
+  await lens(page, ko.reader.reader).click()
+  return readerPage(page)
+}
+
+export async function readerPage(page: Page): Promise<FrameLocator> {
+  await expect(page.locator('.shell')).toHaveAttribute('data-reader', /whole|phone/)
+  await expect(page.locator('.reader-frame')).toHaveCount(1)
+  return page.locator('.reader-frame:not([data-loading])').contentFrame()
+}
+
+export async function turnToMine(page: Page) {
+  await lens(page, ko.reader.mine).click()
+  await expect(page.locator('.reader-frame')).toHaveCount(0)
+}
+
+export const lens = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
+
+export async function publishPost(page: Page, name: string = publish.private): Promise<string> {
+  await openPublishWindow(page, name)
+  return publishFromWindow(page, name)
+}
+
+export async function makePrivate(page: Page) {
+  const window = await openPublishWindow(page, publish.public)
+  await window.getByRole('button', { name: publish.unpublish, exact: true }).click()
+  const result = page.getByRole('dialog', { name: publish.unpublished, exact: true })
+  await expect(result).toContainText(publish.unpublishedHelp)
+  await result.locator('.window-foot').getByRole('button', { name: ko.common.done, exact: true }).click()
+  await expect(result).toBeHidden()
+}

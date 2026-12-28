@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import { ko } from '../src/shared/i18n/ko.ts'
 import { E2E } from './env.ts'
+import { pickFromAccountMenu } from './studio.ts'
 
 async function logIn(page: Page) {
   await page.goto('/admin/login')
@@ -15,8 +16,7 @@ test('주인은 휴대폰을 잃어버리면 설정에서 모든 기기를 로�
   await logIn(phone)
   await logIn(laptop)
 
-  await phone.getByRole('button', { name: '사이드바 열기' }).click()
-  await phone.getByRole('button', { name: ko.admin.settings, exact: true }).click()
+  await pickFromAccountMenu(phone, ko.admin.settings)
   await expect(phone).toHaveURL(/\/admin\/settings$/)
 
   await phone.getByRole('button', { name: ko.settings.logOutEverywhere }).click()

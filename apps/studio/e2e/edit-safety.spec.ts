@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 import { expect, test, type Page } from '@playwright/test'
 import { ko } from '../src/shared/i18n/ko.ts'
 import { E2E } from './env.ts'
+import { lens, openPublishWindow, pickFromAccountMenu, publishFromWindow, publishPost, turnToReader } from './studio.ts'
 
 const headers = { 'X-Artisan': '1' }
 const publish = ko.postEdit.publish
@@ -65,14 +66,13 @@ test('로그아웃은 마지막 저장이 실패하면 입력을 보존하고 �
   page.on('request', (request) => {
     if (request.method() === 'DELETE' && request.url().endsWith('/api/session')) order.push('logout')
   })
-  const logout = page.getByRole('button', { name: ko.admin.logout, exact: true })
   await titleBox(page).fill('세션을 닫기 전의 마지막 문장')
-  await logout.click()
+  await pickFromAccountMenu(page, ko.admin.logout)
   await expect(page.getByRole('status')).toHaveText(ko.postEdit.save.error)
   await expect(titleBox(page)).toHaveValue('세션을 닫기 전의 마지막 문장')
   expect(order).toEqual([])
   const retry = page.waitForRequest((request) => request.method() === 'PUT')
-  await logout.click()
+  await pickFromAccountMenu(page, ko.admin.logout)
   await retry
   expect(order).toEqual([])
   save.release()
@@ -96,16 +96,15 @@ test('비공개 전환 시 다른 기기의 수정본을 발견하면 발행 전
     data: { version, title, category_id: categoryId, body: text('두 번째 기기의 개인 기록') },
   })
   expect(external.status()).toBe(200)
-  await page.getByRole('button', { name: publish.manage }).click()
-  await page.getByRole('button', { name: publish.unpublish }).click()
+  const manage = await openPublishWindow(page, publish.public)
+  await manage.getByRole('button', { name: publish.unpublish }).click()
   const conflict = page.getByRole('alertdialog', { name: ko.conflict.title })
   await expect(conflict).toBeVisible()
   expect((await page.request.get(`/posts/${number}`)).status()).toBe(404)
   await conflict.getByRole('button', { name: ko.conflict.overwrite }).click()
   await expect(page.getByRole('status')).toHaveText(ko.postEdit.save.saved)
-  await page.getByRole('button', { name: publish.start }).click()
-  await page.getByRole('button', { name: publish.republish }).click()
-  await expect(page.getByText(ko.posts.state.public, { exact: true })).toBeVisible()
+  await publishPost(page)
+  await expect(page.getByText(ko.posts.access.public, { exact: true })).toBeVisible()
   const reader = await page.request.get(`/posts/${number}`)
   const html = await reader.text()
   expect(html).toContain('처음 본문')
@@ -115,15 +114,14 @@ test('비공개 전환 시 다른 기기의 수정본을 발견하면 발행 전
 test('공개 경로 조회 중이거나 지정한 카테고리가 사라지면 발행할 수 없다', async ({ page }) => {
   const { id, categoryId } = await preparePost(page, '사라진 경로 확인')
   await page.goto(`/admin/posts/${id}`)
-  await expect(page.getByRole('combobox', { name: ko.postEdit.category.label })).toHaveValue(categoryId)
+  await expect(page.getByRole('combobox', { name: ko.postEdit.category.label })).toHaveText('사라진 경로 확인')
   const load = gate()
   await page.route('**/api/categories', async (route) => {
     await load.wait
     await route.continue()
   })
-  await page.getByRole('button', { name: publish.start }).click()
-  const dialog = page.getByRole('dialog')
-  const submit = dialog.getByRole('button', { name: publish.button, exact: true })
+  const dialog = await openPublishWindow(page, publish.private)
+  const submit = dialog.getByRole('button', { name: publish.private, exact: true })
   await expect(dialog).toContainText(publish.checkingPath)
   await expect(submit).toBeDisabled()
   const deleted = await page.request.delete(`/api/categories/${categoryId}`, { headers })
@@ -133,7 +131,7 @@ test('공개 경로 조회 중이거나 지정한 카테고리가 사라지면 �
   await expect(submit).toBeDisabled()
 })
 
-test('본문 그림을 올리는 동안에는 미리보기와 발행을 기다리고 완료한 그림을 그대로 공개한다', async ({ page }) => {
+test('본문 그림을 올리는 동안에는 독자 화면과 발행을 기다리고 완료한 그림을 그대로 공개한다', async ({ page }) => {
   const { id } = await preparePost(page, '지연된 본문 그림')
   const upload = gate()
   await page.route('**/api/images', async (route) => {
@@ -155,18 +153,15 @@ test('본문 그림을 올리는 동안에는 미리보기와 발행을 기다�
   const buffer = readFileSync(new URL('../../server/tests/fixtures/images/ownership.png', import.meta.url))
   await (await chooser).setFiles([{ name: 'photo.png', mimeType: 'image/png', buffer }])
   await expect(editor.getByText(ko.image.uploading)).toBeVisible()
-  const preview = page.getByRole('button', { name: ko.postEdit.preview.title })
-  await expect(preview).toBeDisabled()
-  await expect(page.getByRole('button', { name: publish.start })).toBeDisabled()
+  await expect(lens(page, ko.reader.reader)).toBeDisabled()
+  await expect(page.getByRole('button', { name: publish.private, exact: true })).toBeDisabled()
   upload.release()
   await expect(editor.locator('figure img')).toBeVisible()
   const src = await editor.locator('figure img').getAttribute('src')
-  await preview.click()
-  const dialog = page.getByRole('dialog')
-  await expect(dialog.locator('figure img')).toHaveAttribute('src', src!)
-  await dialog.getByRole('button', { name: publish.start }).click()
-  await dialog.getByRole('button', { name: publish.button, exact: true }).click()
-  await expect(page.getByText(ko.posts.state.public, { exact: true })).toBeVisible()
+  await expect((await turnToReader(page)).locator('figure img')).toHaveAttribute('src', src!)
+  await page.getByRole('banner').getByRole('button', { name: publish.private, exact: true }).click()
+  await publishFromWindow(page, publish.private)
+  await expect(page.getByText(ko.posts.access.public, { exact: true })).toBeVisible()
   const post = await page.request.get(`/api/posts/${id}`)
   const { number } = (await post.json()) as { number: number }
   const reader = await page.request.get(`/posts/${number}`)
@@ -174,17 +169,16 @@ test('본문 그림을 올리는 동안에는 미리보기와 발행을 기다�
 })
 
 test('공개 경로 조회가 실패하면 이전 경로로 발행할 수 없고 다시 불러온 뒤에 발행할 수 있다', async ({ page }) => {
-  const { id, categoryId } = await preparePost(page, '경로 다시 불러오기')
+  const { id } = await preparePost(page, '경로 다시 불러오기')
   await page.goto(`/admin/posts/${id}`)
-  await expect(page.getByRole('combobox', { name: ko.postEdit.category.label })).toHaveValue(categoryId)
+  await expect(page.getByRole('combobox', { name: ko.postEdit.category.label })).toHaveText('경로 다시 불러오기')
   await page.route('**/api/categories', (route) => route.abort())
-  await page.getByRole('button', { name: publish.start }).click()
-  const dialog = page.getByRole('dialog')
-  const submit = dialog.getByRole('button', { name: publish.button, exact: true })
+  const dialog = await openPublishWindow(page, publish.private)
+  const submit = dialog.getByRole('button', { name: publish.private, exact: true })
   await expect(dialog).toContainText(publish.unavailablePath, { timeout: 15_000 })
   await expect(submit).toBeDisabled()
   await page.unroute('**/api/categories')
   await dialog.getByRole('button', { name: ko.common.reload }).click()
-  await expect(dialog).toContainText('경로 다시 불러오기')
+  await expect(dialog).toContainText(publish.scope.replace('{{path}}', '경로 다시 불러오기'))
   await expect(submit).toBeEnabled()
 })

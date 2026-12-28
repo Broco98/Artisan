@@ -27,7 +27,7 @@ export function ConflictDialog({
           <AlertDialogDescription>{t('conflict.description')}</AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <Button variant="outline" onClick={onLoad}>
+          <Button variant="secondary" onClick={onLoad}>
             {t('conflict.load')}
           </Button>
           <Button onClick={onOverwrite}>{t('conflict.overwrite')}</Button>

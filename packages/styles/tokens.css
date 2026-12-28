@@ -1,0 +1,63 @@
+:root {
+  color-scheme: light dark;
+  --point: light-dark(#457b6b, #8abdab);
+
+  --color-page: light-dark(#ffffff, #191918);
+  --color-surface: light-dark(#f9f9f8, #202020);
+  --color-hover: light-dark(#f2f2f0, #2a2a29);
+  --color-selected: light-dark(#eaeae7, #333331);
+  --color-line: light-dark(#e8e8e5, #30302e);
+  --color-line-strong: light-dark(#878781, #7f7f79);
+  --color-text: light-dark(#2a2a28, #e8e8e5);
+  --color-text-soft: light-dark(#696964, #a6a6a0);
+  --color-accent: var(--point);
+  --color-accent-hover: color-mix(in srgb, var(--color-accent), light-dark(black, white) 20%);
+  --color-accent-soft: light-dark(
+    color-mix(in srgb, var(--color-accent) 13%, white),
+    color-mix(in srgb, var(--color-accent) 20%, var(--color-page))
+  );
+  --color-accent-text: light-dark(
+    color-mix(in srgb, var(--color-accent), black 14%),
+    color-mix(in srgb, var(--color-accent), white 25%)
+  );
+  --color-on-accent: light-dark(#ffffff, #14211d);
+  --color-danger: light-dark(#b3352b, #ff9a8f);
+  --color-danger-soft: light-dark(#fbeae8, #3a1d1a);
+
+  --font-sans: "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont, system-ui, "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", sans-serif;
+  --font-brand: Georgia, serif;
+  --font-code: "JetBrains Mono", ui-monospace, monospace;
+
+  --type-display: 700 36px/1.3 var(--font-sans);
+  --type-title: 680 26px/1.35 var(--font-sans);
+  --type-heading: 650 20px/1.45 var(--font-sans);
+  --type-body: 420 17px/1.8 var(--font-sans);
+  --type-ui: 500 15px/1.5 var(--font-sans);
+  --type-caption: 460 13px/1.5 var(--font-sans);
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 36px;
+  --space-7: 56px;
+  --space-8: 88px;
+
+  --radius: 10px;
+  --radius-small: calc(var(--radius) * 0.6);
+  --radius-large: calc(var(--radius) * 1.6);
+
+  --control: 44px;
+  --control-small: 36px;
+
+  --shadow-float: 0 1px 2px light-dark(#1522190f, #0006), 0 12px 32px light-dark(#1522191f, #0009);
+}
+
+[data-theme="light"] {
+  color-scheme: light;
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+}

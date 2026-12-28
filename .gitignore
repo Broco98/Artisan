@@ -12,4 +12,6 @@ playwright/.cache/
 
 media/
 
+deploy/backups/
+
 .DS_Store

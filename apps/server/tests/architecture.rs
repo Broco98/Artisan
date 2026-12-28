@@ -18,7 +18,7 @@ const FEATURES: [(&str, &[&str]); 10] = [
     ("cards", &["images", "content"]),
     ("owner", &["blog"]),
     ("writing_records", &["content"]),
-    ("blog", &[]),
+    ("blog", &["images"]),
     ("images", &[]),
     ("link_previews", &[]),
     ("content", &[]),

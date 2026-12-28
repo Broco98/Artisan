@@ -117,7 +117,7 @@ async fn 글의_그림은_그림_주소와_올릴_때_받은_크기를_가져야
 }
 
 #[sqlx::test]
-async fn 그림은_본문의_맨_위에만_둔다(pool: PgPool) {
+async fn 그림은_글자_사이나_첫_줄이_아니라_블록_자리에_둔다(pool: PgPool) {
     let h = Harness::new(pool).await;
     let owner = h.log_in().await;
     let png = 올린_그림(&h, &owner, "ownership.png").await;
@@ -131,14 +131,8 @@ async fn 그림은_본문의_맨_위에만_둔다(pool: PgPool) {
             ] }] }),
         ),
         (
-            "인용 안",
+            "인용의 첫 줄",
             json!({ "type": "doc", "content": [{ "type": "blockquote", "content": [figure] }] }),
-        ),
-        (
-            "목록 항목 안",
-            json!({ "type": "doc", "content": [{ "type": "bulletList", "content": [
-                { "type": "listItem", "content": [문단("항목"), figure] }
-            ] }] }),
         ),
         (
             "캡션을 그림 안의 글자로",
@@ -419,4 +413,27 @@ async fn 저장하지_못한다(
     assert_eq!(reply.error_code(), "validation", "{what}");
     let now = h.get(&글_주소(post)).session(owner).await.json();
     assert_eq!(&now, post, "거절한 저장은 글을 바꾸지 않는다: {what}");
+}
+
+#[sqlx::test]
+async fn 다른_블록_안에_둔_그림도_글이_쓰는_그림이라_독자에게_보인다(
+    pool: PgPool,
+) {
+    let h = Harness::new(pool).await;
+    let owner = h.log_in().await;
+    let png = 올린_그림(&h, &owner, "ownership.png").await;
+    let post = 발행할_글(&h, &owner, &[]).await;
+    let body = json!({ "type": "doc", "content": [{ "type": "bulletList", "content": [
+        { "type": "listItem", "content": [
+            문단("항목"),
+            { "type": "callout", "content": [문단("콜아웃"), 그림_노드(&png, "안쪽 그림")] }
+        ] }
+    ] }] });
+    let post = 저장한다(&h, &owner, &post, body).await;
+    let address = png["url"].as_str().unwrap();
+    assert_eq!(h.get(address).await.status, StatusCode::NOT_FOUND);
+
+    발행한다(&h, &owner, &post).await;
+
+    assert_eq!(h.get(address).await.status, StatusCode::OK);
 }

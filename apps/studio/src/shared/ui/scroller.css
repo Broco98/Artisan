@@ -1,0 +1,49 @@
+@property --fade-top {
+  inherits: false;
+  initial-value: 0px;
+  syntax: "<length>";
+}
+
+@property --fade-bottom {
+  inherits: false;
+  initial-value: 0px;
+  syntax: "<length>";
+}
+
+@keyframes fade-edges {
+  0% {
+    --fade-top: 0px;
+    --fade-bottom: 28px;
+  }
+
+  12%,
+  88% {
+    --fade-top: 28px;
+    --fade-bottom: 28px;
+  }
+
+  100% {
+    --fade-top: 28px;
+    --fade-bottom: 0px;
+  }
+}
+
+.scroller {
+  padding: var(--space-1);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scroll-padding: 28px;
+}
+
+@supports (animation-timeline: scroll()) {
+  .scroller {
+    animation: fade-edges linear;
+    animation-timeline: scroll(self);
+    mask: linear-gradient(
+      transparent,
+      #000 var(--fade-top),
+      #000 calc(100% - var(--fade-bottom)),
+      transparent
+    );
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE blogs\n         SET name = $2, description = $3, picture_file_name = $4, threads_url = $5, github_url = $6\n         WHERE id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "01c4d9a840a15614aa1d99dd8d55d0d9163799e2411f31809baaa8d03cf5d750"
+}

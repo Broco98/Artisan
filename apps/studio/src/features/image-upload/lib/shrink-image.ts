@@ -12,24 +12,47 @@ export class UnreadableImageError extends Error {
 export async function shrinkImage(file: Blob): Promise<Blob> {
   if (await hasGifSignature(file)) return file
 
-  let uprightBitmap: ImageBitmap
+  const bitmap = await uprightBitmap(file)
+  const scale = Math.min(1, MAX_LONG_SIDE / Math.max(bitmap.width, bitmap.height))
+  const whole = { x: 0, y: 0, width: bitmap.width, height: bitmap.height }
+  return reencodeWithoutExif(bitmap, whole, scale)
+}
+
+export async function cropToSquare(file: Blob, side: number): Promise<Blob> {
+  const bitmap = await uprightBitmap(file)
+  const short = Math.min(bitmap.width, bitmap.height)
+  const middle = {
+    x: (bitmap.width - short) / 2,
+    y: (bitmap.height - short) / 2,
+    width: short,
+    height: short,
+  }
+  return reencodeWithoutExif(bitmap, middle, Math.min(1, side / short))
+}
+
+async function uprightBitmap(file: Blob): Promise<ImageBitmap> {
   try {
-    uprightBitmap = await createImageBitmap(file)
+    return await createImageBitmap(file)
   } catch (e) {
     throw new UnreadableImageError(e)
   }
-  return reencodeWithoutExif(uprightBitmap)
 }
 
-async function reencodeWithoutExif(bitmap: ImageBitmap): Promise<Blob> {
-  const scale = Math.min(1, MAX_LONG_SIDE / Math.max(bitmap.width, bitmap.height))
+interface Part {
+  x: number
+  y: number
+  width: number
+  height: number
+}
+
+async function reencodeWithoutExif(bitmap: ImageBitmap, part: Part, scale: number): Promise<Blob> {
   const canvas = document.createElement('canvas')
-  canvas.width = Math.max(1, Math.round(bitmap.width * scale))
-  canvas.height = Math.max(1, Math.round(bitmap.height * scale))
+  canvas.width = Math.max(1, Math.round(part.width * scale))
+  canvas.height = Math.max(1, Math.round(part.height * scale))
   const ctx = canvas.getContext('2d')
   if (!ctx) throw new Error('canvas 2d를 쓸 수 없다')
   ctx.imageSmoothingQuality = 'high'
-  ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height)
+  ctx.drawImage(bitmap, part.x, part.y, part.width, part.height, 0, 0, canvas.width, canvas.height)
   bitmap.close()
 
   const webpOrPngFallback = await toBlob(canvas, 'image/webp')

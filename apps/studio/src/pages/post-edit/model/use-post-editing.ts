@@ -77,14 +77,14 @@ export function usePostEditing(initialPost: Post, onLoad: (post: Post) => void) 
     },
   })
 
-  function startPublish() {
+  function startPublish(published: () => void) {
     unpublish.reset()
     if (draft.current.categoryId === null) {
       setNeedCategory(true)
       return
     }
     setNeedCategory(false)
-    publish.mutate()
+    publish.mutate(undefined, { onSuccess: published })
   }
 
   const unpublish = useMutation({
@@ -179,7 +179,8 @@ export function usePostEditing(initialPost: Post, onLoad: (post: Post) => void) 
   const unpublishProblem = unpublish.isError ? errorMessage(unpublish.error) : null
 
   useBlocker({
-    shouldBlockFn: async ({ next }) => {
+    shouldBlockFn: async ({ current, next }) => {
+      if (next.pathname === current.pathname) return false
       if (next.pathname === '/login' || remove.isPending || remove.isSuccess) return false
       if (uploading || publish.isPending || unpublish.isPending) return true
       return !(await autosave.flush())

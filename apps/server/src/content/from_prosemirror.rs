@@ -2,7 +2,7 @@ use serde::Deserialize;
 use serde_json::{Map, Value};
 
 use super::ir::{
-    Block, Code, HeadingLevel, Image, Inline, List, ListItem, ListKind, Marks, Table, TableCell,
+    Block, Code, HeadingLevel, Image, Inline, List, ListKind, Marks, Parent, Table, TableCell,
     is_allowed_link,
 };
 use crate::image_file::ImageFile;
@@ -71,8 +71,13 @@ fn block(node: &PmNode) -> Result<Block, ContentError> {
             inlines(&node.content)?,
         )),
         "bulletList" | "orderedList" => Ok(Block::List(list(node)?)),
-        "blockquote" => Ok(Block::Quote(paragraphs(node, "인용 안")?)),
-        "callout" => Ok(Block::Callout(paragraphs(node, "콜아웃 안")?)),
+        "blockquote" => Ok(Block::Quote(frame(node, "인용", "인용의 첫머리")?)),
+        "callout" => Ok(Block::Callout(frame(node, "콜아웃", "콜아웃의 첫머리")?)),
+        "nested" => Ok(Block::Nested(parent(
+            node,
+            "들여 쓴 문단",
+            "들여 쓴 문단의 첫머리",
+        )?)),
         "codeBlock" => Ok(Block::Code(code(node)?)),
         "horizontalRule" => match node.content.first() {
             None => Ok(Block::Divider),
@@ -228,7 +233,7 @@ fn list(node: &PmNode) -> Result<List, ContentError> {
         .content
         .iter()
         .map(|child| match child.kind.as_str() {
-            "listItem" => list_item(child),
+            "listItem" => parent(child, "목록 항목", "목록 항목의 첫머리"),
             other => Err(ContentError::UnsupportedNode {
                 name: other.to_owned(),
                 place: "목록 안",
@@ -252,30 +257,35 @@ fn list_start(node: &PmNode) -> Result<i32, ContentError> {
     }
 }
 
-fn list_item(node: &PmNode) -> Result<ListItem, ContentError> {
+fn frame(
+    node: &PmNode,
+    name: &'static str,
+    first_place: &'static str,
+) -> Result<Parent, ContentError> {
+    if node.content.is_empty() {
+        return Ok(Parent::default());
+    }
+    parent(node, name, first_place)
+}
+
+fn parent(
+    node: &PmNode,
+    name: &'static str,
+    first_place: &'static str,
+) -> Result<Parent, ContentError> {
     let (first, rest) = node
         .content
         .split_first()
-        .ok_or(ContentError::Empty("목록 항목"))?;
+        .ok_or(ContentError::Empty(name))?;
     if first.kind != "paragraph" {
         return Err(ContentError::UnsupportedNode {
             name: first.kind.clone(),
-            place: "목록 항목의 첫머리",
+            place: first_place,
         });
     }
-    let children = rest
-        .iter()
-        .map(|child| match child.kind.as_str() {
-            "bulletList" | "orderedList" => list(child),
-            other => Err(ContentError::UnsupportedNode {
-                name: other.to_owned(),
-                place: "목록 항목 안",
-            }),
-        })
-        .collect::<Result<_, _>>()?;
-    Ok(ListItem {
+    Ok(Parent {
         text: inlines(&first.content)?,
-        children,
+        children: rest.iter().map(block).collect::<Result<_, _>>()?,
     })
 }
 

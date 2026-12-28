@@ -1,0 +1,1 @@
+{% if let Some(picture) = frame.blog_picture %}<img class="mark" src="{{ picture }}" alt="">{% else %}<span class="mark" aria-hidden="true">{{ frame.blog_initial() }}</span>{% endif %}

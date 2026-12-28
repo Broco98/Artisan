@@ -1,6 +1,7 @@
 import { CodeBlock } from '@tiptap/extension-code-block'
 import { NodeViewContent, NodeViewWrapper, ReactNodeViewRenderer, type ReactNodeViewProps } from '@tiptap/react'
 import { useTranslation } from 'react-i18next'
+import { Picker } from '@/shared/ui/picker'
 import { codeHighlight } from './code-highlight'
 import { CODE_LANGUAGES, isCodeLanguage } from '../config/code-languages'
 
@@ -17,24 +18,19 @@ function CodeBlockView({ node, updateAttributes, editor }: ReactNodeViewProps) {
   const { t } = useTranslation()
   const language = typeof node.attrs.language === 'string' ? node.attrs.language : ''
   const unlistedLanguage = language !== '' && !isCodeLanguage(language)
+  const languages = unlistedLanguage ? [...CODE_LANGUAGES, language] : CODE_LANGUAGES
 
   return (
     <NodeViewWrapper className="code-block" data-code-block="">
       <div contentEditable={false} className="code-block-language" data-code-head="">
-        <select
-          aria-label={t('postEdit.code.language')}
+        <Picker
+          label={t('postEdit.code.language')}
           value={language}
+          options={[{ value: '', name: t('postEdit.code.plain') }, ...languages.map((name) => ({ value: name, name }))]}
+          onChange={(chosen) => updateAttributes({ language: chosen || null })}
           disabled={!editor.isEditable}
-          onChange={(e) => updateAttributes({ language: e.target.value || null })}
-        >
-          <option value="">{t('postEdit.code.plain')}</option>
-          {CODE_LANGUAGES.map((name) => (
-            <option key={name} value={name}>
-              {name}
-            </option>
-          ))}
-          {unlistedLanguage && <option value={language}>{language}</option>}
-        </select>
+          className="language-pick"
+        />
       </div>
       <pre>
         <NodeViewContent<'code'> as="code" />

@@ -1,0 +1,149 @@
+.tree-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: var(--space-4);
+}
+
+.tree-head h2 {
+  padding: 0 var(--space-3);
+  color: var(--color-text-soft);
+  font: var(--type-caption);
+}
+
+.tree-head .round {
+  width: var(--row);
+  height: var(--row);
+}
+
+.tree-head .lucide {
+  width: 17px;
+  height: 17px;
+}
+
+.tree-first {
+  color: var(--color-text-soft);
+}
+
+.topic {
+  position: relative;
+  border-radius: var(--radius);
+}
+
+.topic .side-row {
+  padding-left: 38px;
+  user-select: none;
+}
+
+.tree ul .topic .side-row {
+  padding-left: 54px;
+}
+
+.topic .count {
+  min-width: 20px;
+  text-align: right;
+}
+
+.tree ul {
+  position: relative;
+}
+
+.tree ul::before {
+  position: absolute;
+  z-index: 1;
+  top: 2px;
+  bottom: 2px;
+  left: 21px;
+  width: 1px;
+  background: var(--color-line);
+  content: "";
+}
+
+.topic-fold,
+.topic-more {
+  position: absolute;
+  z-index: 1;
+  top: 0;
+  display: grid;
+  place-items: center;
+  height: 100%;
+  border-radius: var(--radius);
+  color: var(--color-text-soft);
+}
+
+.topic-fold {
+  left: 3px;
+  width: var(--row);
+}
+
+.topic-more {
+  right: 3px;
+  width: 34px;
+}
+
+.topic-fold:hover,
+.topic-more:is(:hover, [data-state="open"]) {
+  color: var(--color-text);
+}
+
+.topic-fold .lucide {
+  width: 15px;
+  height: 15px;
+  transition: rotate 0.15s;
+}
+
+.topic-fold[aria-expanded="true"] .lucide {
+  rotate: 90deg;
+}
+
+@media (hover: hover) {
+  .topic-more {
+    opacity: 0;
+  }
+
+  .topic:is(:hover, :has([data-state="open"])) .side-row:not([aria-current="page"]) {
+    background: var(--color-hover);
+  }
+
+  .topic:is(:hover, :has([data-state="open"], .topic-more:focus-visible)) .topic-more {
+    opacity: 1;
+  }
+
+  .topic:is(:hover, :has([data-state="open"], .topic-more:focus-visible)) .count {
+    visibility: hidden;
+  }
+}
+
+@media (hover: none) {
+  .topic-more {
+    display: none;
+  }
+}
+
+.naming {
+  padding: 2px 2px 2px 28px;
+}
+
+.tree ul .naming {
+  padding-left: 44px;
+}
+
+.naming input {
+  width: 100%;
+  height: calc(var(--row) - 4px);
+  padding: 0 9px;
+  border: 1px solid var(--color-accent);
+  border-radius: var(--radius-small);
+  outline: 0;
+  background: var(--color-page);
+}
+
+.naming input[aria-invalid] {
+  border-color: var(--color-danger);
+}
+
+.naming p {
+  padding: 2px 9px 4px;
+  color: var(--color-danger);
+  font: var(--type-caption);
+}

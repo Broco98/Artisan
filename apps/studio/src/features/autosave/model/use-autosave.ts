@@ -8,6 +8,7 @@ import {
   useState,
   type RefObject,
 } from 'react'
+import { useSessionEnded } from '@/entities/owner'
 import { versionConflict } from '@/shared/api'
 
 export type AutosaveStatus = 'idle' | 'pending' | 'saving' | 'saved' | 'error' | 'conflict'
@@ -90,6 +91,11 @@ export function useAutosave<Value, Theirs = unknown>({
       saveBeforeLogout.current = null
     }
   }, [blockLogout, flush, saveBeforeLogout])
+
+  const sessionEnded = useSessionEnded()
+  useEffect(() => {
+    if (!sessionEnded) void flush()
+  }, [flush, sessionEnded])
 
   const change = useCallback(
     (value: Value) => {

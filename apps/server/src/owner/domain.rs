@@ -6,16 +6,19 @@ use argon2::{
 };
 use chrono::{DateTime, TimeDelta, Utc};
 use sha2::{Digest, Sha256};
+use unicode_normalization::UnicodeNormalization;
 use uuid::Uuid;
 
 use crate::blog_id::BlogId;
 
 pub const SESSION_LIFETIME: TimeDelta = TimeDelta::days(30);
 const EXTEND_SESSION_AT_MOST_EVERY: TimeDelta = TimeDelta::days(1);
+const PASSWORD_SETUP_LIFETIME: TimeDelta = TimeDelta::hours(24);
+pub const MIN_PASSWORD_CHARACTERS: usize = 15;
 
 pub struct OwnerAccount {
     pub id: Uuid,
-    pub password_hash: String,
+    pub password_hash: Option<String>,
 }
 
 pub struct Session {
@@ -32,14 +35,41 @@ pub fn should_extend(session: &Session, now: DateTime<Utc>) -> bool {
     session_expiry(now) - session.expires_at >= EXTEND_SESSION_AT_MOST_EVERY
 }
 
-pub fn token_hash(token: &str) -> Vec<u8> {
-    Sha256::digest(token.as_bytes()).to_vec()
+pub fn password_setup_expiry(now: DateTime<Utc>) -> DateTime<Utc> {
+    now + PASSWORD_SETUP_LIFETIME
 }
 
-pub fn hash_password(password: &str) -> Result<String, argon2::password_hash::Error> {
-    Argon2::default()
-        .hash_password(password.as_bytes())
-        .map(|h| h.to_string())
+pub fn new_secret() -> String {
+    hex::encode(rand::random::<[u8; 32]>())
+}
+
+pub fn secret_hash(secret: &str) -> Vec<u8> {
+    Sha256::digest(secret.as_bytes()).to_vec()
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct PasswordTooShort;
+
+pub struct NewPassword(String);
+
+impl NewPassword {
+    pub fn parse(text: &str) -> Result<Self, PasswordTooShort> {
+        let password = same_on_every_device(text);
+        if password.chars().count() < MIN_PASSWORD_CHARACTERS {
+            return Err(PasswordTooShort);
+        }
+        Ok(Self(password))
+    }
+
+    pub fn hash(&self) -> Result<String, argon2::password_hash::Error> {
+        Argon2::default()
+            .hash_password(self.0.as_bytes())
+            .map(|h| h.to_string())
+    }
+}
+
+fn same_on_every_device(password: &str) -> String {
+    password.nfc().collect()
 }
 
 pub fn password_matches(password: &str, phc: &str) -> bool {
@@ -47,7 +77,7 @@ pub fn password_matches(password: &str, phc: &str) -> bool {
         return false;
     };
     Argon2::default()
-        .verify_password(password.as_bytes(), &parsed)
+        .verify_password(same_on_every_device(password).as_bytes(), &parsed)
         .is_ok()
 }
 

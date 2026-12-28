@@ -15,6 +15,7 @@ enum ImageUseKind {
     Card,
     PostBody,
     PostPublished,
+    BlogProfile,
 }
 
 fn image_use_columns(user: ImageUser) -> (ImageUseKind, Option<Uuid>, Option<Uuid>) {
@@ -22,6 +23,7 @@ fn image_use_columns(user: ImageUser) -> (ImageUseKind, Option<Uuid>, Option<Uui
         ImageUser::Card(id) => (ImageUseKind::Card, Some(id), None),
         ImageUser::PostBody(id) => (ImageUseKind::PostBody, None, Some(id)),
         ImageUser::PostPublished(id) => (ImageUseKind::PostPublished, None, Some(id)),
+        ImageUser::BlogProfile => (ImageUseKind::BlogProfile, None, None),
     }
 }
 
@@ -72,7 +74,8 @@ pub async fn delete_uses(
     let (kind, card_id, post_id) = image_use_columns(user);
     sqlx::query_scalar!(
         r#"DELETE FROM image_uses
-           WHERE blog_id = $1 AND kind = $2 AND (card_id = $3 OR post_id = $4)
+           WHERE blog_id = $1 AND kind = $2 
+             AND (card_id = $3 OR post_id = $4 OR ($3::uuid IS NULL AND $4::uuid IS NULL))
            RETURNING image_id"#,
         blog.as_uuid(),
         kind as ImageUseKind,
@@ -149,25 +152,26 @@ pub async fn lock_file_until_commit(
     Ok(())
 }
 
-pub async fn is_used_by_public_post(
+pub async fn is_shown_to_readers(
     db: impl PgExecutor<'_>,
     blog: BlogId,
     file_name: &str,
 ) -> sqlx::Result<bool> {
-    let published = sqlx::query_scalar!(
+    let shown = sqlx::query_scalar!(
         r#"SELECT EXISTS (
                SELECT 1
                FROM images AS i
-               JOIN image_uses AS u ON u.image_id = i.id AND u.kind = 'post_published'
-               JOIN posts AS p ON p.id = u.post_id
-               WHERE i.blog_id = $1 AND i.file_name = $2 AND p.blog_id = $1 AND p.state = 'public'
-           ) AS "published!""#,
+               JOIN image_uses AS u ON u.image_id = i.id
+               LEFT JOIN posts AS p ON p.id = u.post_id AND p.blog_id = $1
+               WHERE i.blog_id = $1 AND i.file_name = $2
+                 AND (u.kind = 'blog_profile' OR (u.kind = 'post_published' AND p.state = 'public'))
+           ) AS "shown!""#,
         blog.as_uuid(),
         file_name,
     )
     .fetch_one(db)
     .await?;
-    Ok(published)
+    Ok(shown)
 }
 
 pub async fn by_file_name(

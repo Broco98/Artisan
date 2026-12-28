@@ -114,3 +114,117 @@ async fn 틀린_때가_15분보다_벌어져_있으면_막지_않는다(pool: Pg
 
     assert_eq!(reply.status, StatusCode::OK, "{}", reply.text());
 }
+
+const PROXY: [u8; 4] = [172, 18, 0, 2];
+
+async fn try_through_proxy(h: &Harness, forwarded_for: &str, password: &str) -> Reply {
+    h.post("/api/session")
+        .ip(PROXY)
+        .header("x-forwarded-for", forwarded_for)
+        .json(json!({ "password": password }))
+        .await
+}
+
+async fn fail_through_proxy(h: &Harness, forwarded_for: &str) {
+    let reply = try_through_proxy(h, forwarded_for, WRONG).await;
+    assert_eq!(
+        reply.status,
+        StatusCode::UNAUTHORIZED,
+        "{forwarded_for}: {}",
+        reply.text()
+    );
+}
+
+#[sqlx::test]
+async fn 믿는_프록시_뒤에서는_프록시가_알려_준_독자_ip로_센다(pool: PgPool) {
+    let h = Harness::with(pool, Setup::behind_proxy("172.16.0.0/12")).await;
+    for _ in 0..5 {
+        fail_through_proxy(&h, "203.0.113.7").await;
+    }
+
+    let guesser = try_through_proxy(&h, "203.0.113.7", PASSWORD).await;
+    let owner = try_through_proxy(&h, "198.51.100.9", PASSWORD).await;
+
+    assert_eq!(guesser.status, StatusCode::TOO_MANY_REQUESTS);
+    assert_eq!(owner.status, StatusCode::OK, "{}", owner.text());
+}
+
+#[sqlx::test]
+async fn 독자가_x_forwarded_for_앞쪽을_꾸며도_프록시가_덧붙인_ip로_센다(
+    pool: PgPool,
+) {
+    let h = Harness::with(pool, Setup::behind_proxy("172.16.0.0/12")).await;
+    for i in 1..=5 {
+        fail_through_proxy(&h, &format!("10.9.9.{i}, 203.0.113.7")).await;
+    }
+
+    let reply = try_through_proxy(&h, "10.9.9.99, 203.0.113.7", PASSWORD).await;
+
+    assert_eq!(reply.status, StatusCode::TOO_MANY_REQUESTS);
+}
+
+#[sqlx::test]
+async fn 프록시를_여럿_거치면_믿는_프록시를_오른쪽부터_건너뛴다(
+    pool: PgPool,
+) {
+    let h = Harness::with(pool, Setup::behind_proxy("172.16.0.0/12, 10.0.0.5")).await;
+    for _ in 0..5 {
+        fail_through_proxy(&h, "203.0.113.7, 10.0.0.5").await;
+    }
+
+    let reply = try_through_proxy(&h, "203.0.113.7", PASSWORD).await;
+
+    assert_eq!(reply.status, StatusCode::TOO_MANY_REQUESTS);
+}
+
+#[sqlx::test]
+async fn 믿는_프록시가_없으면_x_forwarded_for를_보지_않고_연결한_ip로_센다(
+    pool: PgPool,
+) {
+    let h = Harness::new(pool).await;
+    for i in 1..=5 {
+        let reply = h
+            .post("/api/session")
+            .ip(PROXY)
+            .header("x-forwarded-for", &format!("203.0.113.{i}"))
+            .json(json!({ "password": WRONG }))
+            .await;
+        assert_eq!(reply.status, StatusCode::UNAUTHORIZED, "{}", reply.text());
+    }
+
+    let reply = try_through_proxy(&h, "198.51.100.9", PASSWORD).await;
+
+    assert_eq!(reply.status, StatusCode::TOO_MANY_REQUESTS);
+}
+
+#[test]
+fn 믿는_프록시_목록에_ip가_아닌_값이_있으면_그_값을_알린다() {
+    let error = "172.16.0.0/12, caddy"
+        .parse::<artisan::config::TrustedProxies>()
+        .unwrap_err();
+
+    assert!(error.to_string().contains("caddy"), "{error}");
+}
+
+#[sqlx::test]
+async fn x_forwarded_for_오른쪽_끝이_글자가_아니면_거기서_멈추고_프록시_ip로_센다(
+    pool: PgPool,
+) {
+    let h = Harness::with(pool, Setup::behind_proxy("172.16.0.0/12")).await;
+    let try_with_broken_last_line = |guess: u8, password: &'static str| {
+        h.post("/api/session")
+            .ip(PROXY)
+            .appended_header("x-forwarded-for", format!("198.51.100.{guess}").as_bytes())
+            .appended_header("x-forwarded-for", b"\xff")
+            .json(json!({ "password": password }))
+            .send()
+    };
+    for guess in 1..=5 {
+        let reply = try_with_broken_last_line(guess, WRONG).await;
+        assert_eq!(reply.status, StatusCode::UNAUTHORIZED, "{}", reply.text());
+    }
+
+    let reply = try_with_broken_last_line(6, PASSWORD).await;
+
+    assert_eq!(reply.status, StatusCode::TOO_MANY_REQUESTS);
+}

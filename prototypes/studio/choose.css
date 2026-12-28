@@ -1,0 +1,31 @@
+.filters { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); margin: var(--space-1) calc(var(--space-3) * -1) 0; }
+.filters > div { display: flex; gap: var(--space-1); }
+.filters button { display: flex; align-items: center; gap: var(--space-2); min-height: var(--control-small); padding: 0 var(--space-3); border: 0; border-radius: var(--radius); background: none; color: var(--color-text-soft); white-space: nowrap; }
+.filters button:hover { background: var(--color-hover); color: var(--color-text); }
+.filters div [aria-pressed="true"] { background: var(--color-selected); color: var(--color-text); font-weight: 620; }
+.rows li, .cards li { position: relative; }
+.pick-post { position: absolute; z-index: 1; top: 0; left: -46px; display: grid; place-items: center; width: 34px; height: var(--control); opacity: 0; cursor: pointer; }
+.pick-post input { width: 18px; height: 18px; margin: 0; accent-color: var(--color-accent); cursor: pointer; }
+.cards .pick-post { top: var(--space-1); left: var(--space-1); width: var(--control-small); height: var(--control-small); border-radius: var(--radius-small); background: var(--color-page); }
+li:hover > .pick-post, .pick-post:focus-within, :is([data-picking], [data-some-picked]) .pick-post { opacity: 1; }
+li:has(> .pick-post :checked) a { background: var(--color-accent-soft); }
+.cards li:has(> .pick-post :checked) a { background: none; }
+.cards li:has(> .pick-post :checked) .front { border-color: var(--color-accent); box-shadow: 0 0 0 1px var(--color-accent); }
+.picked { position: fixed; z-index: 6; bottom: 76px; left: calc(50% + var(--side) / 2); display: flex; align-items: center; gap: var(--space-1); max-width: calc(100vw - 16px); padding: 6px 6px 6px var(--space-4); translate: -50%; border: 1px solid var(--color-line); border-radius: var(--radius-large); background: var(--color-page); box-shadow: var(--shadow-float); white-space: nowrap; }
+.picked[hidden] { display: none; }
+.picked b { margin-right: var(--space-2); font: 600 14px/1.5 var(--font-sans); }
+.picked .round { width: var(--control-small); height: var(--control-small); margin: 0; }
+.picked .button:disabled { background: none; opacity: 0.45; }
+.access.changed { color: var(--color-accent-text); }
+.toast:has(button) { bottom: 132px; }
+
+@media (hover: none) { .pick-post { visibility: hidden; } :is([data-picking], [data-some-picked]) .pick-post { visibility: visible; } }
+@media (max-width: 959px) { .filters button { min-height: var(--control); } }
+@container (max-width: 860px) {
+  .pick-post { visibility: hidden; }
+  :is([data-picking], [data-some-picked]) .pick-post { visibility: visible; }
+  :is([data-picking], [data-some-picked]) .rows .pick-post { left: calc(var(--space-2) * -1); }
+  :is([data-picking], [data-some-picked]) .rows a { margin-left: var(--space-5); }
+}
+@media (max-width: 720px) { .picked { bottom: 124px; } .toast:has(button) { bottom: 184px; } }
+@container (max-width: 480px) { .filters button { padding: 0 var(--space-2); } }

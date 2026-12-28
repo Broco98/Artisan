@@ -1,29 +1,240 @@
-.artisan-editor {
-  color-scheme: light;
-  --body-text: var(--foreground);
-  --body-muted: var(--muted-foreground);
-  --body-faint: var(--muted-foreground);
-  --body-line: var(--border);
-  --body-soft: var(--muted);
-  --body-code-bg: var(--muted);
-  --body-link: var(--primary);
+.floating-tools {
+  z-index: 5;
+  max-width: calc(100vw - 16px);
+  padding: var(--space-1);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius);
+  background: var(--color-page);
+  box-shadow: var(--shadow-float);
+}
+
+.floating-tools {
+  display: flex;
+  align-items: center;
+  gap: 1px;
+}
+
+.floating-tools .tool {
+  min-width: 32px;
+  height: 32px;
+}
+
+.floating-tools .tool:not(.kind, :hover, [aria-pressed='true']) {
+  color: var(--color-text);
+}
+
+.tool.kind {
+  display: flex;
+  gap: var(--space-1);
+  color: var(--color-text);
+  font-weight: 560;
+}
+
+.tool.kind .lucide {
+  width: 14px;
+  height: 14px;
+  color: var(--color-text-soft);
+}
+
+.keyboard-tools {
+  position: fixed;
+  z-index: 4;
+  right: 0;
+  bottom: var(--keyboard, 0px);
+  left: var(--side);
+  padding-bottom: env(safe-area-inset-bottom);
+  border-top: 1px solid var(--color-line);
+  background: var(--color-page);
+}
+
+.tooling {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: var(--space-1) var(--space-3);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+@supports (animation-timeline: scroll()) {
+  .tooling {
+    animation: fade-edges linear;
+    animation-timeline: scroll(self inline);
+    mask: linear-gradient(
+      to right,
+      transparent,
+      #000 var(--fade-top),
+      #000 calc(100% - var(--fade-bottom)),
+      transparent
+    );
+  }
+}
+
+.kept-selection {
+  background: color-mix(in srgb, var(--color-accent) 24%, transparent);
+}
+
+.tool {
+  display: grid;
+  place-items: center;
+  flex: none;
+  min-width: var(--control-small);
+  height: var(--control-small);
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-small);
+  color: var(--color-text-soft);
+  font: 600 14px/1 var(--font-sans);
+}
+
+.tool:is(:hover, [data-state="open"]) {
+  background: var(--color-hover);
+  color: var(--color-text);
+}
+
+.tool[aria-pressed="true"] {
+  background: var(--color-selected);
+  color: var(--color-text);
+}
+
+.tool:focus-visible {
+  outline-offset: -2px;
+}
+
+.tool.insert {
+  display: flex;
+  gap: var(--space-1);
+}
+
+.tool .lucide {
+  width: 17px;
+  height: 17px;
+}
+
+.tool i {
+  font-family: var(--font-brand);
+}
+
+.tooling .gap,
+.floating-tools .gap {
+  flex: none;
+  width: 1px;
+  height: 18px;
+  margin: 0 var(--space-1);
+  background: var(--color-line);
+}
+
+.link-form {
+  width: min(360px, calc(100vw - 32px));
+  padding: var(--space-1);
+}
+
+.keyboard-tools .link-form {
+  width: auto;
+  padding: var(--space-2) var(--space-3) 0;
+}
+
+.block-choices {
+  width: min(300px, calc(100vw - 16px));
+  max-height: min(var(--room, var(--radix-dropdown-menu-content-available-height, 100dvh)), 390px);
+}
+
+.close-choices {
+  display: flex;
+  flex: none;
+  align-items: center;
+  height: var(--control);
+  padding: 0 var(--space-4);
+  border-top: 1px solid var(--color-line);
+  text-align: left;
+}
+
+.close-choices:hover {
+  background: var(--color-hover);
+}
+
+.slash-typed.is-empty::after {
+  content: attr(data-decoration-content);
+  pointer-events: none;
+  color: var(--color-text-soft);
+}
+
+.typed {
+  margin-left: auto;
+  color: var(--color-text-soft);
+  font: 12px/1 var(--font-code);
+}
+
+.typed[data-typed="```"] {
+  translate: 0 4px;
 }
 
 .artisan-editor .tiptap {
+  min-height: 40dvh;
+  margin-top: var(--space-6);
   outline: none;
-  min-height: 50dvh;
-  margin-left: -1.25rem;
-  padding-left: 1.25rem;
 }
 
-.artisan-editor .tiptap .code-block-language select {
-  margin-left: -4px;
-  padding: 2px 4px;
-  border-radius: 4px;
+.artisan-editor .tiptap > * {
+  max-width: var(--reading);
 }
 
-.artisan-editor .tiptap .code-block-language select:hover {
-  background: var(--accent);
+.artisan-editor .tiptap > :is(h1, h2) {
+  scroll-margin-top: calc(var(--bar) + var(--space-4));
+}
+
+.artisan-editor .tiptap > :is(:has(> .code-block), .tableWrapper) {
+  max-width: 100%;
+}
+
+.artisan-editor .tiptap blockquote {
+  border-left-color: var(--color-line-strong);
+}
+
+.artisan-editor .tiptap aside[data-callout] code {
+  background: var(--color-page);
+}
+
+.artisan-editor .tiptap figure img {
+  width: auto;
+  max-height: min(80vh, 640px);
+}
+
+.artisan-editor .tiptap [data-code-head] {
+  height: var(--control);
+  font: var(--type-caption);
+}
+
+.artisan-editor .tiptap table {
+  width: max-content;
+  min-width: min(var(--reading), 100%) !important;
+}
+
+.artisan-editor .tiptap :is(th, td) > p {
+  max-width: 20em;
+}
+
+.language-pick {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: 30px;
+  margin-left: calc(var(--space-2) * -1);
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-small);
+}
+
+.language-pick:is(:hover, [data-state="open"]) {
+  background: var(--color-hover);
+  color: var(--color-text);
+}
+
+.language-pick:disabled .lucide {
+  display: none;
+}
+
+.language-pick .lucide {
+  width: 14px;
+  height: 14px;
 }
 
 .artisan-editor .tiptap .code-block pre code {
@@ -37,7 +248,8 @@
 .artisan-editor .tiptap th,
 .artisan-editor .tiptap td {
   position: relative;
-  min-width: 5em;
+  min-width: 5.5em;
+  height: 46px;
 }
 
 .artisan-editor .tiptap .selectedCell::after {
@@ -48,13 +260,18 @@
   pointer-events: none;
 }
 
+.artisan-editor .tiptap .selectedCell .kept-selection,
+.artisan-editor .tiptap.ProseMirror-hideselection ::selection {
+  background: transparent;
+}
+
 .artisan-editor .tiptap .artisan-figure-caption {
   display: block;
   width: 100%;
   border: none;
   border-radius: 0.25rem;
   background: transparent;
-  padding: 0.125em 0.25em;
+  padding: 0 0.25em;
   outline: none;
 }
 
@@ -84,26 +301,6 @@
   }
 }
 
-.artisan-editor .drag-handle-grip {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 1.25rem;
-  height: 1.75rem;
-  border-radius: 0.25rem;
-  color: var(--muted-foreground);
-  cursor: grab;
-}
-
-.artisan-editor .drag-handle-grip:hover {
-  background: var(--muted);
-}
-
-.artisan-editor .drag-handle-grip svg {
-  width: 1rem;
-  height: 1rem;
-}
-
 .artisan-editor .tiptap .ProseMirror-selectednode {
   border-radius: 0.25rem;
   outline: 2px solid color-mix(in oklch, var(--ring) 50%, transparent);
@@ -116,8 +313,36 @@
 
 .artisan-editor .tiptap p.is-editor-empty:first-child::before {
   content: attr(data-placeholder);
+}
+
+.artisan-editor .tiptap .empty-line::before {
+  content: attr(data-hint-text) / "";
+}
+
+.artisan-editor .tiptap :is(p.is-editor-empty:first-child, .empty-line)::before {
   float: left;
   height: 0;
   pointer-events: none;
   color: var(--muted-foreground);
+}
+
+@media (max-width: 959px) {
+  .language-pick {
+    min-height: var(--control);
+  }
+
+  .tool {
+    min-width: var(--control);
+    height: var(--control);
+  }
+}
+
+@media (hover: none), (max-width: 720px) {
+  .shell:has(.artisan-editor) .sheet {
+    padding-bottom: 50dvh;
+  }
+
+  body:has(.keyboard-tools) .toast {
+    bottom: calc(var(--control) + var(--space-5));
+  }
 }

@@ -32,6 +32,15 @@ export function flattenCategories(
   })
 }
 
+export function categoryTrail(nodes: CategoryTreeNode[], id: string): CategoryTreeNode[] {
+  for (const node of nodes) {
+    if (node.id === id) return [node]
+    const below = categoryTrail(node.children, id)
+    if (below.length > 0) return [node, ...below]
+  }
+  return []
+}
+
 export function categoryPath(rows: ReturnType<typeof flattenCategories>, categoryId: string | null) {
   return rows.find(({ category }) => category.id === categoryId)?.path.join(' › ')
 }

@@ -1,5 +1,5 @@
 ---
-status: accepted
+status: superseded by ADR-0035
 ---
 
 # IR은 평평하게 두고, 글쓰기 화면의 스키마를 IR에 맞춰 좁힌다

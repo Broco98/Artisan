@@ -1,235 +1,199 @@
+import { Link } from '@tanstack/react-router'
+import { ChevronRight, Ellipsis, Pencil, Plus, Settings2, Trash2 } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useState, type DragEvent } from 'react'
-import { ChevronRight, Ellipsis, Folder, FolderOpen, Plus, Trash2 } from 'lucide-react'
-import { StudioDialog } from '@/shared/ui/studio-dialog'
 import type { CategoryTreeNode } from '@/shared/api'
-import { errorMessage } from '@/shared/lib/error-message'
-import { useCategories, type Destination } from '../model/use-categories'
+import { Button } from '@/shared/ui/button'
+import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from '@/shared/ui/menu'
+import { useCategoryDrag } from '../lib/use-category-drag'
+import { findIn } from '../model/tree'
+import { useCategoryEdits } from '../model/use-category-edits'
+import './category-tree.css'
+import { DeleteCategory } from './delete-category'
+import './drag.css'
+import { NameForm } from './name-form'
 
-type Edit = { node?: CategoryTreeNode; parent: string | null }
-type DropIndicator = { rowId: string | null; edge: 'inside' | 'before' | 'after' }
+type Naming = { id: string } | { under: string }
 
-export function CategoryTree({ active, select }: { active?: string; select: (id?: string) => void }) {
+export function CategoryTree({
+  active,
+  holding,
+  editAll,
+}: {
+  active?: string
+  holding?: string
+  editAll: () => void
+}) {
   const { t } = useTranslation()
-  const categories = useCategories()
-  const { query, mutation, roots, rows, siblings, move, canMove } = categories
-  const [edit, setEdit] = useState<Edit | null>(null)
-  const [drag, setDrag] = useState<CategoryTreeNode | null>(null)
-  const [target, setTarget] = useState<DropIndicator>()
-  function end() {
-    setDrag(null)
-    setTarget(undefined)
+  const edits = useCategoryEdits()
+  const { query, roots, takenWords } = edits
+  const [unfolded, setUnfolded] = useState<ReadonlySet<string>>(new Set())
+  const [naming, setNaming] = useState<Naming | null>(null)
+  const [deleting, setDeleting] = useState<CategoryTreeNode | null>(null)
+  const next = useRef<(() => void) | null>(null)
+  const list = useRef<HTMLUListElement>(null)
+  const markedRow = useRef<HTMLAnchorElement>(null)
+  const marked = active ?? holding
+  const branch = findIn(roots, marked ?? null)?.parent_id ?? marked
+  useEffect(() => {
+    if (branch) unfold(branch)
+  }, [branch])
+  useEffect(() => {
+    markedRow.current?.scrollIntoView({ block: 'nearest' })
+  }, [marked, query.isSuccess])
+  function unfold(id: string) {
+    setUnfolded((before) => new Set(before).add(id))
   }
-  function open(form: Edit | null) {
-    mutation.reset()
-    setEdit(form)
+  function flip(id: string) {
+    setUnfolded((before) => {
+      const after = new Set(before)
+      if (!after.delete(id)) after.add(id)
+      return after
+    })
   }
-  function destination(event: DragEvent<HTMLElement>, node?: CategoryTreeNode): Destination | null {
-    if (!drag || drag.id === node?.id) {
-      setTarget(undefined)
-      return null
-    }
-    let parentId = node?.parent_id ?? null
-    let position = roots.length
-    let indicator: DropIndicator = { rowId: null, edge: 'inside' }
-    if (node) {
-      const rect = event.currentTarget.getBoundingClientRect()
-      const ratio = (event.clientY - rect.top) / rect.height
-      if (!node.parent_id && ratio > 0.25 && ratio < 0.75) {
-        parentId = node.id
-        position = node.children.length
-        indicator = { rowId: node.id, edge: 'inside' }
-      } else {
-        const after = ratio >= 0.5
-        position =
-          siblings(parentId)
-            .filter((c) => c.id !== drag.id)
-            .findIndex((c) => c.id === node.id) + Number(after)
-        const lastRow = node.children.at(-1) ?? node
-        indicator = after ? { rowId: lastRow.id, edge: 'after' } : { rowId: node.id, edge: 'before' }
-      }
-    }
-    if (!canMove(drag, parentId)) {
-      setTarget(undefined)
-      return null
-    }
-    event.preventDefault()
-    setTarget(indicator)
-    return { parentId, position }
+  const startDrag = useCategoryDrag(edits, list, unfold)
+
+  function menu(node: CategoryTreeNode) {
+    return (
+      <Menu>
+        <MenuTrigger className="topic-more" aria-label={t('categories.menu', { name: node.name })}>
+          <Ellipsis />
+        </MenuTrigger>
+        <MenuContent
+          align="start"
+          onCloseAutoFocus={(event) => {
+            if (!next.current) return
+            event.preventDefault()
+            next.current()
+            next.current = null
+          }}
+        >
+          <MenuItem onSelect={() => (next.current = () => setNaming({ id: node.id }))}>
+            <Pencil />
+            {t('categories.rename')}
+          </MenuItem>
+          {node.parent_id === null && (
+            <MenuItem
+              onSelect={() =>
+                (next.current = () => {
+                  unfold(node.id)
+                  setNaming({ under: node.id })
+                })
+              }
+            >
+              <Plus />
+              {t('categories.addInside')}
+            </MenuItem>
+          )}
+          <MenuItem danger onSelect={() => (next.current = () => setDeleting(node))}>
+            <Trash2 />
+            {t('categories.delete.button')}
+          </MenuItem>
+          <MenuSeparator />
+          <MenuItem onSelect={() => (next.current = editAll)}>
+            <Settings2 />
+            {t('categories.edit')}
+          </MenuItem>
+        </MenuContent>
+      </Menu>
+    )
   }
-  function drop(event: DragEvent<HTMLElement>, node?: CategoryTreeNode) {
-    const to = destination(event, node)
-    if (drag && to) move(drag, to)
-    end()
+
+  function row(node: CategoryTreeNode) {
+    if (naming && 'id' in naming && naming.id === node.id)
+      return (
+        <div className="topic" data-row={node.id}>
+          <NameForm
+            className="naming"
+            initial={node.name}
+            label={t('categories.name')}
+            taken={(name) => takenWords(name, node.parent_id, node.id)}
+            save={(name) => void edits.rename(node, name)}
+            close={() => setNaming(null)}
+          />
+        </div>
+      )
+    return (
+      <div className="topic" data-row={node.id}>
+        <Link
+          to="/posts"
+          search={(now) => ({ ...now, category: node.id })}
+          ref={marked === node.id ? markedRow : undefined}
+          className="side-row"
+          draggable={false}
+          title={node.name}
+          activeOptions={{ exact: true }}
+          data-holds={holding === node.id || undefined}
+          onPointerDown={(event) => {
+            if (event.button === 0 && event.pointerType === 'mouse') startDrag(event, node)
+          }}
+        >
+          <span className="name">{node.name}</span>
+          <span className="count">{node.count}</span>
+        </Link>
+        {node.children.length > 0 && (
+          <button
+            className="topic-fold"
+            aria-label={t('categories.children', { name: node.name })}
+            aria-expanded={unfolded.has(node.id)}
+            onClick={() => flip(node.id)}
+          >
+            <ChevronRight />
+          </button>
+        )}
+        {menu(node)}
+      </div>
+    )
   }
-  async function submit(form: FormData) {
-    if (!edit) return
-    const name = String(form.get('name')).trim()
-    if (!name) return
-    if (edit.node?.published && edit.node.name !== name && !window.confirm(t('categories.confirmRename'))) return
-    try {
-      if (edit.node) await categories.rename(edit.node.id, name)
-      else await categories.create(name, edit.parent)
-      open(null)
-    } catch {
-      return
-    }
-  }
-  async function remove(node: CategoryTreeNode) {
-    if (!window.confirm(t('categories.confirmDelete', { name: node.name }))) return
-    try {
-      await categories.remove(node.id)
-      if (node.id === active) select()
-      open(null)
-    } catch {
-      return
-    }
-  }
-  const node = edit?.node
+
   return (
-    <nav className="booklist" aria-label={t('categories.title')}>
-      <div className="sectionTitle">
-        {t('categories.title')}
-        <button aria-label={t('categories.add')} onClick={() => open({ parent: null })}>
-          <Plus />
+    <nav aria-label={t('categories.title')}>
+      <div className="tree-head">
+        <h2>{t('categories.title')}</h2>
+        <button className="round" aria-label={t('categories.edit')} title={t('categories.edit')} onClick={editAll}>
+          <Settings2 />
         </button>
       </div>
-      {query.isError && <button onClick={() => query.refetch()}>{t('common.reload')}</button>}
-      {rows.map(({ category: c }) => (
-        <div
-          key={c.id}
-          draggable={!mutation.isPending}
-          className={'groupHead ' + (c.parent_id ? 'subtopic ' : '') + (target?.rowId === c.id ? target.edge : '')}
-          onDragStart={(e) => {
-            e.dataTransfer.setData('text/plain', c.id)
-            e.dataTransfer.effectAllowed = 'move'
-            setDrag(c)
-          }}
-          onDragEnd={end}
-          onDragOver={(e) => destination(e, c)}
-          onDrop={(e) => drop(e, c)}
-        >
-          <button className={'nav ' + (active === c.id ? 'active' : '')} onClick={() => select(c.id)}>
-            {c.parent_id ? <ChevronRight /> : c.children.length ? <FolderOpen /> : <Folder />}
-            <span>{c.name}</span>
-            <small>{c.count}</small>
-          </button>
-          <button
-            className="icon"
-            aria-label={t('categories.settings', { name: c.name })}
-            onClick={() => open({ node: c, parent: c.parent_id })}
-          >
-            <Ellipsis />
-          </button>
-        </div>
-      ))}
-      {drag && (
-        <div
-          className={'rootDrop ' + (target?.rowId === null ? 'inside' : '')}
-          onDragOver={(e) => destination(e)}
-          onDrop={(e) => drop(e)}
-        >
-          {t('categories.moveToRoot')}
-        </div>
+      {query.isError && (
+        <Button variant="ghost" size="sm" onClick={() => query.refetch()}>
+          {t('common.reload')}
+        </Button>
       )}
-      {mutation.isError && !edit && <p role="alert">{errorMessage(mutation.error)}</p>}
-      {edit && (
-        <StudioDialog
-          title={node ? t('categories.manage') : edit.parent ? t('categories.addSubcategory') : t('categories.add')}
-          close={() => open(null)}
-        >
-          <form
-            onSubmit={(event) => {
-              event.preventDefault()
-              void submit(new FormData(event.currentTarget))
-            }}
-          >
-            <label>
-              {t('categories.name')}
-              <input
-                key={node?.id ?? 'new'}
-                name="name"
-                autoFocus
-                required
-                defaultValue={node?.name}
-                placeholder={t('categories.placeholder')}
-              />
-            </label>
-            {node && (
-              <div className="categoryActions">
-                {!node.parent_id && (
-                  <button type="button" onClick={() => open({ parent: node.id })}>
-                    <Plus />
-                    {t('categories.addSubcategory')}
-                  </button>
-                )}
-                <label>
-                  {t('categories.parent')}
-                  <select
-                    disabled={!!node.children.length || mutation.isPending}
-                    value={node.parent_id ?? ''}
-                    onChange={(e) => {
-                      const parentId = e.target.value || null
-                      move(node, { parentId, position: siblings(parentId).length })
-                      setEdit(null)
-                    }}
-                  >
-                    <option value="" disabled={!canMove(node, null)}>
-                      {t('categories.root')}
-                    </option>
-                    {roots
-                      .filter((c) => c.id !== node.id)
-                      .map((c) => (
-                        <option key={c.id} value={c.id} disabled={!canMove(node, c.id)}>
-                          {c.name}
-                        </option>
-                      ))}
-                  </select>
-                </label>
-                <div className="row">
-                  {[-1, 1].map((delta) => {
-                    const group = siblings(node.parent_id)
-                    const position = group.findIndex((c) => c.id === node.id) + delta
-                    return (
-                      <button
-                        key={delta}
-                        type="button"
-                        disabled={mutation.isPending || position < 0 || position >= group.length}
-                        onClick={() => {
-                          move(node, { parentId: node.parent_id, position })
-                          setEdit(null)
-                        }}
-                      >
-                        {delta < 0 ? t('categories.moveUp') : t('categories.moveDown')}
-                      </button>
-                    )
-                  })}
-                </div>
-                {(node.published > 0 || node.children.length > 0) && <small>{t('categories.inUse')}</small>}
-              </div>
-            )}
-            {mutation.isError && <p role="alert">{errorMessage(mutation.error)}</p>}
-            <div className="row end">
-              {node && (
-                <button
-                  type="button"
-                  disabled={!!(node.children.length || node.published || mutation.isPending)}
-                  onClick={() => remove(node)}
-                >
-                  <Trash2 />
-                  {t('common.remove')}
-                </button>
+      {query.isSuccess && roots.length === 0 && (
+        <button className="side-row tree-first" onClick={editAll}>
+          <Plus />
+          <span className="name">{t('categories.first')}</span>
+        </button>
+      )}
+      <ul className="tree" ref={list}>
+        {roots.map((root) => {
+          const adding = naming && 'under' in naming && naming.under === root.id
+          return (
+            <li key={root.id}>
+              {row(root)}
+              {unfolded.has(root.id) && (root.children.length > 0 || adding) && (
+                <ul>
+                  {root.children.map((child) => (
+                    <li key={child.id}>{row(child)}</li>
+                  ))}
+                  {adding && (
+                    <li>
+                      <NameForm
+                        className="naming"
+                        label={t('categories.childName')}
+                        taken={(name) => takenWords(name, root.id)}
+                        save={(name) => void edits.add(name, root.id)}
+                        close={() => setNaming(null)}
+                      />
+                    </li>
+                  )}
+                </ul>
               )}
-              <button type="button" onClick={() => open(null)}>
-                {t('categories.cancel')}
-              </button>
-              <button className="primary" disabled={mutation.isPending}>
-                {node ? t('categories.save') : t('common.add')}
-              </button>
-            </div>
-          </form>
-        </StudioDialog>
-      )}
+            </li>
+          )
+        })}
+      </ul>
+      <DeleteCategory node={deleting} remove={(node) => void edits.remove(node)} close={() => setDeleting(null)} />
     </nav>
   )
 }

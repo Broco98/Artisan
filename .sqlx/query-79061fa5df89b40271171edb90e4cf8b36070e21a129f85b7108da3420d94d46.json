@@ -25,7 +25,8 @@
               "Enum": [
                 "card",
                 "post_body",
-                "post_published"
+                "post_published",
+                "blog_profile"
               ]
             }
           }

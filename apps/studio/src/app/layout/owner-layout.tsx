@@ -1,26 +1,53 @@
-import { useTranslation } from 'react-i18next'
-import { useEffect, useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Outlet, useNavigate, useSearch, useLocation } from '@tanstack/react-router'
-import { BookOpen, Feather, Inbox, LogOut, PanelLeft, Search, Settings, SquarePen } from 'lucide-react'
-import { categoriesQuery } from '@/entities/category'
-import { logOut, meQuery } from '@/entities/owner'
+import { Outlet, useLocation, useNavigate, useParams, useSearch } from '@tanstack/react-router'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
+import { useTranslation } from 'react-i18next'
+import { logOut, useSessionEnded } from '@/entities/owner'
+import { postQuery } from '@/entities/post'
 import { SaveBeforeLogout } from '@/features/autosave'
-import { CategoryTree } from '@/features/manage-categories'
-import { NewPost } from '@/features/new-post'
+import { LogInAgainDialog } from '@/features/log-in'
+import { CategoryWindow } from '@/features/manage-categories'
+import { ReaderContext, ReaderFrames, useReading } from '@/features/see-as-reader'
+import { useMediaQuery } from '@/shared/lib/use-media-query'
+import { NoticeProvider } from '@/shared/ui/notice'
+import { StudioFrameContext } from '@/shared/ui/top-bar'
 import { PostSearch } from './post-search'
-import './studio.css'
+import { Rail } from './rail'
+import { Sidebar } from './sidebar'
+import { useBeside } from './use-beside'
+
+function useCategoryOfOpenPost(): string | undefined {
+  const { postId } = useParams({ strict: false })
+  const { data: post } = useQuery({ ...postQuery(postId ?? ''), enabled: false })
+  if (!postId || !post) return undefined
+  return post.category_id ?? 'none'
+}
 
 export function OwnerLayout() {
+  return (
+    <NoticeProvider>
+      <OwnerFrame />
+    </NoticeProvider>
+  )
+}
+
+function OwnerFrame() {
   const { t } = useTranslation()
   const cache = useQueryClient()
   const navigate = useNavigate()
   const location = useLocation()
-  const search = useSearch({ from: '/owner' })
-  const { data: me } = useQuery(meQuery)
-  const { data: tree } = useQuery(categoriesQuery)
-  const [open, setOpen] = useState(() => innerWidth > 1050)
+  const { category } = useSearch({ from: '/owner' })
+  const holding = useCategoryOfOpenPost()
+  const sessionEnded = useSessionEnded()
+  const reading = useReading()
+  const { shown: asReader, onPhone } = reading.reader
+  const wide = useMediaQuery('(min-width: 960px)')
+  const [besideOpen, setBesideOpen] = useBeside()
+  const [drawerOpen, setDrawerOpen] = useState(false)
   const [searching, setSearching] = useState(false)
+  const [editingCategories, setEditingCategories] = useState(false)
+  const open = wide ? besideOpen : drawerOpen
   const saveBeforeLogout = useRef<(() => Promise<boolean>) | null>(null)
   const logout = useMutation({
     mutationFn: async () => {
@@ -30,112 +57,109 @@ export function OwnerLayout() {
     },
     onSuccess: async (loggedOut) => {
       if (!loggedOut) {
-        if (innerWidth <= 1050) setOpen(false)
+        setDrawerOpen(false)
         return
       }
-      cache.clear()
       await navigate({ to: '/login' })
+      cache.clear()
     },
   })
+  function showSidebar(shown: boolean) {
+    flushSync(() => (wide ? setBesideOpen(shown) : setDrawerOpen(shown)))
+    document
+      .querySelector<HTMLElement>(shown ? '[data-close-sidebar]' : '[data-open-sidebar]')
+      ?.focus({ preventScroll: true })
+  }
+  function flipByKey() {
+    if (asReader && (onPhone || !wide)) reading.openMenu()
+    else if (wide) setBesideOpen(!besideOpen)
+    else showSidebar(!drawerOpen)
+  }
+  const openMenu = useRef(reading.openMenu)
+  const flipNow = useRef(flipByKey)
+  const showSidebarNow = useRef(showSidebar)
   useEffect(() => {
-    const screen = matchMedia('(min-width:1051px)')
-    const resize = () => setOpen(screen.matches)
+    flipNow.current = flipByKey
+    showSidebarNow.current = showSidebar
+    openMenu.current = reading.openMenu
+  })
+  useEffect(() => {
     const keyDown = (event: KeyboardEvent) => {
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
         event.preventDefault()
-        if (!document.querySelector('[role="alertdialog"]')) setSearching(true)
+        if (!document.querySelector('[role="alertdialog"], [role="dialog"]')) setSearching(true)
       }
-      if (
-        event.key === 'Escape' &&
-        !event.defaultPrevented &&
-        !document.querySelector('[role=dialog]') &&
-        innerWidth <= 1050
-      )
-        setOpen(false)
+      if ((event.metaKey || event.ctrlKey) && event.key === '\\') {
+        event.preventDefault()
+        if (!document.querySelector('[role="alertdialog"], [role="dialog"]')) flipNow.current()
+      }
+      if (event.key === 'Escape' && !event.defaultPrevented && drawerOpen) showSidebarNow.current(false)
     }
-    screen.addEventListener('change', resize)
     window.addEventListener('keydown', keyDown)
-    return () => {
-      screen.removeEventListener('change', resize)
-      window.removeEventListener('keydown', keyDown)
-    }
-  }, [])
+    return () => window.removeEventListener('keydown', keyDown)
+  }, [drawerOpen])
+  useEffect(() => setDrawerOpen(false), [wide])
   useEffect(() => {
-    if (innerWidth <= 1050) setOpen(false)
+    setDrawerOpen(false)
     setSearching(false)
   }, [location.href])
-  function select(category?: string) {
-    if (innerWidth <= 1050) setOpen(false)
-    void navigate({ to: '/posts', search: { ...search, category } })
+  const frame = useMemo(
+    () => ({
+      menuBeside: wide,
+      openSidebar: () => (asReader ? openMenu.current() : showSidebarNow.current(true)),
+      openSearch: () => setSearching(true),
+    }),
+    [wide, asReader],
+  )
+  const atList = location.pathname.endsWith('/posts')
+  const menu = {
+    category,
+    holding,
+    flip: () => showSidebar(!open),
+    openSearch: () => {
+      setDrawerOpen(false)
+      setSearching(true)
+    },
+    editCategories: () => {
+      setDrawerOpen(false)
+      setEditingCategories(true)
+    },
+    logOut: () => logout.mutate(),
   }
   return (
-    <div className="studio workspace" inert={logout.isPending}>
-      {open && (
-        <>
-          <button className="shade" aria-label={t('admin.closeBackdrop')} onClick={() => setOpen(false)} />
-          <aside className="shelf">
-            <div className="row space">
-              <button className="brand" onClick={() => select()}>
-                <Feather />
-                {t('app.name')}
-              </button>
-              <button className="icon" aria-label={t('admin.closeSidebar')} onClick={() => setOpen(false)}>
-                <PanelLeft />
-              </button>
-            </div>
-            <button
-              className="nav librarySearch"
-              onMouseDown={(event) => event.preventDefault()}
-              onClick={() => setSearching(true)}
-            >
-              <Search />
-              {t('posts.search.title')}
-              <kbd>⌘ K</kbd>
-            </button>
-            <NewPost category={search.category}>
-              <SquarePen />
-              {t('posts.new')}
-            </NewPost>
-            <button className={'nav ' + (!search.category ? 'active' : '')} onClick={() => select()}>
-              <BookOpen />
-              {t('posts.title')}
-              <small>{tree?.total}</small>
-            </button>
-            <button className={'nav ' + (search.category === 'none' ? 'active' : '')} onClick={() => select('none')}>
-              <Inbox />
-              {t('postEdit.category.none')}
-              <small>{tree?.uncategorized}</small>
-            </button>
-            <CategoryTree active={search.category} select={select} />
-            <div className="row accountRow">
-              <a className="account" href={me?.public_url} target="_blank" rel="noopener">
-                <span className="avatar">{me?.blog_name.slice(0, 1)}</span>
-                <span>
-                  {me?.blog_name}
-                  <small>{t('admin.myBlog')} ↗</small>
-                </span>
-              </a>
-              <button className="icon" aria-label={t('admin.settings')} onClick={() => navigate({ to: '/settings' })}>
-                <Settings />
-              </button>
-              <button className="icon" aria-label={t('admin.logout')} onClick={() => logout.mutate()}>
-                <LogOut />
-              </button>
-            </div>
-          </aside>
-        </>
-      )}
-      <div className={'stage ' + (open ? '' : 'closed')}>
-        {!open && (
-          <button className="icon expand" aria-label={t('admin.openSidebar')} onClick={() => setOpen(true)}>
-            <PanelLeft />
-          </button>
+    <ReaderContext value={reading.reader}>
+      <div
+        className="shell"
+        data-side={open ? 'open' : 'closed'}
+        data-reader={asReader ? (onPhone ? 'phone' : 'whole') : undefined}
+        inert={logout.isPending}
+      >
+        <ReaderFrames {...reading} />
+        {open && (
+          <div
+            className="side-holder"
+            onClick={(event) => {
+              if (event.target instanceof Element && event.target.closest('a')) setDrawerOpen(false)
+            }}
+          >
+            <Sidebar atList={atList} {...menu} />
+          </div>
         )}
-        <SaveBeforeLogout.Provider value={saveBeforeLogout}>
-          <Outlet />
-        </SaveBeforeLogout.Provider>
+        {wide && !open && <Rail atList={atList} {...menu} />}
+        {drawerOpen && (
+          <button className="veil" tabIndex={-1} aria-label={t('admin.closeBackdrop')} onClick={() => showSidebar(false)} />
+        )}
+        <div className="main" inert={drawerOpen}>
+          <StudioFrameContext value={frame}>
+            <SaveBeforeLogout.Provider value={saveBeforeLogout}>
+              <Outlet />
+            </SaveBeforeLogout.Provider>
+          </StudioFrameContext>
+        </div>
+        <LogInAgainDialog open={sessionEnded} />
+        {searching && <PostSearch close={() => setSearching(false)} />}
+        {editingCategories && <CategoryWindow close={() => setEditingCategories(false)} />}
       </div>
-      {searching && <PostSearch close={() => setSearching(false)} />}
-    </div>
+    </ReaderContext>
   )
 }

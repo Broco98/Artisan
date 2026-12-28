@@ -1,33 +1,49 @@
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { categoriesQuery, flattenCategories } from '@/entities/category'
+import { useCategories } from '@/features/manage-categories'
+import { Picker } from '@/shared/ui/picker'
 
-export function CategorySelect({
-  value,
-  onChange,
-}: {
+interface CategoryChoice {
   value: string | null
   onChange: (categoryId: string | null) => void
-}) {
-  const { t } = useTranslation()
-  const categories = useQuery(categoriesQuery)
-  const options = categories.data ? flattenCategories(categories.data.categories) : []
-  const cannotShowChosenCategoryYet = !categories.data
+  className?: string
+}
 
+export function CategorySelect({ value, onChange, className }: CategoryChoice) {
+  const { t } = useTranslation()
+  const { data } = useQuery(categoriesQuery)
+  const { create } = useCategories()
+  const rows = flattenCategories(data?.categories ?? [])
+  const uncategorized = { value: '', name: t('postEdit.category.none') }
+  const cannotShowChosenCategoryYet = !data
   return (
-    <select
-      aria-label={t('postEdit.category.label')}
-      className="h-8 max-w-full self-start rounded-lg border border-input bg-transparent px-2 text-sm text-foreground outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-50"
-      disabled={cannotShowChosenCategoryYet}
+    <Picker
+      label={t('postEdit.category.label')}
       value={value ?? ''}
-      onChange={(e) => onChange(e.target.value === '' ? null : e.target.value)}
-    >
-      <option value="">{t('postEdit.category.none')}</option>
-      {options.map(({ category, path }) => (
-        <option key={category.id} value={category.id}>
-          {path.join(' / ')}
-        </option>
-      ))}
-    </select>
+      options={[
+        uncategorized,
+        ...rows.map(({ category, path }) => ({
+          value: category.id,
+          name: category.name,
+          above: path.length > 1 ? `${path[0]} › ` : undefined,
+        })),
+      ]}
+      onChange={(id) => onChange(id || null)}
+      disabled={cannotShowChosenCategoryYet}
+      className={className}
+      creation={{
+        label: t('categories.new'),
+        nameLabel: t('categories.newLabel'),
+        saveLabel: t('categories.create'),
+        searchLabel: t('postEdit.category.search'),
+        labelOf: (name) => t('postEdit.category.create', { name }),
+        save: async (name) => onChange((await create(name, null)).id),
+      }}
+    />
   )
+}
+
+export function CategoryPick(choice: CategoryChoice) {
+  return <CategorySelect {...choice} className="category-pick" />
 }

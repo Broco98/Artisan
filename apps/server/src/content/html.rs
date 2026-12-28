@@ -3,7 +3,7 @@ use std::collections::HashSet;
 use super::{
     highlight,
     ir::{
-        self, Block, Code, HeadingLevel, Image, Inline, List, ListItem, ListKind, Table, TableCell,
+        self, Block, Code, HeadingLevel, Image, Inline, List, ListKind, Parent, Table, TableCell,
         is_allowed_link,
     },
 };
@@ -26,8 +26,8 @@ pub fn render(blocks: &[Block], taken_ids: &[&str]) -> RenderedBody {
     let mut used_ids: HashSet<String> = taken_ids.iter().map(|id| (*id).to_owned()).collect();
     let mut sections = Vec::new();
     let mut html = String::new();
-    for (i, b) in blocks.iter().enumerate() {
-        if i > 0 {
+    for b in blocks.iter().filter(|b| !is_blank_heading(b)) {
+        if !html.is_empty() {
             html.push('\n');
         }
         match b {
@@ -45,6 +45,10 @@ pub fn render(blocks: &[Block], taken_ids: &[&str]) -> RenderedBody {
         }
     }
     RenderedBody { html, sections }
+}
+
+fn is_blank_heading(block: &Block) -> bool {
+    matches!(block, Block::Heading(_, text) if ir::plain_text(text).is_empty())
 }
 
 fn is_section(level: HeadingLevel) -> bool {
@@ -84,21 +88,38 @@ fn block(out: &mut String, block: &Block) {
         Block::Paragraph(text) => paragraph(out, text),
         Block::Heading(level, text) => heading(out, *level, text, None),
         Block::List(l) => list(out, l),
-        Block::Quote(paragraphs) => {
+        Block::Quote(p) => {
             out.push_str("<blockquote>");
-            paragraphs.iter().for_each(|p| paragraph(out, p));
+            parent(out, p);
             out.push_str("</blockquote>");
         }
-        Block::Callout(paragraphs) => {
+        Block::Callout(p) => {
             out.push_str("<aside data-callout>");
-            paragraphs.iter().for_each(|p| paragraph(out, p));
+            parent(out, p);
             out.push_str("</aside>");
+        }
+        Block::Nested(p) => {
+            out.push_str("<div data-nested>");
+            parent(out, p);
+            out.push_str("</div>");
         }
         Block::Code(c) => code(out, c),
         Block::Divider => out.push_str("<hr>"),
         Block::Table(t) => table(out, t),
         Block::Image(i) => image(out, i),
     }
+}
+
+fn parent(out: &mut String, parent: &Parent) {
+    paragraph(out, &parent.text);
+    children(out, &parent.children);
+}
+
+fn children(out: &mut String, blocks: &[Block]) {
+    blocks
+        .iter()
+        .filter(|b| !is_blank_heading(b))
+        .for_each(|b| block(out, b));
 }
 
 fn paragraph(out: &mut String, text: &[Inline]) {
@@ -146,10 +167,15 @@ fn list(out: &mut String, list: &List) {
     out.push_str(close);
 }
 
-fn list_item(out: &mut String, item: &ListItem) {
+fn list_item(out: &mut String, item: &Parent) {
+    let only_lists = item.children.iter().all(|b| matches!(b, Block::List(_)));
     out.push_str("<li>");
-    inlines(out, &item.text);
-    item.children.iter().for_each(|child| list(out, child));
+    if only_lists {
+        inlines(out, &item.text);
+        children(out, &item.children);
+    } else {
+        parent(out, item);
+    }
     out.push_str("</li>");
 }
 

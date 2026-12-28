@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
+<channel>
+<title>{{ blog_name }}</title>
+<link>{{ home_address }}</link>
+<atom:link rel="self" type="application/rss+xml" href="{{ feed_address }}"/>
+<description>{{ blog_description }}</description>
+<language>ko</language>
+{% for post in posts %}
+<item>
+<title>{{ post.title }}</title>
+<link>{{ post.address }}</link>
+<guid>{{ post.address }}</guid>
+<pubDate>{{ post.published_at }}</pubDate>
+<category>{{ post.category_name }}</category>
+<description><![CDATA[{% if let Some(image) = post.image %}<p><img src="{{ image }}" alt=""></p>{% endif %}{% if !post.excerpt.is_empty() %}<p>{{ post.excerpt }}</p>{% endif %}]]></description>
+</item>
+{% endfor %}
+</channel>
+</rss>

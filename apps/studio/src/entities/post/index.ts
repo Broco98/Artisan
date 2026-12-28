@@ -3,6 +3,7 @@ export {
   createPost,
   deletePost,
   postAddress,
+  postByNumber,
   postQuery,
   postsKey,
   postsQuery,
@@ -11,3 +12,4 @@ export {
   unpublishPost,
   updatePost,
 } from './api/posts'
+export { PostAccess, accessOf, type Access } from './ui/post-access'

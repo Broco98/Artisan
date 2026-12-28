@@ -1,0 +1,19 @@
+.access {
+  display: inline-flex;
+  align-items: baseline;
+  flex: none;
+  gap: 5px;
+  color: var(--color-text-soft);
+  font: var(--type-caption);
+  white-space: nowrap;
+}
+
+.access .lucide {
+  align-self: center;
+  width: 14px;
+  height: 14px;
+}
+
+.access.changed {
+  color: var(--color-accent-text);
+}

@@ -1,10 +1,10 @@
 use chrono::{DateTime, NaiveDate, Utc};
 use serde_json::Value;
-use sqlx::PgExecutor;
+use sqlx::{PgExecutor, PgPool};
 use uuid::Uuid;
 
-use super::domain::{self, Post, PostSummary, PublishedText};
-use crate::blog_id::BlogId;
+use super::domain::{self, Post, PostCounts, PostListPage, PostSummary, PublishedText};
+use crate::{blog_id::BlogId, content::SearchWords};
 
 #[derive(Clone, Copy, sqlx::Type)]
 #[sqlx(type_name = "post_state", rename_all = "lowercase")]
@@ -20,16 +20,6 @@ impl From<PostState> for domain::PostState {
             PostState::Draft => Self::Draft,
             PostState::Public => Self::Public,
             PostState::Private => Self::Private,
-        }
-    }
-}
-
-impl From<domain::PostState> for PostState {
-    fn from(state: domain::PostState) -> Self {
-        match state {
-            domain::PostState::Draft => Self::Draft,
-            domain::PostState::Public => Self::Public,
-            domain::PostState::Private => Self::Private,
         }
     }
 }
@@ -103,30 +93,47 @@ struct PostSummaryRow {
     category_id: Option<Uuid>,
     cover: Option<String>,
     body: Value,
+    search_text: String,
+    version: i64,
 }
 
 pub async fn list(
-    db: impl PgExecutor<'_>,
+    pool: &PgPool,
     blog: BlogId,
     filter: domain::ListFilter,
-) -> sqlx::Result<Vec<PostSummary>> {
-    let rows=sqlx::query_as!(PostSummaryRow,r#"SELECT p.id,p.state AS "state: PostState",p.title,p.updated_at,p.created_at,p.number,p.has_changes,p.category_id,p.cover,p.body
+) -> sqlx::Result<PostListPage> {
+    let words = filter
+        .search
+        .as_ref()
+        .map(SearchWords::as_slice)
+        .unwrap_or_default();
+    let rows=sqlx::query_as!(PostSummaryRow,r#"SELECT p.id,p.state AS "state: PostState",p.title,p.updated_at,p.created_at,p.number,p.has_changes,p.category_id,p.cover,p.body,p.search_text,p.version
         FROM posts p
         LEFT JOIN categories c ON c.blog_id=p.blog_id AND c.id=p.category_id
         LEFT JOIN categories parent ON parent.blog_id=p.blog_id AND parent.id=c.parent_id
-        WHERE p.blog_id=$1 AND ($2::post_state IS NULL OR p.state=$2)
+        WHERE p.blog_id=$1 AND ($2::boolean IS NULL OR (p.state='public')=$2)
         AND ($3::uuid IS NULL OR p.category_id=$3 OR c.parent_id=$3)
         AND (NOT $4 OR p.category_id IS NULL)
-        AND ($5='' OR strpos(lower(concat_ws(' ',p.title,p.search_text,parent.name,c.name)),lower($5))>0)
+        AND NOT EXISTS (
+            SELECT 1 FROM unnest($5::text[]) AS word
+            WHERE strpos(lower(concat_ws(' ',p.title,p.search_text,parent.name,c.name)),lower(word))=0)
         ORDER BY CASE WHEN $6 THEN p.created_at END ASC, CASE WHEN $6 THEN p.id END ASC, p.created_at DESC, p.id DESC
         LIMIT 21 OFFSET $7"#,
-        blog.as_uuid(),filter.state.map(PostState::from) as Option<PostState>,filter.category,filter.uncategorized,filter.search,filter.oldest,i64::from(filter.page.saturating_sub(1))*20
-    ).fetch_all(db).await?;
-    rows.into_iter()
+        blog.as_uuid(),filter.public,filter.category,filter.uncategorized,words,filter.oldest,i64::from(filter.page.saturating_sub(1))*20
+    ).fetch_all(pool).await?;
+    let counts = counts(pool, blog, &filter, words).await?;
+    let posts = rows
+        .into_iter()
         .map(|r| {
-            let (excerpt, reading_minutes) = crate::content::parse(&r.body)
-                .map_err(|e| sqlx::Error::Decode(Box::new(e)))?
-                .summary();
+            let document =
+                crate::content::parse(&r.body).map_err(|e| sqlx::Error::Decode(Box::new(e)))?;
+            let publish_needs = domain::publish_needs(&r.title, &document, r.category_id);
+            let (excerpt, reading_minutes) = document.summary();
+            let excerpt = filter
+                .search
+                .as_ref()
+                .and_then(|words| words.text_around_first_match(&r.search_text))
+                .unwrap_or(excerpt);
             Ok(PostSummary {
                 id: r.id,
                 state: r.state.into(),
@@ -139,9 +146,40 @@ pub async fn list(
                 cover: r.cover,
                 excerpt,
                 reading_minutes,
+                version: r.version,
+                publish_needs,
             })
         })
-        .collect()
+        .collect::<sqlx::Result<_>>()?;
+    Ok(PostListPage { counts, posts })
+}
+
+async fn counts(
+    db: impl PgExecutor<'_>,
+    blog: BlogId,
+    filter: &domain::ListFilter,
+    words: &[String],
+) -> sqlx::Result<PostCounts> {
+    sqlx::query_as!(
+        PostCounts,
+        r#"SELECT count(*) FILTER (WHERE p.state='public') AS "public!",
+                  count(*) FILTER (WHERE p.state<>'public') AS "private!"
+           FROM posts p
+           LEFT JOIN categories c ON c.blog_id=p.blog_id AND c.id=p.category_id
+           LEFT JOIN categories parent ON parent.blog_id=p.blog_id AND parent.id=c.parent_id
+           WHERE p.blog_id=$1
+           AND ($2::uuid IS NULL OR p.category_id=$2 OR c.parent_id=$2)
+           AND (NOT $3 OR p.category_id IS NULL)
+           AND NOT EXISTS (
+               SELECT 1 FROM unnest($4::text[]) AS word
+               WHERE strpos(lower(concat_ws(' ',p.title,p.search_text,parent.name,c.name)),lower(word))=0)"#,
+        blog.as_uuid(),
+        filter.category,
+        filter.uncategorized,
+        words,
+    )
+    .fetch_one(db)
+    .await
 }
 
 pub async fn of_blog(
@@ -157,6 +195,25 @@ pub async fn of_blog(
            FROM posts WHERE blog_id = $1 AND id = $2"#,
         blog.as_uuid(),
         id,
+    )
+    .fetch_optional(db)
+    .await
+    .map(|row| row.map(Post::from))
+}
+
+pub async fn of_number(
+    db: impl PgExecutor<'_>,
+    blog: BlogId,
+    number: i64,
+) -> sqlx::Result<Option<Post>> {
+    sqlx::query_as!(
+        PostRow,
+        r#"SELECT id, state AS "state: PostState", title, body, cover, category_id, version,
+                  created_at, updated_at, number, published_on,
+                  has_changes
+           FROM posts WHERE blog_id = $1 AND number = $2"#,
+        blog.as_uuid(),
+        number,
     )
     .fetch_optional(db)
     .await
@@ -228,6 +285,7 @@ pub async fn publish(
                published_title = title,
                published_body = body,
                published_cover = cover,
+               published_search_text = search_text,
                published_category_id = category_id,
                published_at = $5
            WHERE blog_id = $1 AND id = $2

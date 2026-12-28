@@ -3,7 +3,7 @@ use sqlx::PgExecutor;
 use uuid::Uuid;
 
 use super::domain::BlogProfile;
-use crate::{blog_id::BlogId, config::WebAddress};
+use crate::{blog_id::BlogId, config::WebAddress, image_file::ImageFile};
 
 pub async fn first(db: impl PgExecutor<'_>) -> sqlx::Result<Option<BlogId>> {
     sqlx::query_scalar!(r#"SELECT id AS "id: BlogId" FROM blogs ORDER BY created_at, id LIMIT 1"#)
@@ -13,7 +13,7 @@ pub async fn first(db: impl PgExecutor<'_>) -> sqlx::Result<Option<BlogId>> {
 
 pub async fn profile(db: impl PgExecutor<'_>, blog: BlogId) -> sqlx::Result<BlogProfile> {
     let row = sqlx::query!(
-        "SELECT name, description, tagline, threads_url, github_url FROM blogs WHERE id = $1",
+        "SELECT name, description, picture_file_name, threads_url, github_url FROM blogs WHERE id = $1",
         blog.as_uuid(),
     )
     .fetch_one(db)
@@ -21,10 +21,19 @@ pub async fn profile(db: impl PgExecutor<'_>, blog: BlogId) -> sqlx::Result<Blog
     Ok(BlogProfile {
         name: row.name,
         description: row.description,
-        tagline: row.tagline,
+        picture: row
+            .picture_file_name
+            .as_deref()
+            .map(stored_picture)
+            .transpose()?,
         threads_url: stored_link_address(&row.threads_url)?,
         github_url: stored_link_address(&row.github_url)?,
     })
+}
+
+fn stored_picture(file_name: &str) -> sqlx::Result<ImageFile> {
+    ImageFile::parse(file_name)
+        .ok_or_else(|| sqlx::Error::Decode(format!("프로필 사진의 파일 이름: {file_name}").into()))
 }
 
 fn stored_link_address(stored: &str) -> sqlx::Result<Option<WebAddress>> {
@@ -48,12 +57,12 @@ pub async fn set_profile(
 ) -> sqlx::Result<()> {
     sqlx::query!(
         "UPDATE blogs
-         SET name = $2, description = $3, tagline = $4, threads_url = $5, github_url = $6
+         SET name = $2, description = $3, picture_file_name = $4, threads_url = $5, github_url = $6
          WHERE id = $1",
         blog.as_uuid(),
         profile.name,
         profile.description,
-        profile.tagline,
+        profile.picture.as_ref().map(ImageFile::name),
         link_to_store(profile.threads_url.as_ref()),
         link_to_store(profile.github_url.as_ref()),
     )
@@ -79,13 +88,13 @@ pub async fn insert(
     now: DateTime<Utc>,
 ) -> sqlx::Result<BlogId> {
     sqlx::query_scalar!(
-        r#"INSERT INTO blogs (id, name, description, tagline, threads_url, github_url, created_at)
+        r#"INSERT INTO blogs (id, name, description, picture_file_name, threads_url, github_url, created_at)
            VALUES ($1, $2, $3, $4, $5, $6, $7)
            RETURNING id AS "id: BlogId""#,
         Uuid::now_v7(),
         profile.name,
         profile.description,
-        profile.tagline,
+        profile.picture.as_ref().map(ImageFile::name),
         link_to_store(profile.threads_url.as_ref()),
         link_to_store(profile.github_url.as_ref()),
         now,

@@ -1,38 +1,32 @@
-import { useState, type ReactNode } from 'react'
-import { Dialog, DialogContent, DialogTitle } from './dialog'
-
-function rememberFocus() {
-  const element = document.activeElement
-  if (!(element instanceof HTMLElement) || element === document.body) return
-  const input = element instanceof HTMLInputElement || element instanceof HTMLTextAreaElement ? element : null
-  const start = input?.selectionStart
-  const end = input?.selectionEnd
-  const direction = input?.selectionDirection
-  const selection = element.isContentEditable ? window.getSelection() : null
-  const range = selection?.rangeCount ? selection.getRangeAt(0).cloneRange() : null
-  return () => {
-    if (!element.isConnected || document.activeElement !== document.body) return
-    element.focus({ preventScroll: true })
-    if (input && start != null && end != null) input.setSelectionRange(start, end, direction ?? undefined)
-    if (selection && range && element.contains(range.commonAncestorContainer)) {
-      selection.removeAllRanges()
-      selection.addRange(range)
-    }
-  }
-}
+import { useRef, useState, type ReactNode, type RefObject } from 'react'
+import { rememberFocus } from '@/shared/lib/remember-focus'
+import { Dialog, DialogCloseButton, DialogContent, DialogOverlay, DialogPortal, DialogTitle } from './dialog'
+import './window.css'
 
 export function StudioDialog({
   title,
   close,
   children,
-  wide = false,
+  className = 'sheet-on-phone',
+  head,
+  hideHead = false,
+  titleRef,
+  startAt,
+  keepOpenOnEscape,
 }: {
   title: string
   close: () => void
   children: ReactNode
-  wide?: boolean
+  className?: string
+  head?: ReactNode
+  hideHead?: boolean
+  titleRef?: RefObject<HTMLHeadingElement | null>
+  startAt?: RefObject<HTMLElement | null>
+  keepOpenOnEscape?: (target: Element) => boolean
 }) {
   const [restoreFocus] = useState(rememberFocus)
+  const heading = useRef<HTMLHeadingElement>(null)
+  const ref = titleRef ?? heading
   return (
     <Dialog
       open
@@ -40,17 +34,37 @@ export function StudioDialog({
         if (!open) close()
       }}
     >
-      <DialogContent
-        aria-describedby={undefined}
-        className={'studio dialog ' + (wide ? 'readerDialog' : '')}
-        onCloseAutoFocus={(event) => {
-          event.preventDefault()
-          restoreFocus?.()
-        }}
-      >
-        <DialogTitle>{title}</DialogTitle>
-        {children}
-      </DialogContent>
+      <DialogPortal>
+        <DialogOverlay />
+        <DialogContent
+          aria-describedby={undefined}
+          className={'window ' + className}
+          onOpenAutoFocus={(event) => {
+            event.preventDefault()
+            ;(startAt?.current ?? ref.current)?.focus()
+          }}
+          onEscapeKeyDown={(event) => {
+            if (event.target instanceof Element && keepOpenOnEscape?.(event.target)) event.preventDefault()
+          }}
+          onCloseAutoFocus={(event) => {
+            event.preventDefault()
+            restoreFocus?.()
+          }}
+        >
+          {hideHead ? (
+            <DialogTitle className="sr-only">{title}</DialogTitle>
+          ) : (
+            <div className="window-head">
+              <DialogTitle ref={ref} tabIndex={-1}>
+                {title}
+              </DialogTitle>
+              {head}
+              <DialogCloseButton />
+            </div>
+          )}
+          {children}
+        </DialogContent>
+      </DialogPortal>
     </Dialog>
   )
 }

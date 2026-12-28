@@ -6,7 +6,7 @@ status: accepted
 
 ADR 0013에서 노션식 에디터는 직접 만들지 않기로 했다. 에디터는 Tiptap(MIT)을 쓰고, 글 본문은 Tiptap이 내놓는 문서 JSON(ProseMirror 형식)을 원본으로 저장한다. 서버는 이 JSON을 IR로 바꿔 공개 페이지와 도착지에 렌더한다(ADR 0014). ProseMirror 문서 형식은 오래 쓰여 온 형식이라, 저장해 둔 글을 오래 들고 가기 좋다.
 
-노션식 화면(`/` 메뉴, 블록 끌기, 그림 끌어다 놓기)은 Tiptap의 MIT 확장(`@tiptap/suggestion`, `@tiptap/extension-drag-handle-react`, `@tiptap/extension-file-handler`)과 shadcn/ui 컴포넌트로 직접 조립한다.
+노션식 화면(`/` 메뉴, 블록 끌기, 그림 끌어다 놓기)은 Tiptap의 MIT 확장(`@tiptap/suggestion`, `@tiptap/extension-drag-handle-react`, `@tiptap/extension-file-handler`)과 shadcn/ui 컴포넌트로 직접 조립한다. 이 가운데 블록 끌기는 [ADR 0034](0034-own-block-handle-and-selection.md)에서 직접 만들기로 바꿨다.
 
 ## Considered Options
 

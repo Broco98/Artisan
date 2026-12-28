@@ -11,6 +11,7 @@ export default defineConfig({
   server: {
     proxy: {
       '/api': rustServer,
+      '/assets': rustServer,
       '/media': rustServer,
       '/covers': rustServer,
       '/fonts': rustServer,

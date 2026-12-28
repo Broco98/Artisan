@@ -2,7 +2,10 @@ use chrono::{DateTime, NaiveDate, Utc};
 use serde_json::{Value, json};
 use uuid::Uuid;
 
-use crate::{content::Document, image_file::ImageFile};
+use crate::{
+    content::{Document, SearchWords},
+    image_file::ImageFile,
+};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PostState {
@@ -28,10 +31,10 @@ pub struct Post {
 }
 
 pub struct ListFilter {
-    pub state: Option<PostState>,
+    pub public: Option<bool>,
     pub category: Option<Uuid>,
     pub uncategorized: bool,
-    pub search: String,
+    pub search: Option<SearchWords>,
     pub oldest: bool,
     pub page: u32,
 }
@@ -48,6 +51,18 @@ pub struct PostSummary {
     pub updated_at: DateTime<Utc>,
     pub number: Option<i64>,
     pub has_changes: bool,
+    pub version: i64,
+    pub publish_needs: Vec<PublishNeed>,
+}
+
+pub struct PostCounts {
+    pub public: i64,
+    pub private: i64,
+}
+
+pub struct PostListPage {
+    pub counts: PostCounts,
+    pub posts: Vec<PostSummary>,
 }
 
 pub struct PostEdit {
@@ -69,6 +84,29 @@ pub enum PostRefusal {
     InvalidCover,
     NotPublic,
     StillPublic,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PublishNeed {
+    Title,
+    Body,
+    Category,
+}
+
+pub fn publish_needs(
+    title: &str,
+    document: &Document,
+    category_id: Option<Uuid>,
+) -> Vec<PublishNeed> {
+    let empty_body = document.search_text().trim().is_empty() && document.images().is_empty();
+    [
+        (title.trim().is_empty(), PublishNeed::Title),
+        (empty_body, PublishNeed::Body),
+        (category_id.is_none(), PublishNeed::Category),
+    ]
+    .into_iter()
+    .filter_map(|(missing, need)| missing.then_some(need))
+    .collect()
 }
 
 pub fn empty_body() -> Value {
@@ -94,12 +132,11 @@ pub fn publication(
     document: &Document,
     today: NaiveDate,
 ) -> Result<Publication, PostRefusal> {
-    if post.category_id.is_none() {
+    let needs = publish_needs(&post.title, document, post.category_id);
+    if needs.contains(&PublishNeed::Category) {
         return Err(PostRefusal::CategoryRequired);
     }
-    if post.title.trim().is_empty()
-        || (document.search_text().trim().is_empty() && document.images().is_empty())
-    {
+    if !needs.is_empty() {
         return Err(PostRefusal::MissingContent);
     }
     Ok(Publication {
@@ -127,35 +164,51 @@ pub fn may_delete(post: &Post) -> Result<(), PostRefusal> {
 pub struct PresetCover {
     pub url: &'static str,
     pub svg: &'static str,
+    pub share_url: &'static str,
+    pub share_jpeg: &'static [u8],
 }
 
 macro_rules! preset {
     ($name:literal) => {
         PresetCover {
-            url: concat!("/covers/", $name),
-            svg: include_str!(concat!("../../static/covers/", $name)),
+            url: concat!("/covers/", $name, ".svg"),
+            svg: include_str!(concat!("../../static/covers/", $name, ".svg")),
+            share_url: concat!("/covers/", $name, ".jpg"),
+            share_jpeg: include_bytes!(concat!("../../static/covers/", $name, ".jpg")),
         }
     };
 }
 
 pub const PRESET_COVERS: &[PresetCover] = &[
-    preset!("sea.svg"),
-    preset!("lake.svg"),
-    preset!("sunset.svg"),
-    preset!("forest.svg"),
+    preset!("sea"),
+    preset!("lake"),
+    preset!("sunset"),
+    preset!("forest"),
 ];
 
+fn preset_cover(url: &str) -> Option<&'static PresetCover> {
+    PRESET_COVERS.iter().find(|cover| cover.url == url)
+}
+
 pub fn preset_svg(url: &str) -> Option<&'static str> {
+    preset_cover(url).map(|cover| cover.svg)
+}
+
+pub fn preset_share_jpeg(url: &str) -> Option<&'static [u8]> {
     PRESET_COVERS
         .iter()
-        .find(|cover| cover.url == url)
-        .map(|cover| cover.svg)
+        .find(|cover| cover.share_url == url)
+        .map(|cover| cover.share_jpeg)
+}
+
+pub fn share_image_url(cover: &str) -> &str {
+    preset_cover(cover).map_or(cover, |preset| preset.share_url)
 }
 
 pub fn uploaded_cover(cover: Option<&str>) -> Result<Option<ImageFile>, PostRefusal> {
     match cover {
         None => Ok(None),
-        Some(url) if preset_svg(url).is_some() => Ok(None),
+        Some(url) if preset_cover(url).is_some() => Ok(None),
         Some(url) => ImageFile::from_url(url)
             .map(Some)
             .ok_or(PostRefusal::InvalidCover),

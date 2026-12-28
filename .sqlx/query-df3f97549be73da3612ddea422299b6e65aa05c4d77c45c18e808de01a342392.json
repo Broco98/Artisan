@@ -1,0 +1,20 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO sessions (id, blog_id, owner_id, token_hash, created_at, expires_at)\n         SELECT $1, blog_id, id, $4, $5, $6 FROM owners\n         WHERE blog_id = $2 AND id = $3 AND password_hash IS NOT DISTINCT FROM $7\n         FOR SHARE",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Uuid",
+        "Bytea",
+        "Timestamptz",
+        "Timestamptz",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "df3f97549be73da3612ddea422299b6e65aa05c4d77c45c18e808de01a342392"
+}

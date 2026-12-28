@@ -33,7 +33,7 @@
     },
     "nullable": [
       false,
-      false
+      true
     ]
   },
   "hash": "47676ca832f669d95292476eff07fd63407add74532dc321c8c2f93f226c7ae2"

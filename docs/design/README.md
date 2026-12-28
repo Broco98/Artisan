@@ -17,7 +17,7 @@
 - [content.md](content.md): 본문(ProseMirror JSON, IR, 본문 HTML), 블록 더하기
 - [post-body.md](post-body.md): 공개 글 페이지와 글쓰기 화면이 같이 쓰는 본문 모양
 - [code-highlight.md](code-highlight.md): 코드 블록 색칠(서버의 syntect, 글쓰기 화면의 lowlight, 같은 색 변수)
-- [public-pages.md](public-pages.md): 공개 페이지, 그 틀(사이드바, 위쪽 막대), 글 목록, 글 페이지, CSS, 자바스크립트, 글꼴
+- [public-pages.md](public-pages.md): 공개 페이지, 그 틀(사이드바, 위쪽 막대), 글 목록, 글 페이지, 링크 미리보기 정보, RSS 피드, 사이트맵, CSS, 자바스크립트, 글꼴
 - [posts.md](posts.md): 글 번호, 카테고리, 고친 내용, 발행
 - [autosave-and-conflicts.md](autosave-and-conflicts.md): 자동 저장, `version`, 버전 충돌
 - [cards.md](cards.md): 영감 카드, 메모, 태그, 카드 목록
@@ -26,3 +26,5 @@
 - [link-previews.md](link-previews.md): 링크 미리보기
 - [login-and-sessions.md](login-and-sessions.md): 비밀번호, 세션, 로그인 시도 제한, CSRF
 - [testing.md](testing.md): 서버 테스트 도구와 E2E
+- [deploy.md](deploy.md): 서버 이미지, 배포용 compose, 믿는 프록시, 백업과 복원, 이미지 올리기
+- [server.md](server.md): 운영 서버의 SSH, 방화벽, 업데이트, swap, Docker 설정과 Ansible

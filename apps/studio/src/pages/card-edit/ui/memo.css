@@ -14,7 +14,7 @@
 }
 
 .artisan-memo .tiptap a {
-  color: var(--primary);
+  color: var(--color-accent-text);
   text-decoration: underline;
   text-underline-offset: 0.2em;
 }
