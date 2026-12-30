@@ -1,10 +1,10 @@
 ---
-status: accepted
+status: superseded by ADR-0042
 ---
 
 # 나르기는 채팅에서 부탁할 때만 시작하고, 그 부탁이 확인이다
 
-> 부탁할 때만 시작한다는 원칙은 그대로다. 부탁하는 곳은 [ADR 0038](0038-artisan-is-a-solo-creators-workroom.md)에서 관리 화면, 데스크톱 앱, CLI까지 넓혔다.
+> [ADR 0042](0042-nothing-is-blocked-everything-can-be-put-back.md)가 이 결정을 대신한다. 에이전트는 CLI로 발행까지 전부 하고, "부탁할 때만"은 서버가 지키는 규칙이 아니라 에이전트용 스킬에 적는 관례가 됐다. 발행한 글이 정해 둔 곳으로 저절로 나가는 것은 [ADR 0038](0038-artisan-is-a-solo-creators-workroom.md)에 있다.
 
 broco는 글을 Claude와 같이 쓰므로, 글을 다 쓴 순간 이미 채팅 안에 있다. 그래서 나르기는 broco가 Claude 채팅에서 "날라 줘"라고 부탁하고 Claude가 Artisan의 MCP 도구를 부를 때만 시작한다. 그 부탁 자체를 broco의 확인으로 본다. 글과 소개 문구는 부탁 전에 Notion에서 이미 확정돼 있으므로, 도착지마다 올라갈 모양을 보여 주고 다시 묻는 단계는 두지 않는다. Artisan이 말하는 '완전 자동화'는 부탁한 다음부터 손으로 할 일이 없다는 뜻이다.
 

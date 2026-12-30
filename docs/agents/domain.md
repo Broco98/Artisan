@@ -14,7 +14,7 @@ Other design docs worth reading when the topic touches them:
 
 - `docs/user-stories.md`: what Artisan does, completion conditions, the tech layout, things to verify while building, and the build order
 - `docs/design/`: why the code is the way it is, and its traps, per area (code has no comments, so this is where that knowledge lives). Read the file for the area before changing it, and update it when the reason changes
-- `docs/research/`: findings on external APIs, Tistory automation, and Rust DB access, with sources
+- `docs/research/`: findings on external APIs, Tistory automation, Rust DB access, and MCP authentication, with sources
 - `docs/product.md` and `docs/business.md`: who Artisan is for, what it deliberately leaves out, the build order, and how it earns money
 - `docs/learning/`: study notes comparing Artisan with other tools (Ghost, RSS)
 
