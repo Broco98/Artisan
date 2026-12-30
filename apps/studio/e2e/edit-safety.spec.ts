@@ -83,6 +83,45 @@ test('로그아웃은 마지막 저장이 실패하면 입력을 보존하고 �
   expect(await post.json()).toMatchObject({ title: '세션을 닫기 전의 마지막 문장' })
 })
 
+test('저장에 실패하면 더 쓰지 않아도 다시 시도해 저장한다', async ({ page }) => {
+  const { id } = await preparePost(page, '다시 시도하기 전')
+  await page.goto(`/admin/posts/${id}`)
+  await expect(titleBox(page)).toHaveValue('다시 시도하기 전')
+  let failed = false
+  await page.route(`**/api/posts/${id}`, (route) => {
+    if (route.request().method() !== 'PUT' || failed) return route.continue()
+    failed = true
+    return route.abort()
+  })
+  await titleBox(page).fill('다시 시도해 저장한 제목')
+  await expect(page.getByRole('status')).toHaveText(ko.postEdit.save.error)
+  await expect(page.getByRole('status')).toHaveText(ko.postEdit.save.saved, { timeout: 10_000 })
+  const post = await page.request.get(`/api/posts/${id}`)
+  expect(await post.json()).toMatchObject({ title: '다시 시도해 저장한 제목' })
+})
+
+test('인터넷이 끊기면 끊겼다고 알리고 글에 머물게 하며, 이어지면 저절로 저장한다', async ({ page, context }) => {
+  await page.setViewportSize({ width: 1400, height: 900 })
+  const category = '끊기기 전'
+  const { id } = await preparePost(page, category)
+  await page.goto(`/admin/posts/${id}`)
+  await expect(titleBox(page)).toHaveValue(category)
+  const saving = page.locator('.saving')
+
+  await context.setOffline(true)
+  await titleBox(page).fill('끊긴 동안 쓴 제목')
+  await expect(saving).toHaveText(ko.postEdit.save.offline)
+  await page.getByRole('banner').getByRole('link', { name: category, exact: true }).click()
+  await expect(page.getByText(ko.postEdit.save.stay, { exact: true })).toBeVisible()
+  await expect(page).toHaveURL(new RegExp(`/admin/posts/${id}$`))
+  await expect(saving).toHaveText(ko.postEdit.save.offline)
+
+  await context.setOffline(false)
+  await expect(saving).toHaveText(ko.postEdit.save.saved)
+  const post = await page.request.get(`/api/posts/${id}`)
+  expect(await post.json()).toMatchObject({ title: '끊긴 동안 쓴 제목' })
+})
+
 test('비공개 전환 시 다른 기기의 수정본을 발견하면 발행 전 내용을 직접 선택해야 한다', async ({ page }) => {
   const title = '비공개 전환 충돌'
   const { id, categoryId, version } = await preparePost(page, title)

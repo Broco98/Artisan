@@ -75,7 +75,7 @@ test('로그인이 끝난 채 네트워크가 끊겼다 이어져도 쓰던 글�
   })
   await context.setOffline(true)
   await titleBox(page).fill('잠든 노트북에서 쓰던 제목')
-  await expect(page.getByRole('status')).toHaveText(ko.postEdit.save.saving)
+  await expect(page.getByRole('status')).toHaveText(ko.postEdit.save.offline)
   await context.setOffline(false)
 
   await expect(dialog(page)).toBeVisible()

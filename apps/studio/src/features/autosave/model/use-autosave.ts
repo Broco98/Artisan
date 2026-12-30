@@ -10,6 +10,10 @@ import {
 } from 'react'
 import { useSessionEnded } from '@/entities/owner'
 import { versionConflict } from '@/shared/api'
+import { useOnline } from '@/shared/lib/use-online'
+
+const RETRY_AFTER_MS = [2000, 5000, 10_000, 30_000]
+const UNSAVED: AutosaveStatus[] = ['pending', 'saving', 'error']
 
 export type AutosaveStatus = 'idle' | 'pending' | 'saving' | 'saved' | 'error' | 'conflict'
 
@@ -23,6 +27,7 @@ export interface AutosaveOptions<Value> {
 
 export interface Autosave<Value, Theirs = unknown> {
   status: AutosaveStatus
+  waitingForNetwork: boolean
   conflict: Theirs | null
   change: (value: Value) => void
   flush: (how?: { keepalive: boolean }) => Promise<boolean>
@@ -44,6 +49,7 @@ export function useAutosave<Value, Theirs = unknown>({
   const unsaved = useRef<{ value: Value } | null>(null)
   const saveInFlight = useRef<Promise<void> | null>(null)
   const idleTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  const failuresInARow = useRef(0)
   const saveRef = useRef(save)
   useEffect(() => {
     saveRef.current = save
@@ -62,12 +68,14 @@ export function useAutosave<Value, Theirs = unknown>({
       try {
         await saveRef.current(next.value, { keepalive })
         saved = true
+        failuresInARow.current = 0
         setStatus(unsaved.current ? 'pending' : 'saved')
       } catch (error) {
         const editedWhileSaving = unsaved.current !== null
         if (!editedWhileSaving) unsaved.current = next
         const theirs = versionConflict<Theirs>(error)
         if (theirs === null) {
+          failuresInARow.current += 1
           setStatus('error')
         } else {
           clearTimeout(idleTimer.current)
@@ -96,6 +104,18 @@ export function useAutosave<Value, Theirs = unknown>({
   useEffect(() => {
     if (!sessionEnded) void flush()
   }, [flush, sessionEnded])
+
+  const online = useOnline()
+  useEffect(() => {
+    if (online) void flush()
+  }, [flush, online])
+
+  useEffect(() => {
+    if (status !== 'error' || !online || sessionEnded) return
+    const wait = RETRY_AFTER_MS[Math.min(failuresInARow.current, RETRY_AFTER_MS.length) - 1]
+    const retry = setTimeout(() => void flush(), wait)
+    return () => clearTimeout(retry)
+  }, [flush, online, sessionEnded, status])
 
   const change = useCallback(
     (value: Value) => {
@@ -147,5 +167,6 @@ export function useAutosave<Value, Theirs = unknown>({
     }
   }, [flush])
 
-  return { status, conflict, change, flush, discard, overwrite, takeTheirs, reportConflict }
+  const waitingForNetwork = !online && UNSAVED.includes(status)
+  return { status, waitingForNetwork, conflict, change, flush, discard, overwrite, takeTheirs, reportConflict }
 }
