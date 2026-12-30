@@ -16,6 +16,7 @@ function startsLine(state: EditorState, position: number): boolean {
 }
 
 const SCREEN_EDGE = 8
+const OUT_OF_PAGE_FLOW = 'fixed top-0 left-0 z-50'
 
 const measureWithoutLimit: Middleware = {
   name: 'measureWithoutLimit',
@@ -47,7 +48,10 @@ export const SlashCommand = Extension.create({
         decorationClass: 'slash-typed',
         decorationContent: i18n.t('postEdit.slash.search'),
         flip: false,
-        floatingUi: { middleware: [measureWithoutLimit, flip({ padding: SCREEN_EDGE }), fitInScreen] },
+        floatingUi: {
+          strategy: 'fixed',
+          middleware: [measureWithoutLimit, flip({ padding: SCREEN_EDGE }), fitInScreen],
+        },
         allow: ({ state, range }) => startsLine(state, range.from),
         shouldShow: ({ query }) => blocksNamed(query).length > 0,
         items: ({ editor, query }) => blocksNamed(query).filter((block) => canInsertHere(editor, block)),
@@ -60,7 +64,7 @@ export const SlashCommand = Extension.create({
           let unmount: (() => void) | undefined
           return {
             onStart: (props) => {
-              renderer = new ReactRenderer(SlashMenu, { props, editor: props.editor, className: 'z-50' })
+              renderer = new ReactRenderer(SlashMenu, { props, editor: props.editor, className: OUT_OF_PAGE_FLOW })
               unmount = props.mount(renderer.element)
             },
             onUpdate: (props) => renderer?.updateProps(props),

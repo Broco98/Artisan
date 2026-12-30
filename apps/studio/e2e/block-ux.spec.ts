@@ -11,6 +11,7 @@ const item = (text: string, ...inside: Doc[]): Doc => ({ type: 'listItem', conte
 const body = (page: Page) => page.getByRole('textbox', { name: words.body })
 const line = (page: Page, text: string) => page.locator('.tiptap').getByText(text, { exact: true })
 const chosen = (page: Page) => page.locator('.chosen-block')
+const SMOOTH_SCROLL_WOULD_HAVE_MOVED = 300
 const grip = (page: Page) => page.getByRole('button', { name: words.blockMenu.label })
 
 async function open(page: Page, ...content: Doc[]): Promise<string> {
@@ -191,6 +192,33 @@ test('+는 아래에, Alt를 누르면 위에 줄을 더해 블록 메뉴를 열
   await page.keyboard.press('Home')
   await page.keyboard.press('Backspace')
   await expectSaved(page, id, '하나 bulletList(listItem(가)) 목록 사이 제목 bulletList(listItem(나))')
+})
+
+test('긴 글의 가운데에서 / 메뉴를 열어도 화면이 쓰던 줄을 떠나지 않는다', async ({ page }) => {
+  const lines = Array.from({ length: 60 }, (_, at) => (at === 30 ? '' : `문단 ${at + 1}`))
+  await open(page, ...lines.map(paragraph))
+  const scrolled = () => page.evaluate(() => window.scrollY)
+  const staysAt = async (expected: number) => {
+    await page.waitForTimeout(SMOOTH_SCROLL_WOULD_HAVE_MOVED)
+    expect(Math.abs((await scrolled()) - expected)).toBeLessThan(8)
+  }
+
+  await body(page).locator(':scope > p').nth(30).click()
+  const whileTyping = await scrolled()
+  expect(whileTyping).toBeGreaterThan(0)
+  await page.keyboard.type('/')
+  await expect(page.getByRole('listbox')).toBeVisible()
+  await staysAt(whileTyping)
+  await page.keyboard.press('ArrowUp')
+  await staysAt(whileTyping)
+  await page.keyboard.press('Escape')
+
+  await line(page, '문단 30').hover()
+  await page.getByRole('button', { name: words.addBelow, exact: true }).click({ modifiers: ['Alt'] })
+  await expect(page.getByRole('listbox')).toBeVisible()
+  await staysAt(whileTyping)
+  await expect(line(page, '문단 30')).toBeInViewport({ ratio: 1 })
+  await expect(body(page)).toBeFocused()
 })
 
 test('고른 블록을 오려 붙이면 목록과 서식이 그대로 옮겨 간다', async ({ page, context }) => {
