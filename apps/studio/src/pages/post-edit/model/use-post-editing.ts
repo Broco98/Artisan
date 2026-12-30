@@ -8,6 +8,7 @@ import { deletePost, postQuery, postsKey, publishPost, unpublishPost, updatePost
 import { useRemoveThenLeave, useSavingAutosave } from '@/features/autosave'
 import { versionConflict, type Post } from '@/shared/api'
 import { errorMessage } from '@/shared/lib/error-message'
+import { useNotice } from '@/shared/ui/notice'
 
 class SaveBeforePublishFailed extends Error {}
 
@@ -21,6 +22,7 @@ export interface Draft {
 export function usePostEditing(initialPost: Post, onLoad: (post: Post) => void) {
   const { t } = useTranslation()
   const queryClient = useQueryClient()
+  const say = useNotice()
   const [title, setTitle] = useState(initialPost.title)
   const [categoryId, setCategoryId] = useState(initialPost.category_id)
   const [cover, setCover] = useState(initialPost.cover)
@@ -168,7 +170,10 @@ export function usePostEditing(initialPost: Post, onLoad: (post: Post) => void) 
     onLoad(theirs)
   }
 
-  const status = autosave.status === 'idle' ? null : t(`postEdit.save.${autosave.status}`)
+  const status =
+    autosave.status === 'idle'
+      ? null
+      : t(`postEdit.save.${autosave.waitingForNetwork ? 'offline' : autosave.status}`)
   const publishProblem = needCategory
     ? t('postEdit.publish.needCategory')
     : !publish.isError
@@ -183,7 +188,9 @@ export function usePostEditing(initialPost: Post, onLoad: (post: Post) => void) 
       if (next.pathname === current.pathname) return false
       if (next.pathname === '/login' || remove.isPending || remove.isSuccess) return false
       if (uploading || publish.isPending || unpublish.isPending) return true
-      return !(await autosave.flush())
+      const saved = await autosave.flush()
+      if (!saved) say(t('postEdit.save.stay'))
+      return !saved
     },
     enableBeforeUnload:
       uploading ||

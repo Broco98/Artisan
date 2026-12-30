@@ -21,6 +21,8 @@ export function isAllowedLink(href: string): boolean {
   }
 }
 
+const CODE_INDENT = 2
+
 const ArtisanListItem = ListItem.extend({ content: FIRST_LINE_AND_BLOCKS })
 
 const ArtisanOrderedList = OrderedList.extend({
@@ -79,7 +81,7 @@ export function postExtensions({ placeholder, images }: PostExtensionsOptions): 
     ArtisanBlockquote,
     Callout,
     Nested,
-    CodeBlockWithLanguage,
+    CodeBlockWithLanguage.configure({ enableTabIndentation: true, tabSize: CODE_INDENT }),
     Table.configure({ resizable: false }),
     TableRow,
     ArtisanTableHeader,

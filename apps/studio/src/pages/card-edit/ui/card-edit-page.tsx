@@ -206,7 +206,7 @@ function CardFields({
   const status =
     autosave.status === 'idle' || (!hasCard && !statusShownBeforeCreate)
       ? null
-      : t(`cardEdit.save.${autosave.status}`)
+      : t(`cardEdit.save.${autosave.waitingForNetwork ? 'offline' : autosave.status}`)
 
   return (
     <>

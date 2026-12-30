@@ -190,6 +190,10 @@ const TURN_KEYS: Record<string, TextBlockId> = {
   'Mod-Alt-8': 'codeBlock',
 }
 
+function caretStaysInBody({ state }: Editor): boolean {
+  return state.selection.empty
+}
+
 function keysForChosen(editor: Editor) {
   const done = (act: () => void) => () => {
     act()
@@ -250,6 +254,8 @@ export const BlockKeys = Extension.create({
       'Mod-d': done(() => duplicateChosen(editor)),
       'Mod-Shift-ArrowUp': done(() => moveChosen(editor, 'up')),
       'Mod-Shift-ArrowDown': done(() => moveChosen(editor, 'down')),
+      Tab: () => caretStaysInBody(editor),
+      'Shift-Tab': () => caretStaysInBody(editor),
     }
   },
 

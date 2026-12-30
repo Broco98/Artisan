@@ -84,6 +84,30 @@ test('Tab으로 위 블록 안에 들어가고 Shift+Tab으로 나오며, 뒤따
   await expectSaved(page, id, '가 nested(나,다!) codeBlock(x) 라')
 })
 
+test('들여 쓸 수 없는 줄에서 Tab을 눌러도 커서가 본문에 남고, 코드에서는 Tab이 들여 쓴다', async ({ page }) => {
+  const id = await open(page, paragraph(''), holding('codeBlock'), paragraph('끝'))
+  const body = page.getByRole('textbox', { name: words.body })
+
+  await body.locator(':scope > p').first().click()
+  await page.keyboard.press('Tab')
+  await page.keyboard.type('탭')
+  await page.keyboard.press('Shift+Tab')
+  await page.keyboard.type('뒤')
+  await expect(body).toBeFocused()
+
+  await body.locator('pre').click()
+  await page.keyboard.type('a')
+  await page.keyboard.press('Enter')
+  await page.keyboard.press('Tab')
+  await page.keyboard.type('b')
+  await expect(body).toBeFocused()
+  await expectSaved(page, id, '탭뒤 codeBlock(a\n  b) 끝')
+  await page.keyboard.press('Shift+Tab')
+  await page.keyboard.type('c')
+  await expectSaved(page, id, '탭뒤 codeBlock(a\nbc) 끝')
+  await expect(page.getByRole('textbox', { name: words.titleLabel })).toHaveValue('블록 안의 블록')
+})
+
 test('안쪽 줄에서 Enter는 같은 깊이에 줄을 잇고, 빈 줄의 Enter와 맨 앞의 Backspace는 밖으로 나온다', async ({ page }) => {
   const id = await open(page, list(item('항목', paragraph('안쪽'))), paragraph('끝'))
   await line(page, '안쪽').click()

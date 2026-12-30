@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { getRouteApi } from '@tanstack/react-router'
+import type { JSONContent } from '@tiptap/core'
 import { ArrowUpRight, Check, Ellipsis, ImagePlus, Link2, RefreshCw, Trash2 } from 'lucide-react'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -94,6 +95,11 @@ function PostForm({ post }: { post: Post }) {
 
 type Window = 'cover' | 'publish' | 'delete'
 
+function nothingWrittenYet({ title, body }: Post): boolean {
+  const blocks = (body as JSONContent).content ?? []
+  return title === '' && blocks.every((block) => block.type === 'paragraph' && !block.content?.length)
+}
+
 function PostFields({ initialPost, onLoad }: { initialPost: Post; onLoad: (post: Post) => void }) {
   const { t } = useTranslation()
   const editing = usePostEditing(initialPost, onLoad)
@@ -165,7 +171,7 @@ function PostFields({ initialPost, onLoad }: { initialPost: Post; onLoad: (post:
             </button>
           )}
         </div>
-        <TitleBox value={title} onChange={editing.changeTitle} />
+        <TitleBox value={title} onChange={editing.changeTitle} autoFocus={nothingWrittenYet(initialPost)} />
         {cover && (
           <button className="cover" aria-label={t('postEdit.cover.change')} onClick={() => open('cover')}>
             <img alt="" src={cover} />

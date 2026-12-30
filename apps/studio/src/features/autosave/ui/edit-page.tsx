@@ -29,6 +29,7 @@ export function useSavingAutosave<Draft, Saved>(
   options: { blockLogout?: boolean } = {},
 ): Autosave<Draft, Saved> {
   const mutation = useMutation({
+    networkMode: 'always',
     mutationFn: ({ value, keepalive }: { value: Draft; keepalive: boolean }) => save(value, { keepalive }),
     onSuccess: (saved) => {
       if (saved !== null) onSaved(saved)

@@ -119,7 +119,8 @@ export const ko = {
       pending: '저장하는 중…',
       saving: '저장하는 중…',
       saved: '저장됨',
-      error: '저장하지 못했어요. 계속 쓰면 다시 저장해요.',
+      error: '저장하지 못했어요. 곧 다시 시도해요.',
+      offline: '인터넷이 끊겼어요. 연결되면 저장해요.',
       conflict: '다른 기기에서 고쳐 저장을 멈췄어요.',
     },
     tags: {
@@ -281,7 +282,9 @@ export const ko = {
       saving: '저장하는 중…',
       saved: '저장됨',
       error: '저장하지 못했어요',
-      retryHelp: '계속 쓰면 다시 저장해요.',
+      retryHelp: '곧 다시 시도해요.',
+      offline: '인터넷이 끊겼어요. 연결되면 저장해요',
+      stay: '저장하지 못해 이 글에 머물러요',
       conflict: '다른 기기에서 고쳐 저장을 멈췄어요',
     },
     toolbar: {

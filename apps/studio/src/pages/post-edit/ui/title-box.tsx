@@ -3,7 +3,13 @@ import { useTranslation } from 'react-i18next'
 
 const MOST_SHORT_TITLE_CHARS = 40
 
-export function TitleBox({ value, onChange }: { value: string; onChange: (value: string) => void }) {
+interface TitleBoxProps {
+  value: string
+  onChange: (value: string) => void
+  autoFocus?: boolean
+}
+
+export function TitleBox({ value, onChange, autoFocus = false }: TitleBoxProps) {
   const { t } = useTranslation()
   const box = useRef<HTMLTextAreaElement>(null)
   useLayoutEffect(() => {
@@ -25,6 +31,7 @@ export function TitleBox({ value, onChange }: { value: string; onChange: (value:
     <textarea
       ref={box}
       rows={1}
+      autoFocus={autoFocus}
       aria-label={t('postEdit.titleLabel')}
       placeholder={t('postEdit.titlePlaceholder')}
       className={'title ' + ([...value].length > MOST_SHORT_TITLE_CHARS ? 'long' : '')}
