@@ -6,12 +6,14 @@ import type { Node } from '@tiptap/pm/model'
 import { EditorState } from '@tiptap/pm/state'
 import StarterKit from '@tiptap/starter-kit'
 import { BlockSelection } from '../src/pages/post-edit/lib/block-selection.ts'
-import { blocksIn, canHoldBlocks, endOf, isList } from '../src/pages/post-edit/lib/block-tree.ts'
+import { blocksIn, canHoldBlocks, endOf, firstLineIn, isList, type PlacedBlock } from '../src/pages/post-edit/lib/block-tree.ts'
 import {
   copyBlocks,
   dropLonelyParents,
   holdsText,
+  holdsWords,
   indentBlocks,
+  joinLines,
   joinWithAbove,
   moveBlocks,
   moveInside,
@@ -27,6 +29,7 @@ import { Callout } from '../src/pages/post-edit/ui/callout.ts'
 import type { Doc } from './studio.ts'
 
 const TIMES = 6000
+const JOINS = 3000
 const KINDS: TextBlockId[] = ['paragraph', 'heading1', 'bulletList', 'orderedList', 'blockquote', 'callout', 'codeBlock']
 
 const schema = getSchema([
@@ -87,6 +90,14 @@ function anyChoice(doc: Node): BlockSelection {
   const first = dice(all.length)
   const last = Math.min(all.length - 1, first + dice(3))
   return BlockSelection.create(doc, all[first].pos, all[last].pos) as BlockSelection
+}
+
+function lineBefore(doc: Node, pos: number): PlacedBlock | null {
+  let before: PlacedBlock | null = null
+  doc.nodesBetween(0, pos, (node, at) => {
+    if (node.isTextblock && at + node.nodeSize <= pos) before = { pos: at, node }
+  })
+  return before
 }
 
 function anyGoal(doc: Node): number {
@@ -159,5 +170,28 @@ test('어떤 블록을 고르고 옮기고 바꾸고 지워도 문서가 깨지�
     expect(() => tr.doc.check(), story()).not.toThrow()
     expect(wordsIn(tr.doc), story()).toEqual(expected)
     expect(blocksIn(tr.doc).some(({ node }) => node.type.name === 'nested' && node.childCount === 1), story()).toBe(false)
+  }
+})
+
+test('어떤 줄을 위 줄 끝에 이어 붙여도 문서가 깨지지 않고 글자의 차례가 그대로다', () => {
+  let joined = 0
+  while (joined < JOINS) {
+    const doc = anyDoc()
+    const all = blocksIn(doc)
+    const below = all[dice(all.length)]
+    const above = lineBefore(doc, below.pos)
+    if (!above || !holdsWords(above.node) || !holdsText(below) || !holdsWords(firstLineIn(below).node)) continue
+    const { tr } = EditorState.create({ doc })
+    const story = () => `${above.pos} < ${below.pos}\n${doc}\n${tr.doc}`
+    const at = joinLines(tr, above, below)
+    joined += 1
+    expect(() => tr.doc.check(), story()).not.toThrow()
+    expect(tr.doc.resolve(at).parent.isTextblock, story()).toBe(true)
+    expect(wordsInOrder(tr.doc), story()).toEqual(wordsInOrder(doc))
+    expect(blocksIn(tr.doc).length, story()).toBe(all.length - 1)
+    if (!hasTouchingLists(doc)) expect(hasTouchingLists(tr.doc), story()).toBe(false)
+    dropLonelyParents(tr)
+    expect(() => tr.doc.check(), story()).not.toThrow()
+    expect(wordsInOrder(tr.doc), story()).toEqual(wordsInOrder(doc))
   }
 })

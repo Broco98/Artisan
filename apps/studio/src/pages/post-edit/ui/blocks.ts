@@ -1,5 +1,5 @@
-import type { ChainedCommands, Editor } from '@tiptap/core'
-import { Selection, TextSelection, type Transaction } from '@tiptap/pm/state'
+import type { ChainedCommands, CommandProps, Editor } from '@tiptap/core'
+import { NodeSelection, Selection, TextSelection, type Transaction } from '@tiptap/pm/state'
 import {
   Heading1,
   Heading2,
@@ -40,6 +40,18 @@ export interface Block {
   insert: (chain: ChainedCommands) => ChainedCommands
 }
 
+function writeAfterRule({ tr, dispatch }: CommandProps): boolean {
+  const { selection } = tr
+  if (!dispatch || !(selection instanceof NodeSelection) || !selection.node.isBlock) return true
+  const words = selection.node.isAtom ? null : Selection.findFrom(selection.$from, 1, true)
+  if (words && words.from < selection.to) tr.setSelection(words)
+  else {
+    tr.insert(selection.from, tr.doc.type.schema.nodes.paragraph.create())
+    tr.setSelection(TextSelection.create(tr.doc, selection.from + 1))
+  }
+  return true
+}
+
 export const BLOCKS: Block[] = [
   { id: 'paragraph', icon: Pilcrow, englishAliases: ['text', 'paragraph'], insert: (c) => c.setParagraph() },
   { id: 'heading1', icon: Heading1, englishAliases: ['h1', 'heading1'], typed: '#', insert: (c) => c.setHeading({ level: 1 }) },
@@ -49,7 +61,13 @@ export const BLOCKS: Block[] = [
   { id: 'orderedList', icon: ListOrdered, englishAliases: ['ol', 'number', 'list'], typed: '1.', insert: (c) => c.toggleOrderedList() },
   { id: 'blockquote', icon: TextQuote, englishAliases: ['quote', 'blockquote'], typed: '>', insert: (c) => c.setBlockquote() },
   { id: 'callout', icon: Lightbulb, englishAliases: ['callout', 'note'], insert: (c) => c.setCallout() },
-  { id: 'horizontalRule', icon: Minus, englishAliases: ['hr', 'divider', 'line'], typed: '---', insert: (c) => c.setHorizontalRule() },
+  {
+    id: 'horizontalRule',
+    icon: Minus,
+    englishAliases: ['hr', 'divider', 'line'],
+    typed: '---',
+    insert: (c) => c.setHorizontalRule().command(writeAfterRule),
+  },
   {
     id: 'table',
     icon: Table,

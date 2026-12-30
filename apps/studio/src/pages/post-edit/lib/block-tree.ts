@@ -16,6 +16,12 @@ export const endOfFirstLine = ({ pos, node }: PlacedBlock) => pos + 1 + node.chi
 export const firstLineIn = (block: PlacedBlock): PlacedBlock =>
   isParent(block.node) ? { pos: block.pos + 1, node: block.node.child(0) } : block
 
+export function lastLineOf(block: PlacedBlock): PlacedBlock {
+  const { lastChild } = block.node
+  if (!lastChild || !(isList(block.node) || isParent(block.node))) return block
+  return lastLineOf({ pos: endOf(block) - 1 - lastChild.nodeSize, node: lastChild })
+}
+
 export function childrenOf(parent: Node, start: number): PlacedBlock[] {
   const children: PlacedBlock[] = []
   parent.forEach((node, offset) => children.push({ pos: start + offset, node }))
