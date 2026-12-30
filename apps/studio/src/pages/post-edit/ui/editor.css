@@ -241,10 +241,6 @@
   white-space: pre !important;
 }
 
-.artisan-editor .tiptap hr.ProseMirror-selectednode {
-  border-top-color: var(--ring);
-}
-
 .artisan-editor .tiptap th,
 .artisan-editor .tiptap td {
   position: relative;
@@ -299,11 +295,6 @@
   to {
     opacity: 0.6;
   }
-}
-
-.artisan-editor .tiptap .ProseMirror-selectednode {
-  border-radius: 0.25rem;
-  outline: 2px solid color-mix(in oklch, var(--ring) 50%, transparent);
 }
 
 .artisan-editor .tiptap .suggestion {

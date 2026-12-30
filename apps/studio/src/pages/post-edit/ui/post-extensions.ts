@@ -7,6 +7,8 @@ import StarterKit from '@tiptap/starter-kit'
 import { BlockKeys, EarlyBlockKeys, InsideKeys } from '../lib/block-keys'
 import { LineHints } from '../lib/line-hints'
 import { FIRST_LINE_AND_BLOCKS, Nested } from '../lib/nested'
+import { PasteInCell } from '../lib/paste-in-cell'
+import { PastedRange } from '../lib/pasted-range'
 import { Callout } from './callout'
 import { CodeBlockWithLanguage } from './code-block'
 import { Figure } from './figure'
@@ -94,6 +96,8 @@ export function postExtensions({ placeholder, images }: PostExtensionsOptions): 
     SlashCommand,
     EarlyBlockKeys,
     BlockKeys,
+    PasteInCell,
+    PastedRange,
     LineHints,
   ]
 }

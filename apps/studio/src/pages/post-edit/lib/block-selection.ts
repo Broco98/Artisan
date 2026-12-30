@@ -1,5 +1,12 @@
 import { Slice, Fragment, type Node, type ResolvedPos } from '@tiptap/pm/model'
-import { Selection, SelectionRange, type SelectionBookmark, type Transaction } from '@tiptap/pm/state'
+import {
+  NodeSelection,
+  Selection,
+  SelectionRange,
+  type EditorState,
+  type SelectionBookmark,
+  type Transaction,
+} from '@tiptap/pm/state'
 import type { Mappable } from '@tiptap/pm/transform'
 import { blockAt, blocksIn, endOf, isList, wholeBlocksBetween, type PlacedBlock } from './block-tree.ts'
 import { deleteBlocks } from './change-blocks.ts'
@@ -84,4 +91,13 @@ class BlockBookmark implements SelectionBookmark {
   resolve(doc: Node): Selection {
     return BlockSelection.create(doc, this.anchor, this.head)
   }
+}
+
+const TABLE_PARTS = ['row', 'cell', 'header_cell']
+
+export function ratherThanNodeSelection({ doc, selection }: EditorState): Selection | null {
+  if (!(selection instanceof NodeSelection) || !selection.node.isBlock) return null
+  if (TABLE_PARTS.includes(selection.node.type.spec.tableRole)) return null
+  const rather = BlockSelection.create(doc, selection.from)
+  return rather instanceof NodeSelection ? null : rather
 }

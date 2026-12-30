@@ -207,16 +207,22 @@ interface Written {
   children: Node[]
 }
 
-function readBlock({ node }: PlacedBlock): Written {
+export const holdsWords = (node: Node) => node.isTextblock && !node.type.spec.code
+
+export function wordsIn(node: Node): Fragment {
+  if (!node.type.spec.code) return node.content
   const { schema } = node.type
-  if (isParent(node)) return { text: node.child(0).content, children: [...node.children].slice(1) }
-  if (!node.type.spec.code) return { text: node.content, children: [] }
   const lines = node.textContent.split('\n')
   const text = lines.flatMap((line, n) => [
     ...(n > 0 ? [schema.nodes.hardBreak.create()] : []),
     ...(line ? [schema.text(line)] : []),
   ])
-  return { text: Fragment.from(text), children: [] }
+  return Fragment.from(text)
+}
+
+function readBlock({ node }: PlacedBlock): Written {
+  if (isParent(node)) return { text: node.child(0).content, children: [...node.children].slice(1) }
+  return { text: wordsIn(node), children: [] }
 }
 
 const plainText = (line: Fragment) =>
@@ -289,6 +295,21 @@ export function joinWithAbove(tr: Transaction, block: PlacedBlock): { pos: numbe
   const room = children.length > 0 && grown && makeRoomIn(tr, grown)
   if (room) tr.insert(endOf(room) - 1, children)
   return { pos: above.pos, offset: line.node.content.size }
+}
+
+function blocksInside(doc: Node, block: PlacedBlock): PlacedBlock[] {
+  return isParent(block.node) ? wholeBlocksBetween(doc, endOfFirstLine(block), endOf(block) - 1) : []
+}
+
+export function joinLines(tr: Transaction, line: PlacedBlock, below: PlacedBlock): number {
+  const at = endOf(line) - 1
+  outdentBlocks(tr, blocksInside(tr.doc, below))
+  const alone = blockAt(tr.doc, below.pos)
+  if (!alone) return at
+  const { text } = readBlock(alone)
+  deleteBlocks(tr, alone.pos, endOf(alone))
+  tr.insert(at, text)
+  return at
 }
 
 export function kindOf(doc: Node, { pos, node }: PlacedBlock): string {

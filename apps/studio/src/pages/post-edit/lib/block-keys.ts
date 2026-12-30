@@ -1,13 +1,29 @@
 import { Extension, type Editor } from '@tiptap/core'
+import { GapCursor } from '@tiptap/pm/gapcursor'
 import { closeHistory } from '@tiptap/pm/history'
 import { keydownHandler } from '@tiptap/pm/keymap'
+import type { ResolvedPos } from '@tiptap/pm/model'
 import { NodeSelection, Plugin, PluginKey, Selection, TextSelection, type Transaction } from '@tiptap/pm/state'
 import { Decoration, DecorationSet, type EditorView } from '@tiptap/pm/view'
-import { BlockSelection } from './block-selection'
-import { blockAround, blockAt, blocksIn, endOf, firstLineIn, isParent, type PlacedBlock } from './block-tree'
+import { BlockSelection, ratherThanNodeSelection } from './block-selection'
+import {
+  blockAround,
+  blockAt,
+  blocksIn,
+  endOf,
+  firstLineIn,
+  isList,
+  isParent,
+  lastLineOf,
+  type PlacedBlock,
+} from './block-tree'
 import {
   copyBlocks,
+  deleteBlocks,
+  holdsText,
+  holdsWords,
   indentBlocks,
+  joinLines,
   joinWithAbove,
   moveBlocks,
   outdentBlocks,
@@ -91,12 +107,19 @@ function chooseBeside(editor: Editor, step: -1 | 1, keepAnchor: boolean) {
   if (row instanceof Element) row.scrollIntoView({ block: 'nearest' })
 }
 
+function writeBelow(tr: Transaction, block: PlacedBlock) {
+  const below = endOf(block)
+  const { paragraph } = tr.doc.type.schema.nodes
+  if (tr.doc.nodeAt(below)?.type !== paragraph) tr.insert(below, paragraph.create())
+  tr.setSelection(TextSelection.create(tr.doc, below + 1))
+}
+
 function writeInChosen(editor: Editor) {
   const { doc, tr, selection } = editor.state
   if (!(selection instanceof BlockSelection)) return
   const [block] = selection.blocks
   const line = firstLineIn(block)
-  if (block.node.isAtom) tr.setSelection(NodeSelection.create(doc, block.pos))
+  if (block.node.isAtom) writeBelow(tr, block)
   else tr.setSelection(Selection.near(doc.resolve(endOf(line) - 1), -1))
   editor.view.dispatch(tr.scrollIntoView())
   focusOn(editor)
@@ -104,7 +127,10 @@ function writeInChosen(editor: Editor) {
 
 export function leaveChosen(editor: Editor) {
   const { doc, tr, selection } = editor.state
-  if (selection instanceof BlockSelection) editor.view.dispatch(tr.setSelection(Selection.near(doc.resolve(selection.to), -1)))
+  if (!(selection instanceof BlockSelection)) return
+  const $end = doc.resolve(selection.to)
+  const words = Selection.findFrom($end, -1, true) ?? Selection.findFrom($end, 1, true)
+  if (words) editor.view.dispatch(tr.setSelection(words))
 }
 
 function chooseAllStepByStep(editor: Editor): boolean {
@@ -155,6 +181,46 @@ function isInside({ $from }: Selection): boolean {
 
 const isLastInside = ({ $from }: Selection) => $from.index(-1) === $from.node(-1).childCount - 1
 
+function cutBeside($pos: ResolvedPos, side: -1 | 1): ResolvedPos | null {
+  if ($pos.parent.type.spec.isolating) return null
+  for (let depth = $pos.depth - 1; depth >= 0; depth -= 1) {
+    const parent = $pos.node(depth)
+    const index = $pos.index(depth)
+    const hasNeighbour = side < 0 ? index > 0 : index + 1 < parent.childCount
+    if (hasNeighbour) return $pos.doc.resolve(side < 0 ? $pos.before(depth + 1) : $pos.after(depth + 1))
+    if (parent.type.spec.isolating) return null
+  }
+  return null
+}
+
+const isEmptyLine = ({ node }: PlacedBlock) => node.type.name === 'paragraph' && node.content.size === 0
+
+function chooseInsteadOfDeleting(editor: Editor, pos: number, from: PlacedBlock): boolean {
+  const { tr } = editor.state
+  if (!blockAt(tr.doc, pos)) return false
+  if (isEmptyLine(from)) deleteBlocks(tr, from.pos, endOf(from))
+  tr.setSelection(BlockSelection.create(tr.doc, tr.mapping.map(pos)))
+  if (tr.docChanged) undoneAtOnce(editor, tr)
+  else editor.view.dispatch(tr)
+  focusOn(editor)
+  return true
+}
+
+function backOntoLineAbove(editor: Editor, block: PlacedBlock): boolean {
+  const { doc, tr } = editor.state
+  const { nodeBefore } = doc.resolve(block.pos)
+  if (!nodeBefore) return false
+  const above = { pos: block.pos - nodeBefore.nodeSize, node: nodeBefore }
+  const plainLineAbove = !isList(nodeBefore) && !isParent(nodeBefore) && holdsText(above)
+  if (plainLineAbove) return false
+  const line = lastLineOf(above)
+  if (!holdsWords(line.node)) return chooseInsteadOfDeleting(editor, line.pos, block)
+  const joinedAt = joinLines(tr, line, block)
+  tr.setSelection(TextSelection.create(tr.doc, joinedAt))
+  undoneAtOnce(editor, tr)
+  return true
+}
+
 function backFromInside(editor: Editor): boolean {
   const { selection, tr } = editor.state
   if (selection.$from.parentOffset > 0 || !cursorInWords(editor)) return false
@@ -162,14 +228,57 @@ function backFromInside(editor: Editor): boolean {
   const { name } = block.node.type
   if (name === 'nested') {
     const above = joinWithAbove(tr, block)
-    if (!above) return false
+    if (!above) return backOntoLineAbove(editor, block)
     writeInFirstLine(tr, above.pos, above.offset)
     undoneAtOnce(editor, tr)
     return true
   }
   if (isParent(block.node) || name === 'heading')
     return changeAroundCursor(editor, (tr, blocks) => turnBlocks(tr, blocks, 'paragraph'))
-  return isInside(selection) && isLastInside(selection) && changeAroundCursor(editor, outdentBlocks)
+  if (isInside(selection) && isLastInside(selection) && changeAroundCursor(editor, outdentBlocks)) return true
+  return backOntoLineAbove(editor, block)
+}
+
+function pullLineBelow(editor: Editor): boolean {
+  const { doc, selection, tr } = editor.state
+  const { $from } = selection
+  const line = $from.parent
+  if (!selection.empty || !line.isTextblock || $from.parentOffset < line.content.size) return false
+  const $cut = cutBeside($from, 1)
+  const after = $cut?.nodeAfter
+  if (!$cut || !after) return false
+  const below = blockAt(doc, isList(after) ? $cut.pos + 1 : $cut.pos)
+  if (!below) return false
+  const here = blockAround($from)
+  if (!holdsText(below)) return here !== null && chooseInsteadOfDeleting(editor, below.pos, here)
+  const { nodeBefore } = $cut
+  const plainLines = !isParent(below.node) && !(nodeBefore && (isList(nodeBefore) || isParent(nodeBefore)))
+  if (plainLines || !holdsWords(line) || !holdsWords(firstLineIn(below).node)) return false
+  const adopted = isParent(below.node) ? joinWithAbove(tr, below) : null
+  if (adopted) writeInFirstLine(tr, adopted.pos, adopted.offset)
+  else {
+    const joinedAt = joinLines(tr, { pos: $from.before(), node: line }, below)
+    tr.setSelection(TextSelection.create(tr.doc, joinedAt))
+  }
+  undoneAtOnce(editor, tr)
+  return true
+}
+
+type Way = 'up' | 'down' | 'left' | 'right'
+
+function passBlocksWithoutWords(editor: Editor, way: Way): boolean {
+  const { state, view } = editor
+  const { doc, selection } = state
+  if (!(selection instanceof TextSelection) || !selection.empty || !view.endOfTextblock(way)) return false
+  const step = way === 'up' || way === 'left' ? -1 : 1
+  const { $head } = selection
+  const beside = Selection.findFrom(doc.resolve(step < 0 ? $head.before() : $head.after()), step)
+  if (!(beside instanceof NodeSelection)) return false
+  const $far = step < 0 ? beside.$from : beside.$to
+  const beyond = Selection.findFrom($far, step, true) ?? (step < 0 && $far.depth === 0 ? new GapCursor($far) : null)
+  if (!beyond) return false
+  view.dispatch(state.tr.setSelection(beyond).scrollIntoView())
+  return true
 }
 
 function enterInside(editor: Editor): boolean {
@@ -256,6 +365,10 @@ export const BlockKeys = Extension.create({
       'Mod-Shift-ArrowDown': done(() => moveChosen(editor, 'down')),
       Tab: () => caretStaysInBody(editor),
       'Shift-Tab': () => caretStaysInBody(editor),
+      ArrowUp: () => passBlocksWithoutWords(editor, 'up'),
+      ArrowDown: () => passBlocksWithoutWords(editor, 'down'),
+      ArrowLeft: () => passBlocksWithoutWords(editor, 'left'),
+      ArrowRight: () => passBlocksWithoutWords(editor, 'right'),
     }
   },
 
@@ -317,10 +430,23 @@ export const EarlyBlockKeys = Extension.create({
     const { editor } = this
     return {
       Backspace: () => backFromInside(editor),
+      Delete: () => pullLineBelow(editor),
       Tab: () => cursorInWords(editor) && changeAroundCursor(editor, indentBlocks),
       'Shift-Tab': () => cursorInWords(editor) && changeAroundCursor(editor, outdentBlocks),
       'Mod-a': () => chooseAllStepByStep(editor),
     }
+  },
+
+  addProseMirrorPlugins() {
+    return [
+      new Plugin({
+        key: new PluginKey('blocksChosenWhole'),
+        appendTransaction: (_transactions, _before, state) => {
+          const rather = ratherThanNodeSelection(state)
+          return rather ? state.tr.setSelection(rather) : null
+        },
+      }),
+    ]
   },
 })
 
