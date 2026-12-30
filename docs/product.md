@@ -94,7 +94,7 @@ Artisan은 AI를 직접 부르지 않는다([ADR 0001](adr/0001-core-does-not-ca
 
 첫 버전의 성공 여부는 한 카테고리에 나만 보는 글 두 편과 공개 글 한 편을 두고 확인한다. 주인은 세 편을 모두 찾아 쓸 수 있고, 독자는 공개된 한 편만 발견해야 한다. 공개 글을 고치고 다시 발행해도 이전에 건넨 주소가 계속 열려야 한다.
 
-[방향을 정한 결정](adr/0038-artisan-is-a-solo-creators-workroom.md), [사업 방향](business.md), [유저 스토리](user-stories.md)에 자세한 기준을 남겼다. 사업 방향의 유료 경계와 유저 스토리의 후속 작업 순서는 이 방향에 맞춰 다시 봐야 한다.
+[방향을 정한 결정](adr/0038-artisan-is-a-solo-creators-workroom.md), [사업 방향](business.md), [유저 스토리](user-stories.md)에 자세한 기준을 남겼다.
 
 ## 생각의 출발점
 
