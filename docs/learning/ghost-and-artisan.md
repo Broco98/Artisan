@@ -2,8 +2,9 @@
 
 - 작성일: 2026-12-02
 - 근거: Ghost 6.80.0(2026-12-01) 기준으로, Ghost 공식 문서와 TryGhost/Ghost 저장소(커밋 `7e50597`)에서 확인했다. 출처는 맨 아래에 모았다.
+- 2026-12-28에 덧붙임: 아래 “아직 정하지 않았다”는 전제를 [ADR 0038](../adr/0038-artisan-is-a-solo-creators-workroom.md)에서 정했다. 클라우드로 운영해 구독으로 돈을 받는다. 아래 본문은 정하기 전에 쓴 그대로 둔다.
 - 읽을 때 주의: Artisan을 어떻게 키울지는 아직 정하지 않았다. broco 혼자 쓰는 블로그로 둘 수도, 남도 설치해 쓰게 공개할 수도, 클라우드로 돈을 받을 수도 있다. 그런데 ADR 0013~0017과 용어집 일부는 클라우드로 간다는 전제를 깔고 적혀 있다. 이 노트는 그 전제를 정해진 것으로 보지 않고, 전제에 기댄 결정을 따로 표시한다(2장).
-- 관련 문서: [ADR 0013](../adr/0013-artisan-becomes-a-blog.md), [0014](../adr/0014-one-server-serves-api-pages-and-admin.md), [0015](../adr/0015-tiptap-editor-and-prosemirror-json.md), [0016](../adr/0016-mit-license.md), [0017](../adr/0017-everything-belongs-to-a-blog.md), [나중에 Artisan을 서비스로 만든다면](artisan-as-a-service.md)
+- 관련 문서: [ADR 0013](../adr/0013-artisan-becomes-a-blog.md), [0014](../adr/0014-one-server-serves-api-pages-and-admin.md), [0015](../adr/0015-tiptap-editor-and-prosemirror-json.md), [0016](../adr/0016-mit-license.md), [0017](../adr/0017-everything-belongs-to-a-blog.md)
 
 ## 1. 한 줄로 말하면
 
@@ -23,7 +24,7 @@ Artisan은 주인 한 명이 생각을 모아 글로 쓰고, 발행한 글을 �
 | ADR 0016 | MIT를 고른 근거 전체("broco의 클라우드가 내세울 것은 운영", "Ghost와 같은 방식") | 저장소가 이미 공개돼 있어서 라이선스는 어차피 필요하다. 하지만 MIT와 AGPL 사이의 선택은 남이 Artisan으로 유료 호스팅을 해도 괜찮은지, 곧 클라우드로 갈지에 달려 있다. |
 | ADR 0017 | 결정 전체. 블로그가 여러 개가 되는 것은 클라우드뿐이다. | 필요 없다. 비용을 "열 하나"라고 적었지만, 같은 ADR에 적은 대로 블로그 ID로 거르지 않은 쿼리를 막는 장치까지 만들어야 해서 실제 비용은 더 크다. |
 
-[나중에 Artisan을 서비스로 만든다면](artisan-as-a-service.md)과 유저 스토리의 "나중에"는 처음부터 "지금 만들 것은 아니다"로 적었으므로 표에 넣지 않았다.
+이 노트를 쓸 때 있던 `artisan-as-a-service.md`(뒤에 사업 방향으로 합쳤고, 지금은 저장소에 없다. [ADR 0045](../adr/0045-repo-keeps-what-code-and-decisions-lean-on.md))와 유저 스토리의 "나중에"는 처음부터 "지금 만들 것은 아니다"로 적었으므로 표에 넣지 않았다.
 
 ## 3. 뼈대는 거의 같다
 

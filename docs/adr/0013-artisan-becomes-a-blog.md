@@ -4,7 +4,7 @@ status: accepted
 
 # Artisan은 글을 쓰고 발행하는 블로그가 된다
 
-> 첫 버전의 범위는 [ADR 0029](0029-start-with-writing-and-publishing.md)에서 조정했다. 영감 카드는 후속으로 미룬다.
+> 첫 버전의 범위는 [ADR 0029](0029-start-with-writing-and-publishing.md)에서 조정했다. 영감 카드는 후속으로 미룬다. 대상과 돈 받는 방법은 [ADR 0038](0038-artisan-is-a-solo-creators-workroom.md)에서 정했다.
 
 ADR 0006에서는 범위가 너무 커져서 글쓰기를 Notion에 맡기고, Artisan은 나르기만 하기로 했다. 이제 broco는 Artisan을 개인 블로그로 운영하고, 오픈소스로 공개한 뒤 클라우드로도 운영해 돈을 받으려 한다. 그래서 영감 카드, 글쓰기, 발행, 독자가 읽는 공개 페이지까지 Artisan이 맡는다. 나르기는 발행한 글을 다른 곳에 알리는 일로 남는다. 내 블로그에 발행하고 다른 곳으로 나르는 POSSE 방식이다.
 
