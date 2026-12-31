@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT number, published_on,\n                  CASE WHEN state = 'public' THEN published_category_id END AS public_category_id\n           FROM posts\n           WHERE blog_id = $1 AND id = $2",
+  "query": "SELECT number, published_on,\n                  CASE WHEN state = 'public' THEN published_category_id END AS public_category_id\n           FROM posts\n           WHERE blog_id = $1 AND id = $2 AND deleted_at IS NULL",
   "describe": {
     "columns": [
       {
@@ -44,5 +44,5 @@
       null
     ]
   },
-  "hash": "ea65e4fe6109fd45afd106128b904c194caa2c7f7637ffdbcf0a775c041de88d"
+  "hash": "6dd33e91244f53e8ce418dd10e54efece2e6e55a6ea76105683fbb68845cf146"
 }

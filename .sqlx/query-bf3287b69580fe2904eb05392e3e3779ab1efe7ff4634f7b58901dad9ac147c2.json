@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT p.id,p.state AS \"state: PostState\",p.title,p.updated_at,p.created_at,p.number,p.has_changes,p.category_id,p.cover,p.body,p.search_text,p.version\n        FROM posts p\n        LEFT JOIN categories c ON c.blog_id=p.blog_id AND c.id=p.category_id\n        LEFT JOIN categories parent ON parent.blog_id=p.blog_id AND parent.id=c.parent_id\n        WHERE p.blog_id=$1 AND ($2::boolean IS NULL OR (p.state='public')=$2)\n        AND ($3::uuid IS NULL OR p.category_id=$3 OR c.parent_id=$3)\n        AND (NOT $4 OR p.category_id IS NULL)\n        AND NOT EXISTS (\n            SELECT 1 FROM unnest($5::text[]) AS word\n            WHERE strpos(lower(concat_ws(' ',p.title,p.search_text,parent.name,c.name)),lower(word))=0)\n        ORDER BY CASE WHEN $6 THEN p.created_at END ASC, CASE WHEN $6 THEN p.id END ASC, p.created_at DESC, p.id DESC\n        LIMIT 21 OFFSET $7",
+  "query": "SELECT id, state AS \"state: PostState\", title, body, cover, category_id, version,\n                  created_at, updated_at, number, published_on,\n                  has_changes\n           FROM posts WHERE blog_id = $1 AND id = $2 AND deleted_at IS NULL\n           FOR UPDATE",
   "describe": {
     "columns": [
       {
@@ -49,72 +49,6 @@
       },
       {
         "ordinal": 3,
-        "name": "updated_at",
-        "type_info": "Timestamptz",
-        "origin": {
-          "Table": {
-            "table": "posts",
-            "name": "updated_at"
-          }
-        }
-      },
-      {
-        "ordinal": 4,
-        "name": "created_at",
-        "type_info": "Timestamptz",
-        "origin": {
-          "Table": {
-            "table": "posts",
-            "name": "created_at"
-          }
-        }
-      },
-      {
-        "ordinal": 5,
-        "name": "number",
-        "type_info": "Int8",
-        "origin": {
-          "Table": {
-            "table": "posts",
-            "name": "number"
-          }
-        }
-      },
-      {
-        "ordinal": 6,
-        "name": "has_changes",
-        "type_info": "Bool",
-        "origin": {
-          "Table": {
-            "table": "posts",
-            "name": "has_changes"
-          }
-        }
-      },
-      {
-        "ordinal": 7,
-        "name": "category_id",
-        "type_info": "Uuid",
-        "origin": {
-          "Table": {
-            "table": "posts",
-            "name": "category_id"
-          }
-        }
-      },
-      {
-        "ordinal": 8,
-        "name": "cover",
-        "type_info": "Text",
-        "origin": {
-          "Table": {
-            "table": "posts",
-            "name": "cover"
-          }
-        }
-      },
-      {
-        "ordinal": 9,
         "name": "body",
         "type_info": "Jsonb",
         "origin": {
@@ -125,18 +59,29 @@
         }
       },
       {
-        "ordinal": 10,
-        "name": "search_text",
+        "ordinal": 4,
+        "name": "cover",
         "type_info": "Text",
         "origin": {
           "Table": {
             "table": "posts",
-            "name": "search_text"
+            "name": "cover"
           }
         }
       },
       {
-        "ordinal": 11,
+        "ordinal": 5,
+        "name": "category_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "posts",
+            "name": "category_id"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
         "name": "version",
         "type_info": "Int8",
         "origin": {
@@ -145,17 +90,67 @@
             "name": "version"
           }
         }
+      },
+      {
+        "ordinal": 7,
+        "name": "created_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "posts",
+            "name": "created_at"
+          }
+        }
+      },
+      {
+        "ordinal": 8,
+        "name": "updated_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "posts",
+            "name": "updated_at"
+          }
+        }
+      },
+      {
+        "ordinal": 9,
+        "name": "number",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "posts",
+            "name": "number"
+          }
+        }
+      },
+      {
+        "ordinal": 10,
+        "name": "published_on",
+        "type_info": "Date",
+        "origin": {
+          "Table": {
+            "table": "posts",
+            "name": "published_on"
+          }
+        }
+      },
+      {
+        "ordinal": 11,
+        "name": "has_changes",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "posts",
+            "name": "has_changes"
+          }
+        }
       }
     ],
     "parameters": {
       "Left": [
         "Uuid",
-        "Bool",
-        "Uuid",
-        "Bool",
-        "TextArray",
-        "Bool",
-        "Int8"
+        "Uuid"
       ]
     },
     "nullable": [
@@ -163,15 +158,15 @@
       false,
       false,
       false,
-      false,
-      true,
-      false,
       true,
       true,
       false,
       false,
+      false,
+      true,
+      true,
       false
     ]
   },
-  "hash": "c9f6fe8861b707316ce061fdd2e1a6ef389b1c477e1d8bcb523887ee91c2e7fc"
+  "hash": "bf3287b69580fe2904eb05392e3e3779ab1efe7ff4634f7b58901dad9ac147c2"
 }

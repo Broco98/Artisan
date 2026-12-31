@@ -71,23 +71,29 @@ async fn 프로필_사진을_없애면_이름의_첫_글자로_돌아가고_독�
 }
 
 #[sqlx::test]
-async fn 프로필_사진과_같은_그림을_쓰던_글을_지워도_프로필_사진은_남는다(
+async fn 프로필_사진과_같은_그림을_쓰던_카드를_지워도_프로필_사진은_남는다(
     pool: PgPool,
 ) {
     let h = Harness::new(pool).await;
     let owner = h.log_in().await;
     let image = 올린_그림(&h, &owner, "ownership.png").await;
-    let post = h.post("/api/posts").session(&owner).await.json();
-    let body = json!({ "type": "doc", "content": [{
-        "type": "figure",
-        "attrs": { "src": image["url"], "width": image["width"], "height": image["height"], "caption": "" }
+    let memo = json!({ "type": "doc", "content": [{
+        "type": "image",
+        "attrs": { "src": image["url"], "alt": null, "title": null, "width": image["width"], "height": image["height"] }
     }] });
-    let saved = 글을_저장한다(&h, &owner, &post, json!({ "title": "그림", "body": body })).await;
-    assert_eq!(saved.status, StatusCode::OK, "{}", saved.text());
+    let card = h
+        .post("/api/cards")
+        .session(&owner)
+        .json(json!({ "title": "그림", "tags": [], "memo": memo }))
+        .await;
+    assert_eq!(card.status, StatusCode::CREATED, "{}", card.text());
     프로필을_저장한다(&h, &owner, &image["url"]).await;
 
     let deleted = h
-        .delete(&format!("/api/posts/{}", post["id"].as_str().unwrap()))
+        .delete(&format!(
+            "/api/cards/{}",
+            card.json()["id"].as_str().unwrap()
+        ))
         .session(&owner)
         .await;
 

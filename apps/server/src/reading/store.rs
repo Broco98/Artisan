@@ -36,7 +36,7 @@ pub async fn publication_of(
         r#"SELECT number, published_on,
                   CASE WHEN state = 'public' THEN published_category_id END AS public_category_id
            FROM posts
-           WHERE blog_id = $1 AND id = $2"#,
+           WHERE blog_id = $1 AND id = $2 AND deleted_at IS NULL"#,
         blog.as_uuid(),
         post_id,
     )

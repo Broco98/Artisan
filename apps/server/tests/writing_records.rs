@@ -320,6 +320,32 @@ async fn 글을_지워도_글쓰기_기록은_그대로다(pool: PgPool) {
 }
 
 #[sqlx::test]
+async fn 휴지통에서_꺼내_그대로_다시_발행하면_남아_있던_발행본과_같아_쓴_양이_늘지_않는다(
+    pool: PgPool,
+) {
+    let h = Harness::new(pool).await;
+    let owner = h.log_in().await;
+    let category = 카테고리(&h, &owner, "개발").await;
+    h.clock.set("2026-12-03T10:00:00+09:00");
+    let post = 본문을_쓴_공개_글(&h, &owner, &category, 5_000).await;
+    assert_eq!(그날(&h, "12월 3일").await.0, "level-4");
+    숨긴다(&h, &owner, &post).await;
+    let id = post["id"].as_str().unwrap();
+    let deleted = h.delete(&format!("/api/posts/{id}")).session(&owner).await;
+    assert_eq!(deleted.status, StatusCode::NO_CONTENT, "{}", deleted.text());
+    h.clock.set(CLOCK_START);
+
+    let restored = h
+        .post(&format!("/api/trash/posts/{id}/restore"))
+        .session(&owner)
+        .await;
+
+    assert_eq!(restored.status, StatusCode::OK, "{}", restored.text());
+    공개한다(&h, &owner, &restored.json()).await;
+    assert_eq!(그날(&h, "12월 4일").await.0, "level-1");
+}
+
+#[sqlx::test]
 async fn 홈에는_요청한_블로그의_글쓰기_기록만_보인다(pool: PgPool) {
     let h = Harness::new(pool).await;
     let owner = h.log_in().await;

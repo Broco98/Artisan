@@ -50,6 +50,14 @@
 
 README의 "업데이트"나 `infra/README.md`의 "배포" 말고 따로 할 일이 있는 버전만 적는다.
 
-- 0.2.2 다음 버전(서버 실행 파일의 이름이 `artisan`에서 `artisan-server`로 바뀐다): 없다. `.env`, `compose.yml`, 볼륨은 그대로 쓴다. `RUST_LOG`에 모듈까지 적어 둔 서버만 아래처럼 고친다. 달라지는 것은 둘이다.
+- 0.2.2 다음 버전(서버 실행 파일의 이름이 `artisan`에서 `artisan-server`로 바뀐다): 없다. `.env`, `compose.yml`, 볼륨은 그대로 쓴다. `RUST_LOG`에 모듈까지 적어 둔 서버만 아래처럼 고친다. 달라지는 것은 셋이다.
   - 비밀번호 재설정 명령이 `docker compose exec artisan artisan-server reset-password`가 된다. 0.2.2나 그 전 버전으로 되돌리면 `docker compose exec artisan artisan reset-password`를 쓴다. `restore.sh`가 끝에 안내하는 명령은 그 파일을 받은 때의 것이라, 이미지와 버전이 다르면 맞지 않는다. 이미지만 새로 받으면 옛 명령을, Ansible 배포가 전 버전으로 되돌리면 새 명령을 안내한다. 되살리는 일 자체는 어느 쪽이든 된다.
   - `RUST_LOG`에 적은 `artisan=…`은 그대로 듣는다. `artisan::posts=debug`처럼 모듈까지 적었다면 `artisan_server::posts=debug`로 바꾼다.
+  - 글을 지우면 [휴지통](posts.md#휴지통)으로 간다. 마이그레이션 `20261231230000_post_trash`가 `posts`에 비어 있는 열 둘을 더하고, 이미 있는 글은 바꾸지 않는다. 이 마이그레이션이 돈 DB에서는 0.2.2나 그 전 버전이 뜨지 않는다. 배포 직전의 백업을 되살리는 대신, 그 뒤에 쓴 글을 지키며 되돌리려면 서버를 멈추고 DB에서 아래를 돌린 뒤 전 버전을 띄운다. 휴지통에 있던 글은 지워지지 않고 나만 보기 글로 목록에 돌아온다.
+
+    ```sql
+    BEGIN;
+    ALTER TABLE posts DROP COLUMN deleted_at, DROP COLUMN deleted_by;
+    DELETE FROM _sqlx_migrations WHERE version = 20261231230000;
+    COMMIT;
+    ```
