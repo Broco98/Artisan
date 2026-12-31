@@ -17,3 +17,7 @@ The five default triage labels, each named after its role. See `docs/agents/tria
 ### Domain docs
 
 Single-context: one `GLOSSARY.md` and `docs/adr/` at the repo root. See `docs/agents/domain.md`.
+
+### Frontend design
+
+The `impeccable` skill in `.claude/skills/impeccable/`, vendored unmodified from upstream, for designing, reviewing and polishing screens. See `docs/agents/impeccable.md`.
