@@ -146,6 +146,28 @@ async fn 휴지통에_있는_글은_어느_주소로_불러도_없는_글이다(
 }
 
 #[sqlx::test]
+async fn 휴지통에_있는_글은_마크다운으로_내주지_않고_꺼내면_다시_내준다(
+    pool: PgPool,
+) {
+    let h = Harness::new(pool).await;
+    let owner = h.log_in().await;
+    let post = 초안(&h, &owner, "지울 글", None).await;
+    let markdown = format!("{}/markdown", 글_주소(&post));
+    let before = h.get(&markdown).session(&owner).await;
+    assert_eq!(before.status, StatusCode::OK, "{}", before.text());
+
+    지운다(&h, &owner, &post).await;
+    let trashed = h.get(&markdown).session(&owner).await;
+    assert_eq!(trashed.status, StatusCode::NOT_FOUND, "{}", trashed.text());
+    assert_eq!(trashed.error_code(), "not_found");
+
+    꺼낸다(&h, &owner, &post).await;
+    let restored = h.get(&markdown).session(&owner).await;
+    assert_eq!(restored.status, StatusCode::OK, "{}", restored.text());
+    assert_eq!(restored.text(), before.text());
+}
+
+#[sqlx::test]
 async fn 휴지통에_있는_글은_목록과_검색과_편수와_카테고리의_글_수에서_빠진다(
     pool: PgPool,
 ) {
