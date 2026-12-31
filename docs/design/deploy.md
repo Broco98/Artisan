@@ -53,3 +53,11 @@ README의 "업데이트"나 `infra/README.md`의 "배포" 말고 따로 할 일�
 - 0.2.2 다음 버전(서버 실행 파일의 이름이 `artisan`에서 `artisan-server`로 바뀐다): 없다. `.env`, `compose.yml`, 볼륨은 그대로 쓴다. `RUST_LOG`에 모듈까지 적어 둔 서버만 아래처럼 고친다. 달라지는 것은 둘이다.
   - 비밀번호 재설정 명령이 `docker compose exec artisan artisan-server reset-password`가 된다. 0.2.2나 그 전 버전으로 되돌리면 `docker compose exec artisan artisan reset-password`를 쓴다. `restore.sh`가 끝에 안내하는 명령은 그 파일을 받은 때의 것이라, 이미지와 버전이 다르면 맞지 않는다. 이미지만 새로 받으면 옛 명령을, Ansible 배포가 전 버전으로 되돌리면 새 명령을 안내한다. 되살리는 일 자체는 어느 쪽이든 된다.
   - `RUST_LOG`에 적은 `artisan=…`은 그대로 듣는다. `artisan::posts=debug`처럼 모듈까지 적었다면 `artisan_server::posts=debug`로 바꾼다.
+- 0.2.2 다음 버전(메모리가 생긴다): 올릴 때는 할 일이 없다. 마이그레이션 `20261231231000_drawer_files`가 빈 표 `drawer_files`와 거기에 딸린 시퀀스, 타입 `drawer`를 만들 뿐이고, 있던 표는 건드리지 않는다.
+  - 전 버전으로 되돌리면 그 서버는 뜨지 않는다. DB에 적용된 마이그레이션이 자기에게 없으면 서버가 멈추기 때문이다(`migration … was previously applied but is missing`). 올리기 전의 백업을 되살리면 된다. 그 뒤에 쓴 글까지 지키려면 백업을 되살리는 대신 아래를 DB에서 돌리고 전 버전을 띄운다. 메모리만 사라진다.
+
+    ```sql
+    DROP TABLE drawer_files;
+    DROP TYPE drawer;
+    DELETE FROM _sqlx_migrations WHERE version = 20261231231000;
+    ```

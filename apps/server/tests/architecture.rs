@@ -8,7 +8,7 @@ use archunit::{PatternSpec, assert_passes, pattern, project_files, project_layer
 
 const SOURCE: &str = "apps/server/src";
 
-const FEATURES: [(&str, &[&str]); 10] = [
+const FEATURES: [(&str, &[&str]); 11] = [
     (
         "reading",
         &["posts", "categories", "blog", "writing_records", "content"],
@@ -16,6 +16,7 @@ const FEATURES: [(&str, &[&str]); 10] = [
     ("categories", &["posts"]),
     ("posts", &["blog", "images", "writing_records", "content"]),
     ("cards", &["images", "content"]),
+    ("drawers", &[]),
     ("owner", &["blog"]),
     ("writing_records", &["content"]),
     ("blog", &["images"]),

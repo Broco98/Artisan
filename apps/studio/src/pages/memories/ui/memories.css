@@ -1,0 +1,54 @@
+.memory-folder {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.memory-folder .memory-folder {
+  margin-left: 17px;
+  padding-left: var(--space-2);
+  border-left: 1px solid var(--color-line);
+}
+
+.memory-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--control);
+  padding: 0 var(--space-2);
+  border-radius: var(--radius);
+}
+
+.memory-row:hover {
+  background: var(--color-hover);
+}
+
+.memory-row > .lucide {
+  color: var(--color-text-soft);
+}
+
+.memory-row .name {
+  flex: 1;
+}
+
+.memory-row time {
+  flex: none;
+  color: var(--color-text-soft);
+  font: var(--type-caption);
+}
+
+summary.memory-row {
+  font-weight: 620;
+  list-style: none;
+}
+
+summary.memory-row::-webkit-details-marker {
+  display: none;
+}
+
+summary.memory-row > .turn {
+  transition: rotate 0.15s ease;
+}
+
+details[open] > summary.memory-row > .turn {
+  rotate: 90deg;
+}

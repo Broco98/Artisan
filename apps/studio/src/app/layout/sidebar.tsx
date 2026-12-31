@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
-import { House, Inbox, PanelLeft, PenLine, Rows3, Search, type LucideIcon } from 'lucide-react'
+import { Files, House, Inbox, PanelLeft, PenLine, Rows3, Search, type LucideIcon } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { categoriesQuery } from '@/entities/category'
 import { CategoryTree } from '@/features/manage-categories'
@@ -77,6 +77,14 @@ export function Sidebar({
         <Link to="/home" search={(now) => ({ ...now, category: undefined })} className="side-row">
           <House />
           <span className="name">{t('home.title')}</span>
+        </Link>
+        <Link
+          to="/memory"
+          search={(now) => ({ ...now, category: undefined, reader: undefined })}
+          className="side-row"
+        >
+          <Files />
+          <span className="name">{t('memory.title')}</span>
         </Link>
         {shelf(undefined, t('posts.title'), Rows3, tree?.total)}
         {shelf(UNCATEGORIZED, t('postEdit.category.none'), Inbox, tree?.uncategorized)}

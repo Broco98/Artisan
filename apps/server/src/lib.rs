@@ -5,6 +5,7 @@ mod categories;
 pub mod clock;
 pub mod config;
 pub mod content;
+mod drawers;
 pub mod error;
 mod image_file;
 mod images;
@@ -117,6 +118,7 @@ fn router(state: AppState, admin_dir: &Path) -> Router {
         .merge(images::router())
         .merge(categories::router())
         .merge(cards::router())
+        .merge(drawers::router())
         .merge(link_previews::router())
         .merge(reading::owner_router())
         .route_layer(middleware::from_fn_with_state(

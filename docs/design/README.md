@@ -22,6 +22,7 @@
 - [public-pages.md](public-pages.md): 공개 페이지, 그 틀(사이드바, 위쪽 막대), 글 목록, 글 페이지, 링크 미리보기 정보, RSS 피드, 사이트맵, CSS, 자바스크립트, 글꼴
 - [posts.md](posts.md): 글 번호, 카테고리, 고친 내용, 발행
 - [autosave-and-conflicts.md](autosave-and-conflicts.md): 자동 저장, `version`, 버전 충돌
+- [memory.md](memory.md): 메모리의 저장 자리(서랍), 경로 규칙, 서식 입혀 보이기, 글자 그대로 고치기
 - [cards.md](cards.md): 영감 카드, 메모, 태그, 카드 목록
 - [editor.md](editor.md): 글쓰기 화면과 메모의 Tiptap 에디터
 - [images.md](images.md): 그림 올리기, 보관, 사용 기록, 정리, 열기

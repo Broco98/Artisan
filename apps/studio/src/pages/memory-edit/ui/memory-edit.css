@@ -1,0 +1,51 @@
+.memory-head {
+  display: grid;
+  gap: var(--space-1);
+  color: var(--color-text-soft);
+  font: var(--type-caption);
+}
+
+.memory-head h1 {
+  color: var(--color-text);
+}
+
+.memory-text :is(h5, h6) {
+  margin: 1.6em 0 0.4em;
+  font-weight: 700;
+}
+
+.memory-text li:has(> input[type="checkbox"], > p > input[type="checkbox"]) {
+  list-style: none;
+}
+
+.memory-text input[type="checkbox"] {
+  margin: 0 0.45em 0 -1.4em;
+}
+
+.memory-text > div > img,
+.memory-text p > img {
+  max-width: 100%;
+  height: auto;
+  border-radius: var(--radius);
+}
+
+.memory-editor {
+  display: block;
+  width: 100%;
+  min-height: 60dvh;
+  padding: var(--space-4);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+  font: 14px / 1.72 var(--font-code);
+  letter-spacing: normal;
+  resize: vertical;
+  tab-size: 4;
+  field-sizing: content;
+}
+
+@media (max-width: 959px) {
+  .memory-editor {
+    font-size: 16px;
+  }
+}
