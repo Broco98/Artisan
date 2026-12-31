@@ -1,4 +1,5 @@
 use chrono::{DateTime, Utc};
+use unicode_normalization::UnicodeNormalization;
 
 pub const MAX_PATH_CHARS: usize = 255;
 pub const MAX_BODY_BYTES: usize = 1024 * 1024;
@@ -12,6 +13,7 @@ pub enum Drawer {
 pub enum FileRefusal {
     EmptySegment,
     DotSegment,
+    SpaceAroundSegment,
     ControlCharacterInPath,
     PathTooLong,
     PathTaken,
@@ -19,25 +21,31 @@ pub enum FileRefusal {
     NulInBody,
 }
 
+fn composed(path: &str) -> String {
+    path.nfc().collect()
+}
+
 #[derive(Debug)]
 pub struct FilePath(String);
 
 impl FilePath {
     pub fn parse(raw: &str) -> Result<Self, FileRefusal> {
-        if raw.chars().any(char::is_control) {
+        let path = composed(raw);
+        if path.chars().any(char::is_control) {
             return Err(FileRefusal::ControlCharacterInPath);
         }
-        if raw.chars().count() > MAX_PATH_CHARS {
+        if path.chars().count() > MAX_PATH_CHARS {
             return Err(FileRefusal::PathTooLong);
         }
-        for segment in raw.split('/') {
+        for segment in path.split('/') {
             match segment {
                 "" => return Err(FileRefusal::EmptySegment),
                 "." | ".." => return Err(FileRefusal::DotSegment),
+                _ if segment.trim() != segment => return Err(FileRefusal::SpaceAroundSegment),
                 _ => {}
             }
         }
-        Ok(Self(raw.to_owned()))
+        Ok(Self(path))
     }
 
     pub fn as_str(&self) -> &str {
@@ -53,7 +61,7 @@ impl PathPrefix {
         if raw.chars().any(char::is_control) {
             return Err(FileRefusal::ControlCharacterInPath);
         }
-        Ok(Self(raw.to_owned()))
+        Ok(Self(composed(raw)))
     }
 
     pub fn as_str(&self) -> &str {

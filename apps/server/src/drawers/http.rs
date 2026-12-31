@@ -109,6 +109,7 @@ fn refused(refusal: FileRefusal) -> ApiError {
             "경로의 마디는 비어 있을 수 없고 경로의 앞뒤에 /를 두지 않는다"
         }
         FileRefusal::DotSegment => "경로의 마디는 .이나 ..일 수 없다",
+        FileRefusal::SpaceAroundSegment => "경로의 마디는 빈칸으로 시작하거나 끝날 수 없다",
         FileRefusal::ControlCharacterInPath => "경로에 제어 문자를 쓸 수 없다",
         FileRefusal::PathTooLong => "경로는 255자까지다",
         FileRefusal::PathTaken => "그 경로가 이미 있다",

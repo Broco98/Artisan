@@ -1,6 +1,10 @@
+import { CatchBoundary } from '@tanstack/react-router'
+import { memo } from 'react'
 import { useTranslation } from 'react-i18next'
 import Markdown, { type Components } from 'react-markdown'
 import remarkGfm from 'remark-gfm'
+import { asShownInTextarea } from '../lib/line-ends'
+import { isTooMuchToFormat, refuseDeepElements } from '../lib/too-much-to-format'
 
 const OWN_IMAGE = '/media/'
 const OUTSIDE = /^(https?:)?\/\//i
@@ -41,17 +45,37 @@ const components: Components = {
   ),
 }
 
-export function MemoryText({ body }: { body: string }) {
+export const MemoryText = memo(function MemoryText({ body }: { body: string }) {
+  if (isTooMuchToFormat(body)) return <PlainText body={body} />
+  return (
+    <CatchBoundary getResetKey={() => body} errorComponent={() => <PlainText body={body} />}>
+      <FormattedText body={body} />
+    </CatchBoundary>
+  )
+})
+
+function FormattedText({ body }: { body: string }) {
   const { t } = useTranslation()
   return (
     <div className="post-body memory-text">
       <Markdown
         remarkPlugins={[remarkGfm]}
+        rehypePlugins={[refuseDeepElements]}
         remarkRehypeOptions={{ footnoteLabel: t('memory.footnotes') }}
         components={components}
       >
         {body}
       </Markdown>
     </div>
+  )
+}
+
+function PlainText({ body }: { body: string }) {
+  const { t } = useTranslation()
+  return (
+    <>
+      <p className="text-muted-foreground">{t('memory.plain')}</p>
+      <textarea className="memory-plain" aria-label={t('memory.body')} readOnly value={asShownInTextarea(body)} />
+    </>
   )
 }

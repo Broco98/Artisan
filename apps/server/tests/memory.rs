@@ -228,6 +228,13 @@ async fn 경로_규칙을_어기면_validation이다(pool: PgPool) {
         ("DEL", "a\u{7f}b"),
         ("C1 제어 문자", "a\u{85}b"),
         ("256자", too_long.as_str()),
+        ("앞의 빈칸", " a"),
+        ("뒤의 빈칸", "a "),
+        ("앞 마디 뒤의 빈칸", "a /b"),
+        ("뒤 마디 앞의 빈칸", "a/ b"),
+        ("빈칸뿐인 마디", "a/ /b"),
+        ("전각 빈칸", "a\u{3000}"),
+        ("줄바꿈 없는 빈칸", "\u{a0}a"),
     ];
     for (까닭, path) in broken {
         let put = 올린다(&h, &owner, path, "본문", None).await;
@@ -297,6 +304,7 @@ async fn 규칙에_맞는_경로는_어떤_글자든_그대로_이름이_된다(
         "a/..b/c..",
         "물음표? 샵# 퍼센트%2F 더하기+ 그리고&.md",
         "역빗금\\마디",
+        "가운데  빈칸/둘째 마디",
         "move",
         "안/move",
         longest.as_str(),
@@ -329,6 +337,78 @@ async fn 경로는_대소문자를_가린다(pool: PgPool) {
         읽는다(&h, &owner, "rust.md").await.json()["body"],
         "작은 글자"
     );
+}
+
+const 합친_경로: &str = "작업 각/첫 café.md";
+const 풀어_쓴_경로: &str = "\u{110c}\u{1161}\u{11a8}\u{110b}\u{1165}\u{11b8} \u{1100}\u{1161}\u{11a8}/\u{110e}\u{1165}\u{11ba} cafe\u{301}.md";
+
+#[sqlx::test]
+async fn 풀어_쓴_한글과_합친_한글은_같은_경로다(pool: PgPool) {
+    let h = Harness::new(pool).await;
+    let owner = h.log_in().await;
+    assert_ne!(합친_경로, 풀어_쓴_경로);
+
+    for (made_as, called_as) in [(풀어_쓴_경로, 합친_경로), (합친_경로, 풀어_쓴_경로)]
+    {
+        let created = 만든다(&h, &owner, made_as, "처음").await;
+        assert_eq!(created["path"], 합친_경로);
+        assert_eq!(읽는다(&h, &owner, called_as).await.json(), created);
+        assert_eq!(목록의_경로(&h, &owner, "/api/memory").await, [합친_경로]);
+
+        let again = 올린다(&h, &owner, called_as, "또 만듦", None).await;
+        거절됐다(
+            &again,
+            StatusCode::CONFLICT,
+            "version_conflict",
+            "같은 경로",
+        );
+        assert_eq!(again.json()["error"]["current"], created);
+
+        let saved = 올린다(&h, &owner, called_as, "고침", Some(&created["version"])).await;
+        assert_eq!(saved.status, StatusCode::OK, "{}", saved.text());
+        let away = 옮긴다(&h, &owner, called_as, "잠깐", &saved.json()["version"]).await;
+        assert_eq!(away.status, StatusCode::OK, "{}", away.text());
+        let back = 옮긴다(&h, &owner, "잠깐", made_as, &away.json()["version"]).await;
+        assert_eq!(back.json()["path"], 합친_경로, "{}", back.text());
+
+        let other = 만든다(&h, &owner, "다른 것", "본문").await;
+        let taken = 옮긴다(&h, &owner, "다른 것", called_as, &other["version"]).await;
+        거절됐다(&taken, StatusCode::BAD_REQUEST, "validation", "찬 자리");
+        sqlx::raw_sql("DELETE FROM drawer_files")
+            .execute(&h.pool)
+            .await
+            .expect("다음 차례를 위해 비운다");
+    }
+}
+
+#[sqlx::test]
+async fn 목록을_추리는_경로_머리도_풀어_쓴_한글과_합친_한글을_가리지_않는다(
+    pool: PgPool,
+) {
+    let h = Harness::new(pool).await;
+    let owner = h.log_in().await;
+    만든다(&h, &owner, 풀어_쓴_경로, "본문").await;
+    만든다(&h, &owner, "다른 곳.md", "본문").await;
+
+    for path in [합친_경로, 풀어_쓴_경로] {
+        let (folder, _) = path.split_once('/').expect("폴더가 있다");
+        let prefix = 주소(folder);
+        let prefix = prefix.trim_start_matches("/api/memory/");
+        let address = format!("/api/memory?prefix={prefix}/");
+        assert_eq!(목록의_경로(&h, &owner, &address).await, [합친_경로]);
+    }
+}
+
+#[sqlx::test]
+async fn 경로의_길이는_합친_글자로_센다(pool: PgPool) {
+    let h = Harness::new(pool).await;
+    let owner = h.log_in().await;
+    let syllable = "\u{1100}\u{1161}\u{11a8}";
+
+    만든다(&h, &owner, &syllable.repeat(255), "본문").await;
+
+    let over = 올린다(&h, &owner, &syllable.repeat(256), "본문", None).await;
+    거절됐다(&over, StatusCode::BAD_REQUEST, "validation", "256자");
 }
 
 #[sqlx::test]

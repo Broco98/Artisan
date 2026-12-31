@@ -20,8 +20,8 @@ export function editKeepingLineEnds(kept: string, typed: string): string {
 }
 
 function joinKeepingBothLineEnds(left: string, right: string): string {
-  const wouldMerge = left.endsWith('\r') && right.startsWith('\n')
-  return (wouldMerge ? left.slice(0, -1) + '\n' : left) + right
+  if (!right.startsWith('\n')) return left + right
+  return left.replace(/\r+$/, (lone) => '\n'.repeat(lone.length)) + right
 }
 
 function placeInKept(kept: string, shownAt: number): number {

@@ -7,8 +7,6 @@ import { Input } from '@/shared/ui/input'
 import { StudioDialog } from '@/shared/ui/studio-dialog'
 import { pathProblem, type PathProblem } from '../model/path-problem'
 
-const EDGE_SPACES = /^ +| +$/g
-
 export function PathWindow({
   title,
   action,
@@ -36,8 +34,8 @@ export function PathWindow({
       : null
 
   function submit() {
-    if (path !== '' && path === initial) return close()
-    const typed = path.replaceAll(EDGE_SPACES, '')
+    const typed = path.normalize('NFC')
+    if (typed !== '' && typed === initial) return close()
     const found = pathProblem(typed)
     setWrong(found)
     if (found === null) saving.mutate(typed)

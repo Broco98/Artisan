@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import type { DrawerFile } from '../src/shared/api/types/DrawerFile.ts'
 import { ko } from '../src/shared/i18n/ko.ts'
-import { logIn } from './studio.ts'
+import { createCategory, logIn } from './studio.ts'
 
 const headers = { 'X-Artisan': '1' }
 const thisRun = `실행 ${Date.now()}`
@@ -199,6 +199,11 @@ test('규칙을 어긴 경로는 까닭을 알리고 만들지 않으며, 이미
     ['가//나', problems.emptyPart],
     ['가/../나', problems.dots],
     ['.', problems.dots],
+    [' 앞', problems.spaces],
+    ['뒤 ', problems.spaces],
+    ['가 /나', problems.spaces],
+    ['가/\u3000나', problems.spaces],
+    [' ', problems.spaces],
     ['가\t나', problems.control],
     ['가'.repeat(256), problems.tooLong],
     [taken, ko.memory.path.taken],
@@ -246,7 +251,7 @@ test('고치던 것을 저장한 뒤 경로를 바꾸고, 이미 있는 경로�
 
 test('경로를 바꾸는 창도 규칙을 어긴 까닭을 알리고, 고치지 않은 경로는 그대로 둔다', async ({ page }) => {
   await logIn(page)
-  const path = ` 앞이 빈칸/${thisRun}.md`
+  const path = `${thisRun}/그대로 둘 각.md`
   const first = await put(page, path, '본문')
   await page.goto(inStudio(path))
 
@@ -256,11 +261,87 @@ test('경로를 바꾸는 창도 규칙을 어긴 까닭을 알리고, 고치지
   await pathField(page).fill('\t가')
   await pathField(page).press('Enter')
   await expect(window.getByRole('alert')).toHaveText(ko.memory.path.problems.control)
-  await pathField(page).fill(path)
-  await pathField(page).press('Enter')
+  for (const same of [path, path.normalize('NFD')]) {
+    await pathField(page).fill(same)
+    await pathField(page).press('Enter')
+    await expect(window).toBeHidden()
+    expect(await saved(page, path)).toEqual(first)
+    await button(page, ko.memory.menu).click()
+    await page.getByRole('menuitem', { name: ko.memory.path.change }).click()
+  }
+})
 
-  await expect(window).toBeHidden()
-  expect(await saved(page, path)).toEqual(first)
+test('풀어 쓴 한글로 적은 경로도 합친 한글의 메모리로 만들어지고 열린다', async ({ page }) => {
+  await logIn(page)
+  const path = `${thisRun}/작업 각.md`
+  const apart = path.normalize('NFD')
+  await page.goto('/admin/memory')
+  await button(page, ko.memory.new).click()
+  await pathField(page).fill(apart)
+  await button(page, ko.memory.create).click()
+  await expect(editor(page)).toBeFocused()
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(path)
+  expect((await saved(page, apart)).path).toBe(path)
+
+  await page.goto(inStudio(apart))
+  await editor(page).fill('풀어 쓴 주소로 열어 고침')
+  await expect(status(page)).toHaveText(ko.memory.save.saved)
+  expect((await saved(page, path)).body).toBe('풀어 쓴 주소로 열어 고침')
+})
+
+test('너무 길거나 너무 깊이 겹친 메모리는 글자 그대로 보이고, 고치면 다시 서식을 입는다', async ({ page }) => {
+  await logIn(page)
+  const longest = '# 제목\n\n' + '가나다 '.repeat(20_000)
+  for (const [name, body] of [
+    ['길이', longest.slice(0, 50_001)],
+    ['한 줄로 가득', 'abc 가나 '.repeat(80_000)],
+    ['목록', '- '.repeat(1000) + '끝'],
+    ['아주 깊은 목록', '- '.repeat(20_000) + '끝'],
+    ['인용', '>'.repeat(5000) + '끝'],
+    ['번호', '1. '.repeat(900) + '끝'],
+    ['기울임', '*a '.repeat(1700) + '끝' + '*'.repeat(1700)],
+    ['계단', Array.from({ length: 120 }, (_, depth) => '  '.repeat(depth) + '- 끝').join('\n')],
+  ]) {
+    const path = `${thisRun}/그대로 보일 것/${name}.md`
+    await put(page, path, body)
+    await page.goto(inStudio(path))
+    await expect(page.getByText(ko.memory.plain), name).toBeVisible()
+    await expect(editor(page), name).toHaveValue(body)
+    await expect(editor(page), name).not.toBeEditable()
+    await expect(text(page)).toHaveCount(0)
+
+    await button(page, ko.memory.edit).click()
+    await expect(editor(page)).toBeEditable()
+    await expect(editor(page)).toHaveValue(body)
+    await editor(page).fill('- '.repeat(20) + '끝')
+    await button(page, ko.memory.read).click()
+    await expect(text(page).locator('li').last()).toHaveText('끝')
+    await expect(page.getByText(ko.memory.plain)).toHaveCount(0)
+    await expect(status(page)).toHaveText(ko.memory.save.saved)
+  }
+
+  const path = `${thisRun}/서식을 입을 만큼 긴 것.md`
+  await put(page, path, longest.slice(0, 50_000))
+  await page.goto(inStudio(path))
+  await expect(text(page).getByRole('heading', { name: '제목' })).toBeVisible()
+})
+
+test('이름이 posts인 메모리를 열어도 글 목록에 있는 것처럼 카테고리를 펴지 않는다', async ({ page }) => {
+  await logIn(page)
+  const [outer, inner] = [`${thisRun} 바깥`, `${thisRun} 안쪽`]
+  const category = await createCategory(page, inner, await createCategory(page, outer))
+  const path = `${thisRun}/posts`
+  await put(page, path, '본문')
+  const sidebar = page.getByRole('complementary')
+  await page.setViewportSize({ width: 1280, height: 900 })
+
+  await page.goto(`/admin/posts?category=${category}`)
+  await expect(sidebar.getByRole('link', { name: inner })).toBeVisible()
+  await page.goto(`${inStudio(path)}?category=${category}`)
+
+  await expect(text(page)).toHaveText('본문')
+  await expect(sidebar.getByRole('link', { name: outer })).toBeVisible()
+  await expect(sidebar.getByRole('link', { name: inner })).toBeHidden()
 })
 
 test('다른 기기가 먼저 고친 메모리의 경로를 바꾸려 하면 바꾸지 않고 충돌을 알린다', async ({ page }) => {
@@ -347,6 +428,7 @@ test('줄 끝이 섞인 본문에서 줄을 더하거나 지워도 줄 수가 �
   for (const [name, kept, typed, expected] of [
     ['글자 지우기', 'a\rX\nb', 'a\n\nb', 'a\n\nb'],
     ['줄 더하기', 'a\rb\nc', 'a\nb\n\nc', 'a\rb\n\nc'],
+    ['줄 둘 더하기', 'a\rb\nc', 'a\nb\n\n\nc', 'a\rb\n\n\nc'],
     ['CRLF 줄 지우기', 'a\r\nb\r\nc', 'a\nc', 'a\r\nc'],
   ]) {
     const path = `${thisRun}/섞인 줄 끝/${name}.md`
