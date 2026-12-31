@@ -9,6 +9,7 @@ import { LineHints } from '../lib/line-hints'
 import { FIRST_LINE_AND_BLOCKS, Nested } from '../lib/nested'
 import { PasteInCell } from '../lib/paste-in-cell'
 import { PastedRange } from '../lib/pasted-range'
+import { TypedArrows } from '../lib/typed-arrows'
 import { Callout } from './callout'
 import { CodeBlockWithLanguage } from './code-block'
 import { Figure } from './figure'
@@ -98,6 +99,7 @@ export function postExtensions({ placeholder, images }: PostExtensionsOptions): 
     BlockKeys,
     PasteInCell,
     PastedRange,
+    TypedArrows,
     LineHints,
   ]
 }

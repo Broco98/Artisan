@@ -206,7 +206,10 @@ fn code(node: &PmNode) -> Result<Code, ContentError> {
         }
         text.push_str(child.text.as_deref().unwrap_or_default());
     }
-    Ok(Code { language, text })
+    Ok(Code {
+        language,
+        text: text.replace("\r\n", "\n").replace('\r', "\n"),
+    })
 }
 
 fn paragraphs(node: &PmNode, place: &'static str) -> Result<Vec<Vec<Inline>>, ContentError> {

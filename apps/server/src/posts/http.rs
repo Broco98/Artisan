@@ -27,6 +27,7 @@ pub fn router() -> Router<AppState> {
         .route("/posts/covers", get(covers))
         .route("/posts/numbered/{number}", get(read_by_number))
         .route("/posts/{id}", get(read).put(update).delete(remove))
+        .route("/posts/{id}/markdown", get(read_as_markdown))
         .route("/posts/{id}/publish", post(publish))
         .route("/posts/{id}/unpublish", post(unpublish))
 }
@@ -163,6 +164,31 @@ impl From<domain::Post> for Post {
     }
 }
 
+#[derive(Debug, Serialize)]
+struct MarkdownPost {
+    id: Uuid,
+    state: PostState,
+    title: String,
+    category: Option<String>,
+    cover: Option<String>,
+    version: i64,
+    markdown: String,
+}
+
+impl From<domain::MarkdownPost> for MarkdownPost {
+    fn from(read: domain::MarkdownPost) -> Self {
+        Self {
+            id: read.post.id,
+            state: read.post.state.into(),
+            title: read.post.title,
+            category: read.category.map(|path| path.joined()),
+            cover: read.post.cover,
+            version: read.post.version,
+            markdown: read.markdown,
+        }
+    }
+}
+
 #[derive(Debug, Deserialize, TS)]
 #[ts(export)]
 pub struct UpdatePostRequest {
@@ -282,6 +308,17 @@ async fn read(
         .await
         .map_err(api_error)?;
     Ok(Json(post.into()))
+}
+
+async fn read_as_markdown(
+    State(state): State<AppState>,
+    owner: Owner,
+    Path(id): Path<Uuid>,
+) -> Result<Json<MarkdownPost>, ApiError> {
+    let read = usecases::get_as_markdown(&state.pool, owner.blog, id)
+        .await
+        .map_err(api_error)?;
+    Ok(Json(read.into()))
 }
 
 async fn update(
