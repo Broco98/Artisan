@@ -3,7 +3,9 @@ use serde_json::Value;
 use sqlx::{PgExecutor, PgPool};
 use uuid::Uuid;
 
-use super::domain::{self, Post, PostCounts, PostListPage, PostSummary, PublishedText};
+use super::domain::{
+    self, CategoryPath, Post, PostCounts, PostListPage, PostSummary, PublishedText,
+};
 use crate::{blog_id::BlogId, content::SearchWords};
 
 #[derive(Clone, Copy, sqlx::Type)]
@@ -199,6 +201,24 @@ pub async fn of_blog(
     .fetch_optional(db)
     .await
     .map(|row| row.map(Post::from))
+}
+
+pub async fn category_path(
+    db: impl PgExecutor<'_>,
+    blog: BlogId,
+    category_id: Uuid,
+) -> sqlx::Result<Option<CategoryPath>> {
+    sqlx::query_as!(
+        CategoryPath,
+        r#"SELECT parent.name AS "parent?", c.name
+           FROM categories c
+           LEFT JOIN categories parent ON parent.blog_id = c.blog_id AND parent.id = c.parent_id
+           WHERE c.blog_id = $1 AND c.id = $2"#,
+        blog.as_uuid(),
+        category_id,
+    )
+    .fetch_optional(db)
+    .await
 }
 
 pub async fn of_number(

@@ -102,6 +102,7 @@ dependencies = [
  "ts-rs",
  "two-face",
  "unicode-normalization",
+ "unicode-properties",
  "url",
  "uuid",
  "wiremock",
