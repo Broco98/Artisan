@@ -30,6 +30,26 @@ pub struct Post {
     pub has_changes: bool,
 }
 
+pub struct MarkdownPost {
+    pub post: Post,
+    pub category: Option<CategoryPath>,
+    pub markdown: String,
+}
+
+pub struct CategoryPath {
+    pub parent: Option<String>,
+    pub name: String,
+}
+
+impl CategoryPath {
+    pub fn joined(&self) -> String {
+        match &self.parent {
+            Some(parent) => format!("{parent}/{}", self.name),
+            None => self.name.clone(),
+        }
+    }
+}
+
 pub struct ListFilter {
     pub public: Option<bool>,
     pub category: Option<Uuid>,
