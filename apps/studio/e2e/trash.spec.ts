@@ -1,6 +1,7 @@
+import { readFileSync } from 'node:fs'
 import { expect, test, type Page } from '@playwright/test'
 import { ko } from '../src/shared/i18n/ko.ts'
-import { createPost, logIn, paragraph, pickFromPostMenu } from './studio.ts'
+import { createPost, logIn, paragraph, pickFromPostMenu, savedBlocks, type Doc } from './studio.ts'
 
 const thisRun = Date.now().toString(36)
 const headers = { 'X-Artisan': '1' }
@@ -61,6 +62,120 @@ test('저장하지 못하면 고친 내용을 잃지 않게 글을 지우지 않
   await expect(page.getByRole('alert')).toHaveText(ko.postEdit.delete.saveFailed)
   await expect(page).toHaveURL(new RegExp(`/admin/posts/${id}$`))
   expect((await page.request.get(`/api/posts/${id}`)).status()).toBe(200)
+})
+
+function gate() {
+  let release!: () => void
+  const wait = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  return { wait, release }
+}
+
+const titleBox = (page: Page) => page.getByRole('textbox', { name: ko.postEdit.titleLabel, exact: true })
+const bodyBox = (page: Page) => page.getByRole('textbox', { name: ko.postEdit.body })
+const confirmDelete = (page: Page) =>
+  page.getByRole('alertdialog').locator('[data-variant="destructive"]')
+
+async function openFromList(page: Page, id: string, title: string) {
+  await page.goto('/admin/posts')
+  await page.getByRole('link', { name: title }).click()
+  await expect(page).toHaveURL(new RegExp(`/admin/posts/${id}$`))
+  await expect(titleBox(page)).toHaveValue(title)
+}
+
+async function restored(page: Page, id: string): Promise<Doc[]> {
+  const reply = await page.request.post(`/api/trash/posts/${id}/restore`, { headers })
+  expect(reply.status(), await reply.text()).toBe(200)
+  return savedBlocks(page, id)
+}
+
+test('지우기 전의 저장을 기다리는 동안 뒤로 가도 글에 머물고, 저장하지 못하면 친 글자를 지킨 채 알린다', async ({ page }) => {
+  const title = `느린 저장 뒤에 지울 글 ${thisRun}`
+  await logIn(page)
+  const id = await createPost(page, title, [paragraph('처음 쓴 글')])
+  await openFromList(page, id, title)
+  const save = gate()
+  await page.route(`**/api/posts/${id}`, async (route) => {
+    if (route.request().method() !== 'PUT') return route.fallback()
+    await save.wait
+    await route.abort()
+  })
+  await titleBox(page).fill(`${title} 고침`)
+  const saving = page.waitForRequest((request) => request.method() === 'PUT')
+  await pickFromPostMenu(page, ko.postEdit.delete.button)
+  await confirmDelete(page).click()
+  await saving
+
+  await page.evaluate(() => history.back())
+  await page.waitForTimeout(300)
+  save.release()
+
+  await expect(page.getByRole('alert')).toHaveText(ko.postEdit.delete.saveFailed)
+  await expect(page).toHaveURL(new RegExp(`/admin/posts/${id}$`))
+  await expect(page.locator('textarea.title')).toHaveValue(`${title} 고침`)
+  expect((await page.request.get(`/api/posts/${id}`)).status()).toBe(200)
+})
+
+test('지우기를 확인한 뒤에는 더 칠 수 없어, 꺼낸 글이 화면에서 본 마지막 모습과 같다', async ({ page }) => {
+  const title = `확인한 뒤에 칠 글 ${thisRun}`
+  await logIn(page)
+  const id = await createPost(page, title, [paragraph('처음 쓴 글')])
+  await openFromList(page, id, title)
+  const save = gate()
+  await page.route(`**/api/posts/${id}`, async (route) => {
+    if (route.request().method() === 'PUT') await save.wait
+    await route.fallback()
+  })
+  await bodyBox(page).click()
+  await page.keyboard.press('ControlOrMeta+ArrowDown')
+  await page.keyboard.type(' 지우기 직전')
+  const place = (await bodyBox(page).locator('p').first().boundingBox())!
+  await pickFromPostMenu(page, ko.postEdit.delete.button)
+  await confirmDelete(page).click()
+
+  await page.waitForTimeout(300)
+  await page.mouse.click(place.x + place.width / 2, place.y + place.height / 2)
+  await page.keyboard.type(' 확인한 뒤')
+  const seen = await page.locator('.post-body p').first().textContent()
+  save.release()
+  await expect(page).toHaveURL(/\/admin\/posts$/)
+
+  expect(await restored(page, id)).toEqual([paragraph(seen!)])
+})
+
+test('그림을 올리는 동안에는 지울 수 없고, 다 올라간 뒤에 지우면 꺼낸 글에 그 그림이 있다', async ({ page }) => {
+  const title = `그림을 올리다 지울 글 ${thisRun}`
+  await logIn(page)
+  const id = await createPost(page, title, [paragraph('처음 쓴 글')])
+  await openFromList(page, id, title)
+  const upload = gate()
+  await page.route('**/api/images', async (route) => {
+    await upload.wait
+    await route.fallback()
+  })
+  await bodyBox(page).click()
+  await page.keyboard.press('ControlOrMeta+ArrowDown')
+  await page.keyboard.press('Enter')
+  const chooser = page.waitForEvent('filechooser')
+  await page.keyboard.type('/그림')
+  await expect(page.getByRole('option', { name: ko.postEdit.blocks.figure, exact: true })).toHaveAttribute(
+    'aria-selected',
+    'true',
+  )
+  await page.keyboard.press('Enter')
+  const buffer = readFileSync(new URL('../../server/tests/fixtures/images/ownership.png', import.meta.url))
+  await (await chooser).setFiles([{ name: 'photo.png', mimeType: 'image/png', buffer }])
+  await expect(bodyBox(page).getByText(ko.image.uploading)).toBeVisible()
+
+  await pickFromPostMenu(page, ko.postEdit.delete.button)
+  await expect(confirmDelete(page)).toBeDisabled()
+  await expect(page.getByRole('alertdialog')).toContainText(ko.postEdit.delete.uploading)
+  upload.release()
+  await confirmDelete(page).click()
+  await expect(page).toHaveURL(/\/admin\/posts$/)
+
+  expect((await restored(page, id)).map((block) => block.type)).toContain('figure')
 })
 
 test('다른 기기에서 먼저 꺼낸 글을 꺼내려 하면 없다고 알리고 목록에서 뺀다', async ({ page }) => {

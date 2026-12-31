@@ -109,10 +109,12 @@ export function usePostEditing(initialPost: Post, onLoad: (post: Post) => void) 
     unpublish.mutate()
   }
 
+  const deleted = useRef(false)
   const remove = useRemoveThenLeave({
     remove: async () => {
       if (!(await autosave.flush())) throw new SaveFailed()
       await deletePost(initialPost.id)
+      deleted.current = true
       await queryClient.invalidateQueries({ queryKey: categoriesKey })
     },
     queryKey: () => postQuery(initialPost.id).queryKey,
@@ -146,7 +148,6 @@ export function usePostEditing(initialPost: Post, onLoad: (post: Post) => void) 
 
   async function overwrite(theirs: Post) {
     publish.reset()
-    remove.reset()
     received(theirs)
     const mine = draft.current.categoryId
     const myCategoryWasDeletedElsewhere =
@@ -193,8 +194,8 @@ export function usePostEditing(initialPost: Post, onLoad: (post: Post) => void) 
   useBlocker({
     shouldBlockFn: async ({ current, next }) => {
       if (next.pathname === current.pathname) return false
-      if (next.pathname === '/login' || remove.isPending || remove.isSuccess) return false
-      if (uploading || publish.isPending || unpublish.isPending) return true
+      if (next.pathname === '/login' || deleted.current) return false
+      if (uploading || publish.isPending || unpublish.isPending || remove.isPending) return true
       const saved = await autosave.flush()
       if (!saved) say(t('postEdit.save.stay'))
       return !saved

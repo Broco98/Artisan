@@ -414,6 +414,8 @@ export const ko = {
       description: '휴지통에 30일 동안 남아요. 그동안은 다시 꺼낼 수 있어요.',
       cancel: '취소',
       confirm: '지우기',
+      uploading: '그림을 올리고 있어요. 다 올라가면 지울 수 있어요.',
+      deleting: '지우는 중…',
       saveFailed: '고친 내용을 저장하지 못해 지우지 않았어요. 잠시 뒤에 다시 해 주세요.',
       publicTitle: '공개 글은 바로 지울 수 없어요',
       publicDescription: '독자가 읽는 글을 실수로 지우지 않도록, 먼저 비공개로 바꾼 뒤에 지워 주세요.',
