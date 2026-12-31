@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { categoriesQuery, flattenCategories } from '@/entities/category'
+import { categoriesQuery, flattenCategories, hasSlash } from '@/entities/category'
 import { useCategories } from '@/features/manage-categories'
 import { Picker } from '@/shared/ui/picker'
 
@@ -38,6 +38,7 @@ export function CategorySelect({ value, onChange, className }: CategoryChoice) {
         saveLabel: t('categories.create'),
         searchLabel: t('postEdit.category.search'),
         labelOf: (name) => t('postEdit.category.create', { name }),
+        problemWith: (name) => (hasSlash(name) ? t('categories.slashInName') : null),
         save: async (name) => onChange((await create(name, null)).id),
       }}
     />

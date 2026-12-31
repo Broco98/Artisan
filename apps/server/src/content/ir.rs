@@ -1,4 +1,6 @@
-use crate::image_file::ImageFile;
+use std::collections::HashMap;
+
+use crate::image_file::{ImageFile, ImageSize};
 
 pub fn is_allowed_link(href: &str) -> bool {
     url::Url::parse(href).is_ok_and(|url| matches!(url.scheme(), "http" | "https" | "mailto"))
@@ -25,13 +27,23 @@ pub struct Parent {
 }
 
 impl Block {
-    fn parents(&self) -> &[Parent] {
+    pub(super) fn parents(&self) -> &[Parent] {
         match self {
             Block::List(list) => &list.items,
             Block::Quote(parent) | Block::Callout(parent) | Block::Nested(parent) => {
                 std::slice::from_ref(parent)
             }
             _ => &[],
+        }
+    }
+
+    pub(super) fn parents_mut(&mut self) -> &mut [Parent] {
+        match self {
+            Block::List(list) => &mut list.items,
+            Block::Quote(parent) | Block::Callout(parent) | Block::Nested(parent) => {
+                std::slice::from_mut(parent)
+            }
+            _ => &mut [],
         }
     }
 }
@@ -59,6 +71,27 @@ fn add_images(blocks: &[Block], files: &mut Vec<ImageFile>) {
         }
         for parent in block.parents() {
             add_images(&parent.children, files);
+        }
+    }
+}
+
+pub fn image_sizes(blocks: &[Block]) -> HashMap<ImageFile, ImageSize> {
+    let mut sizes = HashMap::new();
+    add_image_sizes(blocks, &mut sizes);
+    sizes
+}
+
+fn add_image_sizes(blocks: &[Block], sizes: &mut HashMap<ImageFile, ImageSize>) {
+    for block in blocks {
+        if let Block::Image(image) = block {
+            let size = ImageSize {
+                width: image.width,
+                height: image.height,
+            };
+            sizes.entry(image.file.clone()).or_insert(size);
+        }
+        for parent in block.parents() {
+            add_image_sizes(&parent.children, sizes);
         }
     }
 }
@@ -197,6 +230,12 @@ pub struct Inline {
     pub text: String,
     pub marks: Marks,
     pub link: Option<String>,
+}
+
+impl Inline {
+    pub(super) fn has_same_style(&self, other: &Self) -> bool {
+        self.marks == other.marks && self.link == other.link
+    }
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]

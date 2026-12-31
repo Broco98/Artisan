@@ -474,6 +474,7 @@ export const ko = {
     gripHelp: '끌어서 순서와 자리를 바꿔요. 자판으로는 손잡이에서 화살표를 눌러요.',
     takenInside: '‘{{parent}}’에 같은 이름이 있어요.',
     takenAtRoot: '맨 위 단계에 같은 이름이 있어요.',
+    slashInName: '이름에 빗금(/)은 쓸 수 없어요.',
     hasChildren: '하위 카테고리가 있으면 다른 카테고리 안에 넣을 수 없어요.',
     notSaved: '‘{{name}}’: {{why}}',
     made: '{{what}} 만들었어요.',

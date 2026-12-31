@@ -10,6 +10,10 @@ export const categoriesQuery = queryOptions({
   queryFn: () => api<CategoryTree>('GET', '/api/categories'),
 })
 
+export function hasSlash(name: string): boolean {
+  return name.includes('/')
+}
+
 export function createCategory(name: string, parentId?: string): Promise<Category> {
   return api<Category>('POST', '/api/categories', { name, parent_id: parentId ?? null })
 }

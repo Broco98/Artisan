@@ -44,7 +44,7 @@ fn joined_runs(text: &[Inline]) -> Vec<Inline> {
     let mut runs: Vec<Inline> = Vec::new();
     for inline in text.iter().filter(|inline| !inline.text.is_empty()) {
         match runs.last_mut() {
-            Some(last) if last.marks == inline.marks && last.link == inline.link => {
+            Some(last) if last.has_same_style(inline) => {
                 last.text.push_str(&inline.text);
             }
             _ => runs.push(inline.clone()),

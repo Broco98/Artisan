@@ -10,6 +10,8 @@
 - 글쓰기 기록은 홈의 칸으로만 읽는다(`writing_records.rs`). 칸에는 쓴 양이 아니라 단계(`level-0`~`level-4`)만 나오므로, 글자 수를 정확히 세는지는 단계가 바뀌는 경계(299자와 300자 등)에 맞춰 쓴 양을 만들어 본다. 발행한 날의 칸은 적어도 3단계로 칠하므로, 경계는 앞선 날에 빈 글로 발행해 둔 글을 그날 다시 발행해서 본다.
 - `apps/server/tests/fixtures/all-blocks.json`은 글쓰기 화면이 지원하는 모든 블록과 글자 서식을 Tiptap이 내놓는 모양 그대로 담는다. 블록을 더하면 이 파일에도 더한다.
 - `public_pages.rs`의 `ALL_BLOCKS_HTML`과 같은 픽스처의 기대 Markdown(`fixtures/all-blocks.md`)은 손으로 적은 기대값이다. 렌더하거나 변환한 결과를 그대로 복사해 맞추지 않는다.
+- `markdown_round_trip.rs`는 무작위로 만든 본문 6,000개를 Markdown과 원본으로 돌려 IR이 같은지 본다. 시드가 0부터 차례로 고정이라 실패하면 메시지의 시드로 같은 본문이 다시 나온다. 디버그 빌드에서 2초쯤 걸리는 수로 정했다. 보려던 모양(블록을 담은 블록, 조사가 붙은 서식, 울타리가 든 코드, 머리 칸이 첫 줄이 아닌 표)이 실제로 나왔는지도 `SHAPES`로 본다. 변환을 고친 뒤 더 많이 보려면 `RANDOM_BODIES`를 잠시 늘려 돌린다.
+- 견줄 때는 서식과 링크가 같은 이웃 토막을 합치고 빈 토막을 버린다. IR은 줄바꿈 노드를 토막 하나로 두기 때문이다.
 - 그림 픽스처의 그림 주소 파일 이름은 그 파일 내용의 SHA-256(`shasum -a 256`)이다. 픽스처 그림을 바꾸면 `images.rs`의 `OWNERSHIP_PNG_SHA256_URL`, `all-blocks.json`, `all-blocks.md`, `ALL_BLOCKS_HTML`을 함께 고친다.
 - `Harness::new`는 서버가 준 링크로 비밀번호를 등록한 상태로 시작한다. 등록하기 전의 서버는 `Harness::before_password`로 띄운다.
 - `startup.rs`만 실행 파일을 띄운다. 테스트의 환경 변수를 물려주지 않고, `.env.example`을 복사한 뒤 DB 주소, 듣는 주소, `RUST_LOG`만 환경 변수로 덮는다. 서버는 환경 변수를 `.env`보다 먼저 본다.

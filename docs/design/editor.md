@@ -7,6 +7,8 @@
 - 글 에디터의 확장 목록(`post-extensions.ts`)은 서버 `content/from_prosemirror.rs`와, 메모 에디터의 확장 목록(`memo.ts`)은 `content/memo.rs`의 허락 목록과 짝이다. 서버가 모르는 노드나 마크가 든 글과 메모는 자동 저장이 `validation`으로 실패한다.
 - 콜아웃(`callout`)과 캡션 있는 그림(`figure`)은 Tiptap에 없어 Artisan이 만든 노드로, 서버 IR의 `Block::Callout`, `Block::Image`와 짝이다.
 - 링크 검사도 서버와 같다. 글의 `isAllowedLink`(http, https, mailto)는 `content::is_allowed_link`와, 메모의 `isWebLink`(http, https)는 `content/memo.rs`와 같다.
+- 인라인 코드는 굵게나 링크와 겹칠 수 있다(`CodeWithOtherMarks`의 `excludes: ''`). Tiptap의 기본값은 코드가 다른 마크를 모두 밀어내는데, 에이전트가 Markdown으로 올리는 글에는 `` [`serde`](주소) ``가 흔하다. 기본값으로는 그런 글이 스키마에 맞지 않아 본문을 고칠 수 없게 열렸다. 그래서 이 화면에서 굵은 글자를 코드로 바꿔도 굵게가 남는다.
+- 겹친 마크의 차례도 스키마와 같아야 한다. 다르면 `fitsExtensions`가 맞지 않는 문서로 본다. 차례는 링크가 먼저이고 나머지는 확장을 늘어놓은 차례이며, 서버의 `to_prosemirror.rs`(`marks`)가 같은 차례로 적는다. 코드는 맨 끝, 곧 가장 안쪽이고 공개 HTML도 그렇다.
 
 ## 모르는 문서는 고치지 못하게 연다
 

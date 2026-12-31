@@ -26,7 +26,7 @@ export function CategoryTree({
 }) {
   const { t } = useTranslation()
   const edits = useCategoryEdits()
-  const { query, roots, takenWords } = edits
+  const { query, roots, problemWithName } = edits
   const [unfolded, setUnfolded] = useState<ReadonlySet<string>>(new Set())
   const [naming, setNaming] = useState<Naming | null>(null)
   const [deleting, setDeleting] = useState<CategoryTreeNode | null>(null)
@@ -107,7 +107,7 @@ export function CategoryTree({
             className="naming"
             initial={node.name}
             label={t('categories.name')}
-            taken={(name) => takenWords(name, node.parent_id, node.id)}
+            problemWith={(name) => problemWithName(name, node.parent_id, node.id)}
             save={(name) => void edits.rename(node, name)}
             close={() => setNaming(null)}
           />
@@ -181,7 +181,7 @@ export function CategoryTree({
                       <NameForm
                         className="naming"
                         label={t('categories.childName')}
-                        taken={(name) => takenWords(name, root.id)}
+                        problemWith={(name) => problemWithName(name, root.id)}
                         save={(name) => void edits.add(name, root.id)}
                         close={() => setNaming(null)}
                       />

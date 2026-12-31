@@ -72,6 +72,31 @@ test('휴대폰의 카테고리 편집 창에서 만들고, 넣고, 이름을 �
   await expect((await openEditor(page)).locator('.edit-list .name')).toContainText(['개발', 'Rust', '디자인'])
 })
 
+test('이름에 빗금을 쓰면 만들지도 바꾸지도 않고 까닭을 그 자리에서 알린다', async ({ page }) => {
+  await logIn(page)
+  await createCategory(page, '빗금 없는 이름')
+  await page.reload()
+  const editor = await openEditor(page)
+  const names = editor.locator('.edit-list .name')
+  const add = editor.getByRole('button', { name: ko.categories.new, exact: true })
+  const newName = editor.getByLabel(ko.categories.newLabel)
+  await expect(names.filter({ hasText: '빗금 없는 이름' })).toBeVisible()
+  if (await add.isVisible()) await add.click()
+  await newName.fill('읽기/쓰기')
+  await newName.press('Enter')
+  await expect(editor.getByRole('alert')).toHaveText(ko.categories.slashInName)
+  await expect(newName).toHaveValue('읽기/쓰기')
+  await newName.press('Escape')
+
+  await editor.getByRole('button', { name: '빗금 없는 이름 이름 바꾸기' }).click()
+  await editor.getByLabel(ko.categories.name, { exact: true }).fill('빗금/있는 이름')
+  await page.keyboard.press('Enter')
+  await expect(editor.getByRole('alert')).toHaveText(ko.categories.slashInName)
+  await page.keyboard.press('Escape')
+  await expect(names.filter({ hasText: '빗금 없는 이름' })).toBeVisible()
+  await expect(names.filter({ hasText: '/' })).toHaveCount(0)
+})
+
 test('새 카테고리 단추는 이름 칸으로 바뀌고, 알림은 커서가 그 자리에 있어도 저절로 사라진다', async ({
   browser,
   baseURL,

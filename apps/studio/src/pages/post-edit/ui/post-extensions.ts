@@ -1,5 +1,6 @@
 import type { Attributes, Extensions } from '@tiptap/core'
 import { Blockquote } from '@tiptap/extension-blockquote'
+import { Code } from '@tiptap/extension-code'
 import { ListItem, OrderedList } from '@tiptap/extension-list'
 import { Table, TableCell, TableHeader, TableRow } from '@tiptap/extension-table'
 import { Placeholder, Selection } from '@tiptap/extensions'
@@ -34,6 +35,8 @@ const ArtisanOrderedList = OrderedList.extend({
     return attributes
   },
 })
+
+const CodeWithOtherMarks = Code.extend({ excludes: '' })
 
 const ArtisanBlockquote = Blockquote.extend({ content: FIRST_LINE_AND_BLOCKS })
 
@@ -77,8 +80,10 @@ export function postExtensions({ placeholder, images }: PostExtensionsOptions): 
       listItem: false,
       orderedList: false,
       blockquote: false,
+      code: false,
       codeBlock: false,
     }),
+    CodeWithOtherMarks,
     ArtisanListItem,
     ArtisanOrderedList,
     ArtisanBlockquote,

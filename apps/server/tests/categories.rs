@@ -185,6 +185,47 @@ async fn 이름은_앞뒤_공백을_지우고_비어_있으면_안_된다(pool: 
     assert_eq!(created["number"], 1);
 }
 
+#[sqlx::test]
+async fn 이름에_빗금을_쓸_수_없고_이미_있는_이름은_그대로_옮기고_지운다(
+    pool: PgPool,
+) {
+    let h = Harness::new(pool).await;
+    let owner = h.log_in().await;
+    let 공부 = 만든다(&h, &owner, "공부", None).await;
+    for body in [
+        json!({ "name": "공부/개발" }),
+        json!({ "name": "/" }),
+        json!({ "name": "읽기/쓰기", "parent_id": 공부["id"] }),
+    ] {
+        만들지_못한다(&h, &owner, body).await;
+    }
+    let reply = 이름을_바꾼다(&h, &owner, &공부, "공부/개발").await;
+    assert_eq!(reply.status, StatusCode::BAD_REQUEST, "{}", reply.text());
+    assert_eq!(reply.error_code(), "validation");
+    assert!(reply.text().contains("쓸 수 없다"), "{}", reply.text());
+
+    let 옛것 = 만든다(&h, &owner, "옛 이름", None).await;
+    sqlx::query("UPDATE categories SET name = '읽기/쓰기' WHERE number = 2")
+        .execute(&h.pool)
+        .await
+        .unwrap();
+    let address = format!("/api/categories/{}", 옛것["id"].as_str().unwrap());
+    let moved = h
+        .patch(&format!("{address}/move"))
+        .session(&owner)
+        .json(json!({ "parent_id": 공부["id"], "position": 0 }))
+        .await;
+    assert_eq!(moved.status, StatusCode::NO_CONTENT, "{}", moved.text());
+    assert_eq!(
+        모양(&트리(&h, &owner).await),
+        json!([["공부", 1, [["읽기/쓰기", 2, []]]]])
+    );
+    let renamed = 이름을_바꾼다(&h, &owner, &옛것, "읽기와 쓰기").await;
+    assert_eq!(renamed.status, StatusCode::OK, "{}", renamed.text());
+    let deleted = h.delete(&address).session(&owner).await;
+    assert_eq!(deleted.status, StatusCode::NO_CONTENT, "{}", deleted.text());
+}
+
 async fn 이름을_바꾼다(h: &Harness, owner: &Session, category: &Value, name: &str) -> Reply {
     h.patch(&format!(
         "/api/categories/{}",

@@ -29,6 +29,7 @@ hex = "0.4"
 ts-rs = { version = "12.0.1", features = ["uuid-impl", "chrono-impl", "serde-json-impl"] }
 askama = "0.16.1"
 reqwest = { version = "0.13.5", default-features = false, features = ["rustls", "charset", "http2"] }
+pulldown-cmark = { version = "0.13.6", default-features = false }
 unicode-normalization = "0.1"
 unicode-properties = { version = "0.1.5", default-features = false, features = ["general-category"] }
 url = "2.5"

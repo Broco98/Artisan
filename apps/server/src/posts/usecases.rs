@@ -3,7 +3,8 @@ use uuid::Uuid;
 
 use super::{
     domain::{
-        self, MarkdownPost, Post, PostEdit, PostListPage, PostNumber, PostRefusal, TrashedPost,
+        self, MarkdownEdit, MarkdownPost, Post, PostEdit, PostListPage, PostNumber, PostRefusal,
+        TrashedPost,
     },
     store,
 };
@@ -11,7 +12,8 @@ use crate::{
     blog,
     blog_id::BlogId,
     clock::Clock,
-    content::{self, ContentError},
+    content::{self, ContentError, Document, MarkdownBody, MarkdownError, ReadMarkdown},
+    image_file::ImageFile,
     images::{self, ImageUser},
     writing_records::{self, PostText, RecordError},
 };
@@ -22,10 +24,14 @@ pub enum PostError {
     NotFound,
     #[error("다른 기기가 먼저 고쳤다")]
     Conflict(Box<Post>),
+    #[error("읽은 뒤에 다른 쪽이 고쳤다")]
+    MarkdownConflict(Box<MarkdownPost>),
     #[error("받지 않는다: {0:?}")]
     Refused(PostRefusal),
     #[error("본문: {0}")]
     InvalidBody(ContentError),
+    #[error(transparent)]
+    InvalidMarkdown(#[from] MarkdownError),
     #[error("{0}")]
     Broken(String),
     #[error(transparent)]
@@ -47,21 +53,23 @@ impl From<RecordError> for PostError {
     }
 }
 
+fn unknown_category(error: sqlx::Error) -> PostError {
+    if store::is_unknown_category(&error) {
+        PostError::NotFound
+    } else {
+        error.into()
+    }
+}
+
 pub async fn create(
     pool: &PgPool,
     clock: &dyn Clock,
     blog: BlogId,
     category: Option<Uuid>,
 ) -> Result<Post, PostError> {
-    store::insert_draft(pool, blog, category, &domain::empty_body(), clock.now())
+    store::insert_draft(pool, blog, &PostEdit::empty_in(category), "", clock.now())
         .await
-        .map_err(|e| {
-            if store::is_unknown_category(&e) {
-                PostError::NotFound
-            } else {
-                e.into()
-            }
-        })
+        .map_err(unknown_category)
 }
 
 pub async fn list(
@@ -90,10 +98,18 @@ pub async fn get_as_markdown(
     id: Uuid,
 ) -> Result<MarkdownPost, PostError> {
     let post = get(pool, blog, id).await?;
-    let document = content::parse(&post.body)
-        .map_err(|e| PostError::Broken(format!("글 {id}의 본문: {e}")))?;
+    let mut conn = pool.acquire().await?;
+    as_markdown(&mut conn, blog, post).await
+}
+
+async fn as_markdown(
+    conn: &mut PgConnection,
+    blog: BlogId,
+    post: Post,
+) -> Result<MarkdownPost, PostError> {
+    let document = saved_document(&post)?;
     let category = match post.category_id {
-        Some(category_id) => store::category_path(pool, blog, category_id).await?,
+        Some(category_id) => store::category_path(conn, blog, category_id).await?,
         None => None,
     };
     Ok(MarkdownPost {
@@ -101,6 +117,10 @@ pub async fn get_as_markdown(
         category,
         post,
     })
+}
+
+fn saved_document(post: &Post) -> Result<Document, PostError> {
+    content::parse(&post.body).map_err(|e| PostError::Broken(format!("글 {}의 본문: {e}", post.id)))
 }
 
 async fn lock_seen(
@@ -129,38 +149,165 @@ pub async fn update(
     let document = content::parse(&edit.body).map_err(PostError::InvalidBody)?;
     let mut tx = pool.begin().await?;
     lock_seen(&mut tx, blog, id, seen_version).await?;
-    let cover = domain::uploaded_cover(edit.cover.as_deref())?;
-    if let Some(file) = &cover
-        && !images::has_file(&mut tx, blog, file).await?
-    {
-        return Err(PostRefusal::InvalidCover.into());
-    }
+    let post = save(&mut tx, clock, blog, id, &edit, &document).await?;
+    tx.commit().await?;
+    Ok(post)
+}
+
+async fn save(
+    conn: &mut PgConnection,
+    clock: &dyn Clock,
+    blog: BlogId,
+    id: Uuid,
+    edit: &PostEdit,
+    document: &Document,
+) -> Result<Post, PostError> {
+    let cover = uploaded_cover(conn, blog, edit).await?;
     let post = store::update(
-        &mut *tx,
+        &mut *conn,
         blog,
         id,
-        &edit,
+        edit,
         &document.search_text(),
         clock.now(),
     )
     .await
-    .map_err(|e| {
-        if store::is_unknown_category(&e) {
-            PostError::NotFound
-        } else {
-            e.into()
-        }
-    })?
+    .map_err(unknown_category)?
     .ok_or(PostError::NotFound)?;
+    record_body_images(conn, blog, id, document, cover).await?;
+    Ok(post)
+}
+
+async fn uploaded_cover(
+    conn: &mut PgConnection,
+    blog: BlogId,
+    edit: &PostEdit,
+) -> Result<Option<ImageFile>, PostError> {
+    let cover = domain::uploaded_cover(edit.cover.as_deref())?;
+    if let Some(file) = &cover
+        && !images::has_file(conn, blog, file).await?
+    {
+        return Err(PostRefusal::InvalidCover.into());
+    }
+    Ok(cover)
+}
+
+async fn record_body_images(
+    conn: &mut PgConnection,
+    blog: BlogId,
+    id: Uuid,
+    document: &Document,
+    cover: Option<ImageFile>,
+) -> sqlx::Result<()> {
     images::record_uses(
-        &mut tx,
+        conn,
         blog,
         ImageUser::PostBody(id),
-        &domain::post_images(&document, cover),
+        &domain::post_images(document, cover),
     )
-    .await?;
+    .await
+}
+
+pub async fn create_from_markdown(
+    pool: &PgPool,
+    clock: &dyn Clock,
+    blog: BlogId,
+    edit: MarkdownEdit,
+) -> Result<MarkdownPost, PostError> {
+    let read = content::read_markdown(&edit.markdown)?;
+    let mut tx = pool.begin().await?;
+    let category_id = category_at(&mut tx, blog, edit.category.as_deref(), None).await?;
+    let body = with_image_sizes(&mut tx, blog, read, None)
+        .await?
+        .to_new_body()?;
+    let document = content::parse(&body).map_err(PostError::InvalidBody)?;
+    let draft = PostEdit {
+        title: edit.title,
+        body,
+        cover: edit.cover,
+        category_id,
+    };
+    let cover = uploaded_cover(&mut tx, blog, &draft).await?;
+    let post = store::insert_draft(&mut *tx, blog, &draft, &document.search_text(), clock.now())
+        .await
+        .map_err(unknown_category)?;
+    record_body_images(&mut tx, blog, post.id, &document, cover).await?;
+    let made = as_markdown(&mut tx, blog, post).await?;
     tx.commit().await?;
-    Ok(post)
+    Ok(made)
+}
+
+pub async fn update_from_markdown(
+    pool: &PgPool,
+    clock: &dyn Clock,
+    blog: BlogId,
+    id: Uuid,
+    seen_version: i64,
+    edit: MarkdownEdit,
+) -> Result<MarkdownPost, PostError> {
+    let read = content::read_markdown(&edit.markdown)?;
+    let mut tx = pool.begin().await?;
+    let current = match lock_seen(&mut tx, blog, id, seen_version).await {
+        Err(PostError::Conflict(current)) => {
+            let current = as_markdown(&mut tx, blog, *current).await?;
+            return Err(PostError::MarkdownConflict(Box::new(current)));
+        }
+        locked => locked?,
+    };
+    let category = edit.category.as_deref();
+    let category_id = category_at(&mut tx, blog, category, current.category_id).await?;
+    let current_document = saved_document(&current)?;
+    let changed_body = with_image_sizes(&mut tx, blog, read, Some(&current_document))
+        .await?
+        .changes_to(&current_document, &current.body)?;
+    let nothing_changed = changed_body.is_none()
+        && edit.title == current.title
+        && edit.cover == current.cover
+        && category_id == current.category_id;
+    if nothing_changed {
+        return as_markdown(&mut tx, blog, current).await;
+    }
+    let edit = PostEdit {
+        title: edit.title,
+        body: changed_body.unwrap_or(current.body),
+        cover: edit.cover,
+        category_id,
+    };
+    let document = content::parse(&edit.body).map_err(PostError::InvalidBody)?;
+    let post = save(&mut tx, clock, blog, id, &edit, &document).await?;
+    let saved = as_markdown(&mut tx, blog, post).await?;
+    tx.commit().await?;
+    Ok(saved)
+}
+
+async fn category_at(
+    conn: &mut PgConnection,
+    blog: BlogId,
+    path: Option<&str>,
+    current: Option<Uuid>,
+) -> Result<Option<Uuid>, PostError> {
+    let Some(path) = path else {
+        return Ok(None);
+    };
+    let found = store::categories_at_path(conn, blog, path).await?;
+    Ok(Some(domain::category_at_path(&found, current, path)?))
+}
+
+async fn with_image_sizes(
+    conn: &mut PgConnection,
+    blog: BlogId,
+    read: ReadMarkdown,
+    current: Option<&Document>,
+) -> Result<MarkdownBody, PostError> {
+    let measured = images::sizes(conn, blog, &read.images()).await?;
+    let already_in_post = current.map(Document::image_sizes).unwrap_or_default();
+    let body = read.with_image_sizes(|file| {
+        measured
+            .get(file)
+            .or_else(|| already_in_post.get(file))
+            .copied()
+    })?;
+    Ok(body)
 }
 
 pub async fn publish(
@@ -172,8 +319,7 @@ pub async fn publish(
 ) -> Result<Post, PostError> {
     let mut tx = pool.begin().await?;
     let post = lock_seen(&mut tx, blog, id, seen_version).await?;
-    let document = content::parse(&post.body)
-        .map_err(|e| PostError::Broken(format!("글 {id}의 본문: {e}")))?;
+    let document = saved_document(&post)?;
     let publication = domain::publication(&post, &document, clock.today())?;
     let cover = domain::uploaded_cover(post.cover.as_deref())?;
     let number = match publication.number {
