@@ -65,7 +65,7 @@ check_e2e() {
 }
 
 check_arch() {
-    SQLX_OFFLINE=true cargo test -p artisan --test architecture
+    SQLX_OFFLINE=true cargo test -p artisan-server --test architecture
 }
 
 run() {

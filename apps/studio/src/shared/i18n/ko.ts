@@ -31,7 +31,7 @@ export const ko = {
     againHelp: '로그인이 끝났어요. 쓰던 내용은 이 화면에 그대로 있고, 로그인하면 이어서 저장해요.',
     forgot: '비밀번호를 잊으셨나요?',
     forgotHelp: '블로그를 설치한 서버의 폴더에서 아래 명령을 실행하고, 나온 링크를 열어 새 비밀번호를 정해 주세요.',
-    forgotCommand: 'docker compose exec artisan artisan reset-password',
+    forgotCommand: 'docker compose exec artisan artisan-server reset-password',
   },
   newPassword: {
     password: '새 비밀번호',

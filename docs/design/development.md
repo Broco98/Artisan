@@ -6,8 +6,8 @@
 
 1. `docker compose -p artisan up -d --wait`로 PostgreSQL을 띄운다.
 2. `pnpm install --frozen-lockfile`로 의존성을 설치하고 `pnpm -C apps/studio build`로 관리 화면을 빌드한다.
-3. `cargo run -p artisan`으로 서버를 띄운다. 기본 주소는 [블로그](http://localhost:3000/)와 [관리 화면](http://localhost:3000/admin/)이다.
-4. 새 DB라면 터미널에 나온 `/admin/setup#code=…` 링크를 열어 비밀번호를 정한다. 잊었으면 `cargo run -p artisan -- reset-password`로 새 링크를 받는다. 이미 비밀번호가 있는 DB는 그 비밀번호를 계속 쓴다.
+3. `cargo run -p artisan-server`로 서버를 띄운다. 기본 주소는 [블로그](http://localhost:3000/)와 [관리 화면](http://localhost:3000/admin/)이다.
+4. 새 DB라면 터미널에 나온 `/admin/setup#code=…` 링크를 열어 비밀번호를 정한다. 잊었으면 `cargo run -p artisan-server -- reset-password`로 새 링크를 받는다. 이미 비밀번호가 있는 DB는 그 비밀번호를 계속 쓴다.
 
 관리 화면을 수정하는 동안에는 별도 터미널에서 `pnpm -C apps/studio dev`를 실행한다. 개발 서버가 API와 그림 요청을 전달하는 방식은 [API 설계](api.md)에 있다.
 

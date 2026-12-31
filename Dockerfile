@@ -21,8 +21,8 @@ COPY apps/server apps/server
 ENV SQLX_OFFLINE=true
 RUN --mount=type=cache,target=/usr/local/cargo/registry \
     --mount=type=cache,target=/src/target \
-    cargo build --release --locked --package artisan --bin artisan \
-    && cp target/release/artisan /usr/local/bin/artisan
+    cargo build --release --locked --package artisan-server --bin artisan-server \
+    && cp target/release/artisan-server /usr/local/bin/artisan-server
 
 FROM debian:trixie-slim
 LABEL org.opencontainers.image.source="https://github.com/Broco98/Artisan" \
@@ -34,7 +34,7 @@ RUN apt-get update \
 RUN useradd --system --uid 10001 --user-group --home-dir /data --shell /usr/sbin/nologin artisan \
     && mkdir -p /data/media \
     && chown -R artisan:artisan /data
-COPY --from=server /usr/local/bin/artisan /usr/local/bin/artisan
+COPY --from=server /usr/local/bin/artisan-server /usr/local/bin/artisan-server
 COPY --from=admin /src/apps/studio/dist /usr/share/artisan/admin
 ENV ARTISAN_LISTEN=0.0.0.0:3000 \
     ARTISAN_ADMIN_DIR=/usr/share/artisan/admin \
@@ -42,4 +42,4 @@ ENV ARTISAN_LISTEN=0.0.0.0:3000 \
 USER artisan
 WORKDIR /data
 EXPOSE 3000
-CMD ["artisan"]
+CMD ["artisan-server"]
