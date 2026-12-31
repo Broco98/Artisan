@@ -116,6 +116,7 @@ function PostFields({ initialPost, onLoad }: { initialPost: Post; onLoad: (post:
   function open(window: Window) {
     publish.reset()
     unpublish.reset()
+    remove.reset()
     setSnapshot(editing.snapshot())
     setOpened(window)
   }
@@ -153,11 +154,6 @@ function PostFields({ initialPost, onLoad }: { initialPost: Post; onLoad: (post:
       </LensBar>
       <PostEditor initialContent={initialPost.body} onChange={editing.changeBody} trackUpload={editing.trackUpload}>
         <h1 className="sr-only">{t('posts.new')}</h1>
-        {remove.isError && (
-          <p role="alert" className="mb-4 text-destructive">
-            {errorMessage(remove.error)}
-          </p>
-        )}
         <div className="sheet-head">
           <div className="sheet-facts">
             <CategoryPick value={categoryId} onChange={editing.changeCategory} />
@@ -207,11 +203,11 @@ function PostFields({ initialPost, onLoad }: { initialPost: Post; onLoad: (post:
       <DeletePost
         open={opened === 'delete'}
         state={serverPost.state}
+        uploading={editing.uploading}
+        deleting={remove.isPending}
+        problem={editing.removeProblem}
         close={() => setOpened(null)}
-        confirm={() => {
-          autosave.discard()
-          remove.mutate()
-        }}
+        confirm={() => remove.mutate()}
       />
       <ConflictDialog
         open={!unpublish.isPending && !!autosave.conflict}

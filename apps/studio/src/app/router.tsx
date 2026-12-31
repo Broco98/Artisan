@@ -11,6 +11,7 @@ import { PostEditPage } from '@/pages/post-edit'
 import { PostsPage } from '@/pages/posts'
 import { SettingsPage } from '@/pages/settings'
 import { SetupPage } from '@/pages/setup'
+import { TrashPage } from '@/pages/trash'
 import { isUnauthorized, type Me } from '@/shared/api'
 import { OwnerLayout } from './layout/owner-layout'
 
@@ -148,6 +149,12 @@ export const postEditRoute = createRoute({
   component: PostEditPage,
 })
 
+export const trashRoute = createRoute({
+  getParentRoute: () => ownerRoute,
+  path: 'trash',
+  component: TrashPage,
+})
+
 const routeTree = rootRoute.addChildren([
   loginRoute,
   setupRoute,
@@ -161,6 +168,7 @@ const routeTree = rootRoute.addChildren([
     postsRoute,
     postEditRoute,
     categoriesRoute,
+    trashRoute,
   ]),
 ])
 

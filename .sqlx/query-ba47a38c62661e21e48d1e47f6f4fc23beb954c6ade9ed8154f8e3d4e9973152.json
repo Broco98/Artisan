@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT id, state AS \"state: PostState\", title, body, cover, category_id, version,\n                  created_at, updated_at, number, published_on,\n                  has_changes\n           FROM posts WHERE blog_id = $1 AND id = $2",
+  "query": "SELECT id, state AS \"state: PostState\", title, body, cover, category_id, version,\n                  created_at, updated_at, number, published_on,\n                  has_changes\n           FROM posts WHERE blog_id = $1 AND number = $2 AND deleted_at IS NULL",
   "describe": {
     "columns": [
       {
@@ -150,7 +150,7 @@
     "parameters": {
       "Left": [
         "Uuid",
-        "Uuid"
+        "Int8"
       ]
     },
     "nullable": [
@@ -168,5 +168,5 @@
       false
     ]
   },
-  "hash": "e6e61e83130bada33917f6f10c81e5fda729718894b81a26e6642e6366cc70d0"
+  "hash": "ba47a38c62661e21e48d1e47f6f4fc23beb954c6ade9ed8154f8e3d4e9973152"
 }

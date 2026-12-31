@@ -10,7 +10,7 @@ import { versionConflict, type Post } from '@/shared/api'
 import { errorMessage } from '@/shared/lib/error-message'
 import { useNotice } from '@/shared/ui/notice'
 
-class SaveBeforePublishFailed extends Error {}
+class SaveFailed extends Error {}
 
 export interface Draft {
   cover: string | null
@@ -69,7 +69,7 @@ export function usePostEditing(initialPost: Post, onLoad: (post: Post) => void) 
   const [needCategory, setNeedCategory] = useState(false)
   const publish = useMutation({
     mutationFn: async () => {
-      if (!(await autosave.flush())) throw new SaveBeforePublishFailed()
+      if (!(await autosave.flush())) throw new SaveFailed()
       return publishPost(initialPost.id, { version: version.current })
     },
     onSuccess: received,
@@ -109,9 +109,12 @@ export function usePostEditing(initialPost: Post, onLoad: (post: Post) => void) 
     unpublish.mutate()
   }
 
+  const deleted = useRef(false)
   const remove = useRemoveThenLeave({
     remove: async () => {
+      if (!(await autosave.flush())) throw new SaveFailed()
       await deletePost(initialPost.id)
+      deleted.current = true
       await queryClient.invalidateQueries({ queryKey: categoriesKey })
     },
     queryKey: () => postQuery(initialPost.id).queryKey,
@@ -178,16 +181,21 @@ export function usePostEditing(initialPost: Post, onLoad: (post: Post) => void) 
     ? t('postEdit.publish.needCategory')
     : !publish.isError
       ? null
-      : publish.error instanceof SaveBeforePublishFailed
+      : publish.error instanceof SaveFailed
         ? t('postEdit.publish.saveFailed')
         : errorMessage(publish.error)
+  const removeProblem = !remove.isError
+    ? null
+    : remove.error instanceof SaveFailed
+      ? t('postEdit.delete.saveFailed')
+      : errorMessage(remove.error)
   const unpublishProblem = unpublish.isError ? errorMessage(unpublish.error) : null
 
   useBlocker({
     shouldBlockFn: async ({ current, next }) => {
       if (next.pathname === current.pathname) return false
-      if (next.pathname === '/login' || remove.isPending || remove.isSuccess) return false
-      if (uploading || publish.isPending || unpublish.isPending) return true
+      if (next.pathname === '/login' || deleted.current) return false
+      if (uploading || publish.isPending || unpublish.isPending || remove.isPending) return true
       const saved = await autosave.flush()
       if (!saved) say(t('postEdit.save.stay'))
       return !saved
@@ -219,6 +227,7 @@ export function usePostEditing(initialPost: Post, onLoad: (post: Post) => void) 
     startPublish,
     startUnpublish,
     status,
+    removeProblem,
     problem: publishProblem ?? unpublishProblem,
     snapshot: () => draft.current,
   }
