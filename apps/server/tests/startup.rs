@@ -15,6 +15,7 @@ use url::Url;
 
 const SERVER: &str = env!("CARGO_BIN_EXE_artisan-server");
 const ENV_EXAMPLE: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../.env.example");
+const DEPLOY_COMPOSE: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../deploy/compose.yml");
 
 fn server_in(dir: &Path) -> Command {
     let mut command = Command::new(SERVER);
@@ -145,12 +146,17 @@ async fn 예시_설정을_그대로_복사하면_서버가_뜨고_로그를_꺼�
 }
 
 #[sqlx::test]
-async fn 배포한_compose의_artisan_기록_설정으로도_서버_기록이_나온다(
-    pool: PgPool,
-) {
+async fn 배포용_compose의_기록_설정으로_서버_기록이_나온다(pool: PgPool) {
+    let compose = fs::read_to_string(DEPLOY_COMPOSE).unwrap();
+    let rust_log = compose
+        .lines()
+        .find_map(|line| line.trim().strip_prefix("RUST_LOG: ${RUST_LOG:-"))
+        .and_then(|rest| rest.strip_suffix('}'))
+        .expect("compose.yml에 RUST_LOG의 기본값이 있다");
+
     let Started {
         address, output, ..
-    } = start_with_example_settings(&pool, "artisan=info,tower_http=info").await;
+    } = start_with_example_settings(&pool, rust_log).await;
 
     let running = format!("Artisan이 http://{address} 에서 돈다");
     assert!(output.contains(&running), "{output}");

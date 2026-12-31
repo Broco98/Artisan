@@ -12,7 +12,7 @@
 - `public_pages.rs`의 `ALL_BLOCKS_HTML`은 손으로 적은 기대값이다. 렌더 결과를 그대로 복사해 맞추지 않는다.
 - 그림 픽스처의 그림 주소 파일 이름은 그 파일 내용의 SHA-256(`shasum -a 256`)이다. 픽스처 그림을 바꾸면 `images.rs`의 `OWNERSHIP_PNG_SHA256_URL`, `all-blocks.json`, `ALL_BLOCKS_HTML`을 함께 고친다.
 - `Harness::new`는 서버가 준 링크로 비밀번호를 등록한 상태로 시작한다. 등록하기 전의 서버는 `Harness::before_password`로 띄운다.
-- `startup.rs`만 실행 파일을 띄운다. 테스트의 환경 변수를 물려주지 않고, `.env.example`을 복사한 뒤 DB 주소와 듣는 주소만 환경 변수로 덮는다. 서버는 환경 변수를 `.env`보다 먼저 본다.
+- `startup.rs`만 실행 파일을 띄운다. 테스트의 환경 변수를 물려주지 않고, `.env.example`을 복사한 뒤 DB 주소, 듣는 주소, `RUST_LOG`만 환경 변수로 덮는다. 서버는 환경 변수를 `.env`보다 먼저 본다.
 
 ## E2E
 
