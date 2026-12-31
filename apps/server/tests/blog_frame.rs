@@ -296,6 +296,39 @@ async fn 없는_글_번호와_비공개_글은_홈으로_가는_단추와_최근
     assert!(!page.text().contains("숨길 글"), "{}", page.source);
 }
 
+#[sqlx::test]
+async fn 데이터베이스가_끊겨도_독자는_모양을_갖추고_홈으로_가는_단추가_있는_서버_오류_페이지를_본다(
+    pool: PgPool,
+) {
+    let h = Harness::new(pool).await;
+    h.pool.close().await;
+
+    for path in ["/", "/posts", "/posts/1", "/categories/1", "/없는/주소"] {
+        let reply = h.get(path).await;
+        assert_eq!(reply.status, StatusCode::INTERNAL_SERVER_ERROR, "{path}");
+        let page = reply.page();
+        assert_eq!(page.texts("main h1"), ["페이지를 열지 못했어요"], "{path}");
+        assert!(
+            page.text()
+                .contains("서버에서 오류가 났어요. 잠시 뒤에 다시 열어 주세요."),
+            "{path}: {}",
+            page.source
+        );
+        assert_eq!(page.texts("main a[href='/']"), ["홈으로"], "{path}");
+        assert_eq!(
+            page.attrs("meta[name='robots']", "content"),
+            ["noindex"],
+            "{path}"
+        );
+        let mut parts = page.attrs("link[rel='stylesheet']", "href");
+        parts.extend(page.attrs("script", "src"));
+        assert_eq!(parts.len(), 3, "{path}: {parts:?}");
+        for part in parts {
+            assert_eq!(h.get(&part).await.status, StatusCode::OK, "{part}");
+        }
+    }
+}
+
 fn 오래_캐시해도_된다(reply: &Reply) {
     let cache = reply.headers["cache-control"].to_str().unwrap();
     assert!(cache.contains("max-age=31536000"), "{cache}");

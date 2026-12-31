@@ -28,6 +28,7 @@ apps/studio/src/
 │   │   ├── sidebar.tsx
 │   │   ├── rail.tsx
 │   │   ├── account-menu.tsx
+│   │   ├── not-found.tsx
 │   │   └── post-search.tsx
 │   └── styles/
 │       ├── theme.css
@@ -118,6 +119,8 @@ apps/studio/src/
 | [CategoryTree](../../apps/studio/src/features/manage-categories/ui/category-tree.tsx)와 [CategoryWindow](../../apps/studio/src/features/manage-categories/ui/category-window.tsx) | `useCategories`가 생성·변경·삭제 및 이동 후 트리와 목록을 갱신하고, `useCategoryEdits`가 알림과 되돌리기를 더한다. 글의 카테고리를 고르며 새로 만드는 동작도 이 모듈을 쓴다. 경로 표시는 목록, 전역 검색, 편집기가 `entities/category`의 `categoryPath`를 함께 쓴다. 두 엔티티는 서로를 가져오지 않는다. |
 | [PostEditPage](../../apps/studio/src/pages/post-edit/ui/post-edit-page.tsx) | [usePostEditing](../../apps/studio/src/pages/post-edit/model/use-post-editing.ts)이 자동 저장, 버전 충돌, 이동 전 저장, 발행과 비공개 전환을 관리한다. `useReaderSight`가 그 편집 세션의 지금 내용으로 독자 화면을 정한다. |
 | [CoverPicker](../../apps/studio/src/pages/post-edit/ui/cover-picker.tsx) | 본문 그림을 참조하거나 `GET /api/posts/covers`에서 받은 기본 표지를 선택한다. 새 파일은 본문과 같은 `image-upload`의 `uploadImage`로 보낸다. |
+
+모르는 주소는 `ownerRoute` 아래의 `$` 길이 받아 사이드바 안에서 전체 글로 나갈 길을 보인다([not-found.tsx](../../apps/studio/src/app/layout/not-found.tsx)). 라우터의 `notFoundComponent`에 맡기면 주소가 없는 `ownerRoute`가 맞지 않아 사이드바 없이 그려진다.
 
 알림은 [notice.tsx](../../apps/studio/src/shared/ui/notice.tsx)의 `useNotice`로 띄운다. 창이 열려 있으면 창 밖은 누를 수 없으므로, 되돌리기가 필요한 창은 `NoticePlace`를 두어 알림을 창 안으로 옮긴다. 되돌릴 수 없는 일은 [ask-dialog.tsx](../../apps/studio/src/shared/ui/ask-dialog.tsx)로 묻는다. 브라우저의 `confirm`은 쓰지 않는다.
 

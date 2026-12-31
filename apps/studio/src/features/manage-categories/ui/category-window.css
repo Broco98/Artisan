@@ -107,6 +107,8 @@
 
 .edit-actions {
   display: flex;
+  justify-content: flex-end;
+  width: calc(3 * var(--edit));
 }
 
 .edit-actions .round {

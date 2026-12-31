@@ -53,6 +53,20 @@ test('설정에서 비밀번호를 바꾸면 이 기기만 남고 다른 기기�
   await laptopContext.close()
 })
 
+test('비밀번호를 다시 정하는 명령은 화면 너비와 상관없이 전체가 보이고 한 번 누르면 모두 골라진다', async ({ page }) => {
+  for (const width of [1440, 390, 320]) {
+    await page.setViewportSize({ width, height: 900 })
+    await page.goto('/admin/login')
+    await page.getByText(ko.login.forgot).click()
+    const command = page.getByText(ko.login.forgotCommand)
+    await expect(command).toBeVisible()
+    const hidden = await command.evaluate((box) => box.scrollWidth - box.clientWidth)
+    expect(hidden, `${width}`).toBe(0)
+    await command.click()
+    expect(await page.evaluate(() => getSelection()?.toString()), `${width}`).toBe(ko.login.forgotCommand)
+  }
+})
+
 test('비밀번호를 잊은 주인은 서버에서 받은 링크로 새 비밀번호를 정한다', async ({ page }) => {
   await page.goto('/admin/login')
   await page.getByText(ko.login.forgot).click()
