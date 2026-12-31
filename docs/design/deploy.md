@@ -12,8 +12,12 @@
 - 컨테이너의 1번 프로세스가 서버다. 서버가 SIGTERM을 받아 하던 요청을 마치고 내려가므로 init이 따로 필요 없다.
 - 링크 미리보기가 https 페이지를 가져올 때 시스템 인증서를 쓰므로 런타임 이미지에 `ca-certificates`를 넣는다.
 
+- 이미지 안의 실행 파일은 `/usr/local/bin/artisan-server`다. `artisan`은 주인의 컴퓨터에 까는 CLI의 이름이라 서버에 쓰지 않는다([ADR 0043](../adr/0043-cli-first-then-a-remote-mcp-on-the-server.md)). 이미지 안의 사용자(`artisan`)와 관리 화면 폴더(`/usr/share/artisan`)는 제품 이름이라 그대로다.
+
 ## compose
 
+- 서비스, 이미지, DB, DB 사용자, 볼륨의 이름은 실행 파일의 이름을 따르지 않고 `artisan`으로 둔다. 바꾸면 돌고 있는 서버가 새 이름의 빈 DB를 만들거나 배포가 지금 도는 컨테이너를 찾지 못한다. 그래서 비밀번호 재설정은 `docker compose exec artisan artisan-server reset-password`다. 앞이 서비스 이름, 뒤가 실행 파일 이름이다. 아래의 프로젝트 이름 `artisan-server`는 실행 파일의 이름이 바뀌기 전부터 쓰던 것이고, 글자만 같다.
+- `RUST_LOG`의 기본값은 `artisan=info`로 둔다. 서버의 로그 대상은 크레이트 이름을 따라 `artisan_server`로 시작하지만, `tracing-subscriber`가 대상을 앞글자로 견주므로 그대로 맞는다. `artisan_server=info`로 바꾸면 배포가 전 버전으로 되돌아갔을 때 전 버전의 기록이 나오지 않는다. 이 설정으로 기록이 나오는지는 `startup.rs`가 본다.
 - `deploy/compose.yml`의 프로젝트 이름은 `artisan-server`다. 폴더 이름을 따르게 두면 `artisan` 폴더에 설치할 때 개발 DB(`docker compose -p artisan`)와 프로젝트 이름이 같아져, 개발하는 컴퓨터에서 `artisan-db-1` 컨테이너를 다시 만든다. DB 볼륨 이름도 개발용(`db-data`)과 다른 `postgres`로 둔다. 한 서버에 둘을 띄우려면 `.env`에 `COMPOSE_PROJECT_NAME`을 달리 적는다.
 - Caddy가 앞에 서서 `ARTISAN_DOMAIN`의 인증서를 받는다. `ARTISAN_PUBLIC_URL`이 `https://`로 시작하므로 서버가 세션 쿠키에 `Secure`를 붙인다.
 - Artisan과 DB에는 `ports`를 두지 않는다. 바깥에서 들어오는 길은 Caddy 하나다. 아래 "믿는 프록시"가 이것에 기대고 있다.
@@ -42,3 +46,9 @@
 - `.github/workflows/image.yml`이 `main`에 합칠 때 `:edge`를, `v*` 태그를 올릴 때 `:<버전>`, `:<주>.<부>`, `:latest`를 `ghcr.io/broco98/artisan`에 올린다. `deploy/compose.yml`의 기본은 `:latest`다.
 - 지금은 `linux/amd64`만 만든다. 첫 서버가 x86인 Lightsail이고, GitHub Actions에서 QEMU로 Rust를 ARM용으로 빌드하면 오래 걸린다. ARM 서버는 직접 빌드한다.
 - GHCR에 처음 올린 패키지는 비공개다. 남이 받게 하려면 패키지 설정에서 한 번 공개로 바꾼다.
+
+## 버전을 올릴 때 운영자가 할 일
+
+README의 "업데이트"나 `infra/README.md`의 "배포" 말고 따로 할 일이 있는 버전만 적는다.
+
+- 0.2.2 다음 버전(서버 실행 파일의 이름이 `artisan`에서 `artisan-server`로 바뀐다): 없다. `.env`, `compose.yml`, 볼륨은 그대로 쓰고, `RUST_LOG`에 적은 `artisan=…`도 그대로 듣는다. 비밀번호 재설정 명령만 `docker compose exec artisan artisan-server reset-password`로 바뀐다. 이미지만 새로 받은 서버에는 옛 `restore.sh`가 남아, 끝에 옛 명령을 안내한다. 되살리는 일은 전과 같이 되며, 안내까지 맞추려면 `deploy/restore.sh`를 새로 받는다. 0.2.2나 그 전 버전으로 되돌리면 명령도 `artisan reset-password`로 돌아간다.

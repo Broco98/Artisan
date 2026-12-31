@@ -13,11 +13,11 @@ use sqlx::PgPool;
 use support::Harness;
 use url::Url;
 
-const ARTISAN: &str = env!("CARGO_BIN_EXE_artisan");
+const SERVER: &str = env!("CARGO_BIN_EXE_artisan-server");
 const ENV_EXAMPLE: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../.env.example");
 
-fn artisan_in(dir: &Path) -> Command {
-    let mut command = Command::new(ARTISAN);
+fn server_in(dir: &Path) -> Command {
+    let mut command = Command::new(SERVER);
     command.current_dir(dir).env_clear();
     command
 }
@@ -40,7 +40,7 @@ fn 읽지_못하는_줄이_있는_env면_그_줄을_알리고_뜨지_않는다()
     )
     .unwrap();
 
-    let output = artisan_in(dir.path()).output().unwrap();
+    let output = server_in(dir.path()).output().unwrap();
 
     assert!(!output.status.success());
     let stderr = String::from_utf8_lossy(&output.stderr);
@@ -54,7 +54,7 @@ fn 읽지_못하는_줄이_있는_env면_그_줄을_알리고_뜨지_않는다()
 fn 배포_빌드는_e2e_전용인_링크_미리보기_사설_주소_허락이_있으면_뜨지_않는다() {
     let dir = tempfile::tempdir().unwrap();
 
-    let output = artisan_in(dir.path())
+    let output = server_in(dir.path())
         .env("ARTISAN_LINK_PREVIEW_ALLOW_PRIVATE", "127.0.0.1:9")
         .output()
         .unwrap();
@@ -75,7 +75,7 @@ fn 사이드바_링크가_웹_주소가_아니면_어느_설정인지와_받는_
     ] {
         let dir = tempfile::tempdir().unwrap();
 
-        let output = artisan_in(dir.path()).env(key, value).output().unwrap();
+        let output = server_in(dir.path()).env(key, value).output().unwrap();
 
         assert!(!output.status.success(), "{key}");
         let stderr = String::from_utf8_lossy(&output.stderr);
@@ -100,32 +100,60 @@ fn setup_code_in(output: &str) -> String {
         .to_owned()
 }
 
-#[sqlx::test]
-async fn 예시_설정을_그대로_복사하면_서버가_뜨고_로그를_꺼도_비밀번호를_정할_링크를_보여_준다(
-    pool: PgPool,
-) {
+struct Started {
+    home: String,
+    address: String,
+    output: String,
+}
+
+async fn start_with_example_settings(pool: &PgPool, rust_log: &str) -> Started {
     let dir = tempfile::tempdir().unwrap();
     fs::copy(ENV_EXAMPLE, dir.path().join(".env")).unwrap();
     let port = free_port();
+    let address = format!("127.0.0.1:{port}");
     let stdout = dir.path().join("stdout.log");
     let stderr = dir.path().join("stderr.log");
     let mut server = Running(
-        artisan_in(dir.path())
-            .env("DATABASE_URL", database_url(&pool))
-            .env("ARTISAN_LISTEN", format!("127.0.0.1:{port}"))
-            .env("RUST_LOG", "off")
+        server_in(dir.path())
+            .env("DATABASE_URL", database_url(pool))
+            .env("ARTISAN_LISTEN", &address)
+            .env("RUST_LOG", rust_log)
             .stdout(fs::File::create(&stdout).unwrap())
             .stderr(fs::File::create(&stderr).unwrap())
             .spawn()
             .unwrap(),
     );
-
     let home = wait_for_home(&mut server, port, &stderr).await;
+    Started {
+        home,
+        address,
+        output: fs::read_to_string(&stdout).unwrap(),
+    }
+}
 
+#[sqlx::test]
+async fn 예시_설정을_그대로_복사하면_서버가_뜨고_로그를_꺼도_비밀번호를_정할_링크를_보여_준다(
+    pool: PgPool,
+) {
+    let started = start_with_example_settings(&pool, "off").await;
+
+    let home = started.home;
     assert!(home.contains("내 블로그"), "{home}");
     assert!(home.contains("생각을 모으고 글을 씁니다"), "{home}");
-    let code = setup_code_in(&fs::read_to_string(&stdout).unwrap());
+    let code = setup_code_in(&started.output);
     assert_eq!(code.len(), 64, "256비트 코드를 16진수로 쓴다");
+}
+
+#[sqlx::test]
+async fn 배포한_compose의_artisan_기록_설정으로도_서버_기록이_나온다(
+    pool: PgPool,
+) {
+    let Started {
+        address, output, ..
+    } = start_with_example_settings(&pool, "artisan=info,tower_http=info").await;
+
+    let running = format!("Artisan이 http://{address} 에서 돈다");
+    assert!(output.contains(&running), "{output}");
 }
 
 #[sqlx::test]
@@ -135,7 +163,7 @@ async fn reset_password_명령은_서버가_도는_동안_쓸_수_있는_링크�
     let h = Harness::new(pool).await;
     let dir = tempfile::tempdir().unwrap();
 
-    let output = artisan_in(dir.path())
+    let output = server_in(dir.path())
         .arg("reset-password")
         .env("DATABASE_URL", database_url(&h.pool))
         .output()
@@ -160,7 +188,7 @@ async fn 블로그가_없는데_reset_password를_부르면_서버를_먼저_띄
 ) {
     let dir = tempfile::tempdir().unwrap();
 
-    let output = artisan_in(dir.path())
+    let output = server_in(dir.path())
         .arg("reset-password")
         .env("DATABASE_URL", database_url(&pool))
         .output()
@@ -175,14 +203,14 @@ async fn 블로그가_없는데_reset_password를_부르면_서버를_먼저_띄
 fn 모르는_명령이면_쓰는_법을_알리고_서버를_띄우지_않는다() {
     let dir = tempfile::tempdir().unwrap();
 
-    let output = artisan_in(dir.path())
-        .arg("reset-pasword")
-        .output()
-        .unwrap();
+    let output = server_in(dir.path()).arg("reset-pasword").output().unwrap();
 
     assert!(!output.status.success());
     let stderr = String::from_utf8_lossy(&output.stderr);
-    assert!(stderr.contains("reset-password"), "{stderr}");
+    assert!(
+        stderr.contains("artisan-server 또는 artisan-server reset-password"),
+        "{stderr}"
+    );
     assert!(!stderr.contains("DATABASE_URL"), "{stderr}");
 }
 

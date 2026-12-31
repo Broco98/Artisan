@@ -40,4 +40,4 @@ docker compose run --rm --no-deps -T artisan \
 docker compose up -d
 echo "되살렸다: $src"
 echo "비밀번호는 백업할 때의 것으로 돌아갔고, 모든 기기가 로그아웃됐다."
-echo "그 비밀번호를 모르면: docker compose exec artisan artisan reset-password"
+echo "그 비밀번호를 모르면: docker compose exec artisan artisan-server reset-password"

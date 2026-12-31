@@ -15,9 +15,9 @@ export function firstSetupLink(): string {
 }
 
 export function resetPassword(): string {
-  const artisan = fileURLToPath(new URL('../../../target/debug/artisan', import.meta.url))
+  const server = fileURLToPath(new URL('../../../target/debug/artisan-server', import.meta.url))
   const { ARTISAN_DB_PORT, ARTISAN_E2E_DB, ARTISAN_E2E_PORT } = process.env
-  const output = execFileSync(artisan, ['reset-password'], {
+  const output = execFileSync(server, ['reset-password'], {
     encoding: 'utf8',
     env: {
       ...process.env,

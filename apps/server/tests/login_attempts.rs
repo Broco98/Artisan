@@ -200,7 +200,7 @@ async fn 믿는_프록시가_없으면_x_forwarded_for를_보지_않고_연결�
 #[test]
 fn 믿는_프록시_목록에_ip가_아닌_값이_있으면_그_값을_알린다() {
     let error = "172.16.0.0/12, caddy"
-        .parse::<artisan::config::TrustedProxies>()
+        .parse::<artisan_server::config::TrustedProxies>()
         .unwrap_err();
 
     assert!(error.to_string().contains("caddy"), "{error}");

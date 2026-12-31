@@ -1,6 +1,6 @@
 use std::sync::Mutex;
 
-use artisan::clock::Clock;
+use artisan_server::clock::Clock;
 use chrono::{DateTime, FixedOffset, TimeDelta, Utc};
 
 pub struct FixedClock(Mutex<DateTime<FixedOffset>>);

@@ -69,7 +69,7 @@ docker compose logs artisan
 잊었으면 서버의 설치 폴더에서 아래 명령을 실행하고, 나온 링크를 열어 새로 정한다. 새로 정할 때까지는 기존 비밀번호를 그대로 쓴다.
 
 ```bash
-docker compose exec artisan artisan reset-password
+docker compose exec artisan artisan-server reset-password
 ```
 
 ## 업데이트

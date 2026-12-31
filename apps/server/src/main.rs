@@ -1,7 +1,7 @@
 use std::{env, net::SocketAddr, path::PathBuf, sync::Arc};
 
 use anyhow::Context;
-use artisan::{Config, clock::SystemClock, config::WebAddress};
+use artisan_server::{Config, clock::SystemClock, config::WebAddress};
 use sqlx::{PgPool, postgres::PgPoolOptions};
 use tracing_subscriber::EnvFilter;
 use url::Url;
@@ -20,13 +20,16 @@ async fn main() -> anyhow::Result<()> {
         None => serve().await,
         Some("reset-password") => reset_password().await,
         Some(other) => {
-            anyhow::bail!("모르는 명령: {other}. 쓰는 법: artisan 또는 artisan reset-password")
+            anyhow::bail!(
+                "모르는 명령: {other}. 쓰는 법: artisan-server 또는 artisan-server reset-password"
+            )
         }
     }
 }
 
 async fn reset_password() -> anyhow::Result<()> {
-    let link = artisan::reset_password(&connect().await?, &SystemClock, &public_url()?).await?;
+    let link =
+        artisan_server::reset_password(&connect().await?, &SystemClock, &public_url()?).await?;
     println!("24시간 안에 아래 링크를 열어 새 비밀번호를 정한다. 그때까지는 지금 비밀번호를 쓴다.");
     println!("{link}");
     Ok(())
@@ -74,7 +77,7 @@ async fn serve() -> anyhow::Result<()> {
         .parse()
         .context("ARTISAN_LISTEN은 127.0.0.1:3000 같은 주소여야 한다")?;
 
-    let app = artisan::app(config).await?;
+    let app = artisan_server::app(config).await?;
     let listener = tokio::net::TcpListener::bind(listen)
         .await
         .with_context(|| format!("{listen}에 붙지 못했다"))?;
@@ -138,7 +141,7 @@ fn is_setting_line(line: &str) -> bool {
     !line.is_empty() && !line.starts_with('#')
 }
 
-fn link_preview_config() -> anyhow::Result<artisan::config::LinkPreviewConfig> {
+fn link_preview_config() -> anyhow::Result<artisan_server::config::LinkPreviewConfig> {
     const ALLOW_PRIVATE: &str = "ARTISAN_LINK_PREVIEW_ALLOW_PRIVATE";
     let Ok(allowed) = env::var(ALLOW_PRIVATE) else {
         return Ok(Default::default());
@@ -148,7 +151,7 @@ fn link_preview_config() -> anyhow::Result<artisan::config::LinkPreviewConfig> {
             "{ALLOW_PRIVATE}는 E2E 전용이다. 서버가 사설 IP로 요청을 보낼 수 있어 E2E 빌드에서만 읽는다. 지우고 다시 띄운다"
         );
     }
-    Ok(artisan::config::LinkPreviewConfig {
+    Ok(artisan_server::config::LinkPreviewConfig {
         allowed_private_literal_addrs: allowed
             .split(',')
             .map(str::trim)

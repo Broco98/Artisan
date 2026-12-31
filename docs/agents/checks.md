@@ -29,7 +29,7 @@ scripts/check.sh clippy e2e
 | `public-css` | `scripts/public-css.sh --check`: 공개 페이지 CSS가 최신인지 | |
 | `comments` | 주석 금지 린트(아래)와 그 규칙의 테스트. 관리 화면 린트는 import 순환과 FSD 규칙도 본다(아래 "구조 검사") | |
 | `e2e` | `pnpm -C apps/studio e2e` (Playwright). `docker compose -p artisan`의 `db`에 새 DB를 만든다 | 필요 |
-| `arch` | `cargo test -p artisan --test architecture`: 서버의 기능 사이 의존과 원 사이 규칙(아래 "구조 검사") | |
+| `arch` | `cargo test -p artisan-server --test architecture`: 서버의 기능 사이 의존과 원 사이 규칙(아래 "구조 검사") | |
 
 Rust는 커밋한 `.sqlx` 캐시로 컴파일한다(`SQLX_OFFLINE=true`, ADR 0019). 그래서 마이그레이션하지 않은 DB로도 `clippy`와 `test`가 컴파일된다. 쿼리를 고쳤으면 `cargo sqlx prepare --workspace`로 캐시를 다시 만들어 커밋한다. 캐시가 DB와 맞는지는 `sqlx` 검사가 본다. `test`와 `sqlx`는 `DATABASE_URL`의 DB가 없으면 먼저 만든다.
 

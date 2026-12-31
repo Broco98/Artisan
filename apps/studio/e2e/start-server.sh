@@ -11,7 +11,7 @@ docker compose -p artisan exec -T db dropdb -U artisan --if-exists --force "$db"
 docker compose -p artisan exec -T db createdb -U artisan "$db"
 
 pnpm -C apps/studio build
-SQLX_OFFLINE=true cargo build -p artisan --bin artisan --features e2e
+SQLX_OFFLINE=true cargo build -p artisan-server --bin artisan-server --features e2e
 
 media=$(mktemp -d)
 export DATABASE_URL="postgres://artisan:artisan@localhost:$db_port/$db"
@@ -22,4 +22,4 @@ export ARTISAN_PUBLIC_URL="http://127.0.0.1:$port"
 export ARTISAN_LISTEN="127.0.0.1:$port"
 export ARTISAN_ADMIN_DIR="$root/apps/studio/dist"
 export ARTISAN_LINK_PREVIEW_ALLOW_PRIVATE="127.0.0.1:${ARTISAN_E2E_PAGES_PORT:?}"
-"$root/target/debug/artisan" | tee "${ARTISAN_E2E_SERVER_OUTPUT:?}"
+"$root/target/debug/artisan-server" | tee "${ARTISAN_E2E_SERVER_OUTPUT:?}"

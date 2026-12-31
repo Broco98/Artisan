@@ -6,7 +6,7 @@ dir=apps/studio/src/shared/api/types
 cd "$root"
 
 rm -rf "$dir"
-cargo test -p artisan --lib export_bindings --quiet >/dev/null
+cargo test -p artisan-server --lib export_bindings --quiet >/dev/null
 
 if [ "${1:-}" = "--check" ]; then
     untracked=$(git ls-files --others --exclude-standard -- "$dir")

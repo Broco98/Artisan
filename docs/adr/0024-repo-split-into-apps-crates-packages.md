@@ -8,7 +8,7 @@ status: accepted
 
 ```
 apps/
-  server/     Rust 서버(ADR 0026). 패키지 이름은 artisan이다. 공개 페이지의 템플릿, CSS, JS, 글꼴도 여기 둔다
+  server/     Rust 서버(ADR 0026). 패키지 이름은 artisan-server다. 공개 페이지의 템플릿, CSS, JS, 글꼴도 여기 둔다
   studio/     관리 화면(ADR 0025)
 crates/       두 앱 이상이 쓰는 Rust 크레이트. 지금은 없다
 packages/
