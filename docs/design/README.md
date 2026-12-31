@@ -20,7 +20,7 @@
 - [post-body.md](post-body.md): 공개 글 페이지와 글쓰기 화면이 같이 쓰는 본문 모양
 - [code-highlight.md](code-highlight.md): 코드 블록 색칠(서버의 syntect, 글쓰기 화면의 lowlight, 같은 색 변수)
 - [public-pages.md](public-pages.md): 공개 페이지, 그 틀(사이드바, 위쪽 막대), 글 목록, 글 페이지, 링크 미리보기 정보, RSS 피드, 사이트맵, CSS, 자바스크립트, 글꼴
-- [posts.md](posts.md): 글 번호, 카테고리, 고친 내용, 발행
+- [posts.md](posts.md): 글 번호, 카테고리, 고친 내용, 발행, 휴지통
 - [autosave-and-conflicts.md](autosave-and-conflicts.md): 자동 저장, `version`, 버전 충돌
 - [cards.md](cards.md): 영감 카드, 메모, 태그, 카드 목록
 - [editor.md](editor.md): 글쓰기 화면과 메모의 Tiptap 에디터

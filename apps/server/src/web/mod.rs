@@ -38,6 +38,12 @@ pub struct Owner {
     pub session_id: Uuid,
 }
 
+impl Owner {
+    pub fn name(&self) -> &'static str {
+        "주인"
+    }
+}
+
 impl<S: Send + Sync> FromRequestParts<S> for Owner {
     type Rejection = ApiError;
 

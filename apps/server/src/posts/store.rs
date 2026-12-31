@@ -3,7 +3,9 @@ use serde_json::Value;
 use sqlx::{PgExecutor, PgPool};
 use uuid::Uuid;
 
-use super::domain::{self, Post, PostCounts, PostListPage, PostSummary, PublishedText};
+use super::domain::{
+    self, Post, PostCounts, PostListPage, PostSummary, PublishedText, TrashedPost,
+};
 use crate::{blog_id::BlogId, content::SearchWords};
 
 #[derive(Clone, Copy, sqlx::Type)]
@@ -111,7 +113,7 @@ pub async fn list(
         FROM posts p
         LEFT JOIN categories c ON c.blog_id=p.blog_id AND c.id=p.category_id
         LEFT JOIN categories parent ON parent.blog_id=p.blog_id AND parent.id=c.parent_id
-        WHERE p.blog_id=$1 AND ($2::boolean IS NULL OR (p.state='public')=$2)
+        WHERE p.blog_id=$1 AND p.deleted_at IS NULL AND ($2::boolean IS NULL OR (p.state='public')=$2)
         AND ($3::uuid IS NULL OR p.category_id=$3 OR c.parent_id=$3)
         AND (NOT $4 OR p.category_id IS NULL)
         AND NOT EXISTS (
@@ -167,7 +169,7 @@ async fn counts(
            FROM posts p
            LEFT JOIN categories c ON c.blog_id=p.blog_id AND c.id=p.category_id
            LEFT JOIN categories parent ON parent.blog_id=p.blog_id AND parent.id=c.parent_id
-           WHERE p.blog_id=$1
+           WHERE p.blog_id=$1 AND p.deleted_at IS NULL
            AND ($2::uuid IS NULL OR p.category_id=$2 OR c.parent_id=$2)
            AND (NOT $3 OR p.category_id IS NULL)
            AND NOT EXISTS (
@@ -192,7 +194,7 @@ pub async fn of_blog(
         r#"SELECT id, state AS "state: PostState", title, body, cover, category_id, version,
                   created_at, updated_at, number, published_on,
                   has_changes
-           FROM posts WHERE blog_id = $1 AND id = $2"#,
+           FROM posts WHERE blog_id = $1 AND id = $2 AND deleted_at IS NULL"#,
         blog.as_uuid(),
         id,
     )
@@ -211,7 +213,7 @@ pub async fn of_number(
         r#"SELECT id, state AS "state: PostState", title, body, cover, category_id, version,
                   created_at, updated_at, number, published_on,
                   has_changes
-           FROM posts WHERE blog_id = $1 AND number = $2"#,
+           FROM posts WHERE blog_id = $1 AND number = $2 AND deleted_at IS NULL"#,
         blog.as_uuid(),
         number,
     )
@@ -226,7 +228,7 @@ pub async fn lock(db: impl PgExecutor<'_>, blog: BlogId, id: Uuid) -> sqlx::Resu
         r#"SELECT id, state AS "state: PostState", title, body, cover, category_id, version,
                   created_at, updated_at, number, published_on,
                   has_changes
-           FROM posts WHERE blog_id = $1 AND id = $2
+           FROM posts WHERE blog_id = $1 AND id = $2 AND deleted_at IS NULL
            FOR UPDATE"#,
         blog.as_uuid(),
         id,
@@ -317,15 +319,56 @@ pub async fn unpublish(db: impl PgExecutor<'_>, blog: BlogId, id: Uuid) -> sqlx:
     .map(Post::from)
 }
 
-pub async fn delete(db: impl PgExecutor<'_>, blog: BlogId, id: Uuid) -> sqlx::Result<bool> {
-    let result = sqlx::query!(
-        "DELETE FROM posts WHERE blog_id = $1 AND id = $2",
+pub async fn move_to_trash(
+    db: impl PgExecutor<'_>,
+    blog: BlogId,
+    id: Uuid,
+    deleted_by: &str,
+    now: DateTime<Utc>,
+) -> sqlx::Result<()> {
+    sqlx::query!(
+        "UPDATE posts SET deleted_at = $3, deleted_by = $4
+         WHERE blog_id = $1 AND id = $2 AND deleted_at IS NULL",
         blog.as_uuid(),
         id,
+        now,
+        deleted_by,
     )
     .execute(db)
     .await?;
-    Ok(result.rows_affected() > 0)
+    Ok(())
+}
+
+pub async fn trashed(db: impl PgExecutor<'_>, blog: BlogId) -> sqlx::Result<Vec<TrashedPost>> {
+    sqlx::query_as!(
+        TrashedPost,
+        r#"SELECT id, title, deleted_at AS "deleted_at!", deleted_by AS "deleted_by!"
+           FROM posts
+           WHERE blog_id = $1 AND deleted_at IS NOT NULL
+           ORDER BY deleted_at DESC, id DESC"#,
+        blog.as_uuid(),
+    )
+    .fetch_all(db)
+    .await
+}
+
+pub async fn restore(
+    db: impl PgExecutor<'_>,
+    blog: BlogId,
+    id: Uuid,
+) -> sqlx::Result<Option<Post>> {
+    sqlx::query_as!(
+        PostRow,
+        r#"UPDATE posts SET deleted_at = NULL, deleted_by = NULL
+           WHERE blog_id = $1 AND id = $2 AND deleted_at IS NOT NULL
+           RETURNING id, state AS "state: PostState", title, body, cover, category_id, version,
+                     created_at, updated_at, number, published_on, has_changes"#,
+        blog.as_uuid(),
+        id,
+    )
+    .fetch_optional(db)
+    .await
+    .map(|row| row.map(Post::from))
 }
 
 pub async fn update(

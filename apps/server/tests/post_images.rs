@@ -171,9 +171,7 @@ async fn 글을_지운다(h: &Harness, owner: &Session, post: &Value) {
 }
 
 #[sqlx::test]
-async fn 초안을_지우면_그_글만_쓰던_그림도_지워지고_다시_올리면_새로_보관한다(
-    pool: PgPool,
-) {
+async fn 휴지통에_있는_글만_쓰는_그림을_주인이_연다(pool: PgPool) {
     let h = Harness::new(pool).await;
     let owner = h.log_in().await;
     let png = 올린_그림(&h, &owner, "ownership.png").await;
@@ -181,9 +179,9 @@ async fn 초안을_지우면_그_글만_쓰던_그림도_지워지고_다시_올
 
     글을_지운다(&h, &owner, &post).await;
 
-    assert!(!그림이_있다(&h, &owner, &png).await);
-    let again = 그림을_올린다(&h, &owner, "image/png", &그림("ownership.png")).await;
-    assert_eq!(again.status, StatusCode::CREATED, "{}", again.text());
+    assert!(그림이_있다(&h, &owner, &png).await);
+    let reader = h.get(png["url"].as_str().unwrap()).await;
+    assert_eq!(reader.status, StatusCode::NOT_FOUND, "독자는 열지 못한다");
 }
 
 async fn 그림이_든_카드(h: &Harness, owner: &Session, images: &[&Value]) -> String {
@@ -209,32 +207,24 @@ async fn 카드를_지운다(h: &Harness, owner: &Session, card: &str) {
 }
 
 #[sqlx::test]
-async fn 글을_지워도_카드나_다른_글이_쓰는_그림은_남는다(pool: PgPool) {
+async fn 휴지통에_있는_글이_쓰는_그림은_같은_그림을_쓰던_카드를_지워도_남는다(
+    pool: PgPool,
+) {
     let h = Harness::new(pool).await;
     let owner = h.log_in().await;
     let png = 올린_그림(&h, &owner, "ownership.png").await;
     let gif = 올린_그림(&h, &owner, "photo.gif").await;
-    let jpg = 올린_그림(&h, &owner, "photo.jpg").await;
-    let post = 그림이_든_초안(&h, &owner, &[&png, &gif, &jpg]).await;
-    let card = 그림이_든_카드(&h, &owner, &[&png]).await;
-    let other_post = 그림이_든_초안(&h, &owner, &[&gif]).await;
-
+    let post = 그림이_든_초안(&h, &owner, &[&png]).await;
+    let card = 그림이_든_카드(&h, &owner, &[&png, &gif]).await;
     글을_지운다(&h, &owner, &post).await;
 
-    assert!(그림이_있다(&h, &owner, &png).await, "카드가 쓰는 그림");
-    assert!(그림이_있다(&h, &owner, &gif).await, "다른 글이 쓰는 그림");
-    assert!(!그림이_있다(&h, &owner, &jpg).await, "지운 글만 쓰던 그림");
-
     카드를_지운다(&h, &owner, &card).await;
-    글을_지운다(&h, &owner, &other_post).await;
+
     assert!(
-        !그림이_있다(&h, &owner, &png).await,
-        "이제 아무도 쓰지 않는 그림"
+        그림이_있다(&h, &owner, &png).await,
+        "휴지통의 글이 쓰는 그림"
     );
-    assert!(
-        !그림이_있다(&h, &owner, &gif).await,
-        "이제 아무도 쓰지 않는 그림"
-    );
+    assert!(!그림이_있다(&h, &owner, &gif).await, "카드만 쓰던 그림");
 }
 
 #[sqlx::test]
@@ -319,21 +309,7 @@ async fn 비공개로_바꾼다(h: &Harness, owner: &Session, post: &Value) -> V
 }
 
 #[sqlx::test]
-async fn 비공개_글을_지우면_그_글만_쓰던_그림도_지워진다(pool: PgPool) {
-    let h = Harness::new(pool).await;
-    let owner = h.log_in().await;
-    let png = 올린_그림(&h, &owner, "ownership.png").await;
-    let post = 발행할_글(&h, &owner, &[&png]).await;
-    let post = 발행한다(&h, &owner, &post).await;
-    let post = 비공개로_바꾼다(&h, &owner, &post).await;
-
-    글을_지운다(&h, &owner, &post).await;
-
-    assert!(!그림이_있다(&h, &owner, &png).await);
-}
-
-#[sqlx::test]
-async fn 발행_뒤_본문에서_뺀_그림도_발행본이_쓰면_비공개로_바꿔_지울_때_지워진다(
+async fn 휴지통에_있는_글의_발행본만_쓰는_그림도_같은_그림을_쓰던_카드를_지워도_남는다(
     pool: PgPool,
 ) {
     let h = Harness::new(pool).await;
@@ -343,10 +319,12 @@ async fn 발행_뒤_본문에서_뺀_그림도_발행본이_쓰면_비공개로_
     let post = 발행한다(&h, &owner, &post).await;
     let post = 저장한다(&h, &owner, &post, 그림이_든_본문("그림을 뺐다", &[])).await;
     let post = 비공개로_바꾼다(&h, &owner, &post).await;
-
+    let card = 그림이_든_카드(&h, &owner, &[&png]).await;
     글을_지운다(&h, &owner, &post).await;
 
-    assert!(!그림이_있다(&h, &owner, &png).await);
+    카드를_지운다(&h, &owner, &card).await;
+
+    assert!(그림이_있다(&h, &owner, &png).await);
 }
 
 #[sqlx::test]
@@ -379,7 +357,7 @@ async fn 다른_블로그의_글이_그림_주소를_적어도_이_블로그의_
     let owner = h.log_in().await;
     let other = h.another_blog().await;
     let png = 올린_그림(&h, &owner, "ownership.png").await;
-    let post = 그림이_든_초안(&h, &owner, &[&png]).await;
+    let card = 그림이_든_카드(&h, &owner, &[&png]).await;
 
     그림이_든_초안(&h, &other.owner, &[&png]).await;
     let url = png["url"].as_str().unwrap();
@@ -388,7 +366,7 @@ async fn 다른_블로그의_글이_그림_주소를_적어도_이_블로그의_
         StatusCode::NOT_FOUND
     );
 
-    글을_지운다(&h, &owner, &post).await;
+    카드를_지운다(&h, &owner, &card).await;
     assert!(!그림이_있다(&h, &owner, &png).await);
 }
 

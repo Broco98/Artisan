@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
-import { House, Inbox, PanelLeft, PenLine, Rows3, Search, type LucideIcon } from 'lucide-react'
+import { House, Inbox, PanelLeft, PenLine, Rows3, Search, Trash2, type LucideIcon } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { categoriesQuery } from '@/entities/category'
 import { CategoryTree } from '@/features/manage-categories'
@@ -87,6 +87,10 @@ export function Sidebar({
         />
       </div>
       <div className="side-foot">
+        <Link to="/trash" search={(now) => ({ ...now, category: undefined })} className="side-row">
+          <Trash2 />
+          <span className="name">{t('trash.title')}</span>
+        </Link>
         <AccountMenu logOut={logOut} />
       </div>
     </aside>

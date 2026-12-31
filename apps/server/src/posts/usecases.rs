@@ -2,7 +2,7 @@ use sqlx::{PgConnection, PgPool};
 use uuid::Uuid;
 
 use super::{
-    domain::{self, Post, PostEdit, PostListPage, PostNumber, PostRefusal},
+    domain::{self, Post, PostEdit, PostListPage, PostNumber, PostRefusal, TrashedPost},
     store,
 };
 use crate::{
@@ -10,7 +10,7 @@ use crate::{
     blog_id::BlogId,
     clock::Clock,
     content::{self, ContentError},
-    images::{self, ImageUser, Storage},
+    images::{self, ImageUser},
     writing_records::{self, PostText, RecordError},
 };
 
@@ -213,27 +213,31 @@ pub async fn unpublish(pool: &PgPool, blog: BlogId, id: Uuid) -> Result<Post, Po
     Ok(post)
 }
 
-pub async fn delete(
+pub async fn move_to_trash(
     pool: &PgPool,
-    storage: &Storage,
+    clock: &dyn Clock,
     blog: BlogId,
     id: Uuid,
+    deleted_by: &str,
 ) -> Result<(), PostError> {
     let mut tx = pool.begin().await?;
     let post = store::lock(&mut *tx, blog, id)
         .await?
         .ok_or(PostError::NotFound)?;
     domain::may_delete(&post)?;
-    let released = images::release_before_delete(
-        &mut tx,
-        blog,
-        &[ImageUser::PostBody(id), ImageUser::PostPublished(id)],
-    )
-    .await?;
-    store::delete(&mut *tx, blog, id).await?;
+    store::move_to_trash(&mut *tx, blog, id, deleted_by, clock.now()).await?;
     tx.commit().await?;
-    released.remove_files(pool, storage).await;
     Ok(())
+}
+
+pub async fn trashed(pool: &PgPool, blog: BlogId) -> Result<Vec<TrashedPost>, PostError> {
+    Ok(store::trashed(pool, blog).await?)
+}
+
+pub async fn restore(pool: &PgPool, blog: BlogId, id: Uuid) -> Result<Post, PostError> {
+    store::restore(pool, blog, id)
+        .await?
+        .ok_or(PostError::NotFound)
 }
 
 pub enum CategoryRelease {

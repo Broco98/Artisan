@@ -29,6 +29,8 @@ pub fn router() -> Router<AppState> {
         .route("/posts/{id}", get(read).put(update).delete(remove))
         .route("/posts/{id}/publish", post(publish))
         .route("/posts/{id}/unpublish", post(unpublish))
+        .route("/trash", get(trash))
+        .route("/trash/posts/{id}/restore", post(restore))
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -180,6 +182,43 @@ pub struct PublishRequest {
     pub version: i64,
 }
 
+#[derive(Debug, Clone, Copy, Serialize, TS)]
+#[serde(rename_all = "lowercase")]
+#[ts(export)]
+pub enum TrashKind {
+    Post,
+}
+
+#[derive(Debug, Serialize, TS)]
+#[ts(export)]
+pub struct TrashItem {
+    pub kind: TrashKind,
+    pub id: Uuid,
+    pub title: String,
+    pub deleted_at: DateTime<Utc>,
+    pub deleted_by: String,
+    pub purge_at: DateTime<Utc>,
+}
+
+impl From<domain::TrashedPost> for TrashItem {
+    fn from(post: domain::TrashedPost) -> Self {
+        Self {
+            kind: TrashKind::Post,
+            id: post.id,
+            purge_at: post.purge_at(),
+            title: post.title,
+            deleted_at: post.deleted_at,
+            deleted_by: post.deleted_by,
+        }
+    }
+}
+
+#[derive(Debug, Serialize, TS)]
+#[ts(export)]
+pub struct TrashList {
+    pub items: Vec<TrashItem>,
+}
+
 fn api_error(e: PostError) -> ApiError {
     match e {
         PostError::NotFound => ApiError::not_found(),
@@ -314,10 +353,36 @@ async fn remove(
     owner: Owner,
     Path(id): Path<Uuid>,
 ) -> Result<StatusCode, ApiError> {
-    usecases::delete(&state.pool, &state.storage, owner.blog, id)
+    usecases::move_to_trash(
+        &state.pool,
+        state.clock.as_ref(),
+        owner.blog,
+        id,
+        owner.name(),
+    )
+    .await
+    .map_err(api_error)?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+async fn trash(State(state): State<AppState>, owner: Owner) -> Result<Json<TrashList>, ApiError> {
+    let posts = usecases::trashed(&state.pool, owner.blog)
         .await
         .map_err(api_error)?;
-    Ok(StatusCode::NO_CONTENT)
+    Ok(Json(TrashList {
+        items: posts.into_iter().map(TrashItem::from).collect(),
+    }))
+}
+
+async fn restore(
+    State(state): State<AppState>,
+    owner: Owner,
+    Path(id): Path<Uuid>,
+) -> Result<Json<Post>, ApiError> {
+    let post = usecases::restore(&state.pool, owner.blog, id)
+        .await
+        .map_err(api_error)?;
+    Ok(Json(post.into()))
 }
 
 async fn publish(

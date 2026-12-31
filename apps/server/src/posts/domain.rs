@@ -1,4 +1,4 @@
-use chrono::{DateTime, NaiveDate, Utc};
+use chrono::{DateTime, NaiveDate, TimeDelta, Utc};
 use serde_json::{Value, json};
 use uuid::Uuid;
 
@@ -158,6 +158,21 @@ pub fn may_delete(post: &Post) -> Result<(), PostRefusal> {
         Err(PostRefusal::StillPublic)
     } else {
         Ok(())
+    }
+}
+
+pub const KEPT_IN_TRASH: TimeDelta = TimeDelta::days(30);
+
+pub struct TrashedPost {
+    pub id: Uuid,
+    pub title: String,
+    pub deleted_at: DateTime<Utc>,
+    pub deleted_by: String,
+}
+
+impl TrashedPost {
+    pub fn purge_at(&self) -> DateTime<Utc> {
+        self.deleted_at + KEPT_IN_TRASH
     }
 }
 

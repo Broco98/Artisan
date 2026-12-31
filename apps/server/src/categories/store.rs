@@ -147,7 +147,7 @@ pub async fn counts(db: impl PgExecutor<'_>, blog: BlogId) -> sqlx::Result<Count
     let rows = sqlx::query_as!(
         CountRow,
         r#"SELECT category_id AS "category_id?",count(*) FILTER (WHERE NOT published) AS "total!",count(*) FILTER (WHERE published) AS "published!" FROM (
-    SELECT category_id,false AS published FROM posts WHERE blog_id=$1
+    SELECT category_id,false AS published FROM posts WHERE blog_id=$1 AND deleted_at IS NULL
     UNION ALL SELECT published_category_id,true FROM posts WHERE blog_id=$1 AND state='public'
     ) uses GROUP BY category_id"#,
         blog.as_uuid()
