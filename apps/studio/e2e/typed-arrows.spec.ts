@@ -121,7 +121,7 @@ test.describe('컴퓨터에서', () => {
     await expect.poll(async () => (await savedBlocks(page, id)).flatMap(linesIn).join('').split(typed).length).toBe(3)
     await expect(body(page).locator('p code')).toContainText(typed)
     await body(page).locator('pre code').nth(1).click()
-    await page.keyboard.press('ControlOrMeta+ArrowRight')
+    await page.keyboard.press('End')
     await page.keyboard.type('>')
     await expect(body(page).locator('pre code').nth(1)).toHaveText(/^(←>|>←)$/)
   })
