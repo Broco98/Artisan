@@ -2,7 +2,9 @@ use sqlx::{PgConnection, PgPool};
 use uuid::Uuid;
 
 use super::{
-    domain::{self, Post, PostEdit, PostListPage, PostNumber, PostRefusal, TrashedPost},
+    domain::{
+        self, MarkdownPost, Post, PostEdit, PostListPage, PostNumber, PostRefusal, TrashedPost,
+    },
     store,
 };
 use crate::{
@@ -80,6 +82,25 @@ pub async fn get(pool: &PgPool, blog: BlogId, id: Uuid) -> Result<Post, PostErro
     store::of_blog(pool, blog, id)
         .await?
         .ok_or(PostError::NotFound)
+}
+
+pub async fn get_as_markdown(
+    pool: &PgPool,
+    blog: BlogId,
+    id: Uuid,
+) -> Result<MarkdownPost, PostError> {
+    let post = get(pool, blog, id).await?;
+    let document = content::parse(&post.body)
+        .map_err(|e| PostError::Broken(format!("글 {id}의 본문: {e}")))?;
+    let category = match post.category_id {
+        Some(category_id) => store::category_path(pool, blog, category_id).await?,
+        None => None,
+    };
+    Ok(MarkdownPost {
+        markdown: document.markdown(),
+        category,
+        post,
+    })
 }
 
 async fn lock_seen(

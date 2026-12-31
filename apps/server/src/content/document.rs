@@ -2,6 +2,7 @@ use super::{
     from_prosemirror::{ContentError, from_prosemirror},
     html,
     ir::{self, Block},
+    to_markdown::to_markdown,
 };
 use crate::image_file::ImageFile;
 
@@ -33,6 +34,10 @@ impl Document {
             html::render(&self.0, reserved_ids),
             ir::reading_minutes(&self.0),
         )
+    }
+
+    pub fn markdown(&self) -> String {
+        to_markdown(&self.0)
     }
 
     pub fn images(&self) -> Vec<ImageFile> {
