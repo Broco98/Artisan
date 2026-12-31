@@ -37,7 +37,7 @@ use templates::{
     CategoryChoice, CategoryLink, CategoryNavItem, Contents, DateText, Feed, FeedPost, Frame,
     HomePage, HomePost, HomeSections, HomeSectionsPage, LinkPreview, ListLink, NotFoundPage,
     OtherPosts, PostItem, PostLink, PostListPage, PostListView, PostPage, RecentPost, SearchBox,
-    Sitemap, SitemapPage, WritingRecordView,
+    ServerErrorPage, Sitemap, SitemapPage, WritingRecordView,
 };
 
 pub fn router() -> Router<AppState> {
@@ -880,14 +880,10 @@ async fn not_found_page(state: &AppState, blog: BlogId) -> Response {
 }
 
 fn server_error_page() -> Response {
-    (
-        StatusCode::INTERNAL_SERVER_ERROR,
-        Html(concat!(
-            "<!doctype html><html lang=\"ko\"><meta charset=\"utf-8\">",
-            "<title>오류</title><p>서버에서 오류가 났습니다. 잠시 뒤에 다시 열어 주세요.</p></html>"
-        )),
-    )
-        .into_response()
+    match ServerErrorPage.render() {
+        Ok(html) => (StatusCode::INTERNAL_SERVER_ERROR, Html(html)).into_response(),
+        Err(e) => ApiError::internal(format!("템플릿: {e}")).into_response(),
+    }
 }
 
 async fn cover(
