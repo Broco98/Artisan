@@ -154,7 +154,7 @@ test('작업실에서 블로그를 열어 돌아다니다 닫으면 쓰던 글�
   await blogMenu.getByRole('link', { name: /전체 글/ }).click()
   await reader.getByRole('searchbox', { name: '글 검색' }).fill('공개한 본문')
   await page.keyboard.press('Enter')
-  await expect(reader.getByRole('heading', { level: 1 })).toHaveText('전체 글')
+  await expect(reader.getByRole('heading', { level: 1 })).toHaveText('검색 결과')
   await expect(reader.locator('.post-item')).toHaveCount(1)
   expect(new URL(page.url()).pathname).toBe(new URL(workroom).pathname)
 
