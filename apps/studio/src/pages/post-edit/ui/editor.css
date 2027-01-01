@@ -152,8 +152,8 @@
   background: var(--color-hover);
 }
 
-.slash-typed.is-empty::after {
-  content: attr(data-decoration-content);
+[data-slash-waiting] .slash-typed::after {
+  content: attr(data-hint-text);
   pointer-events: none;
   color: var(--color-text-soft);
 }
