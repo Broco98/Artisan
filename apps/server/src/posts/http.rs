@@ -2,7 +2,7 @@ use axum::{
     Router,
     extract::State,
     http::StatusCode,
-    routing::{get, post},
+    routing::{delete, get, post},
 };
 use chrono::{DateTime, NaiveDate, Utc};
 use serde::{Deserialize, Serialize};
@@ -37,6 +37,12 @@ pub fn router() -> Router<AppState> {
         .route("/trash", get(trash))
         .route("/trash/posts/{id}", get(read_trashed))
         .route("/trash/posts/{id}/restore", post(restore))
+}
+
+pub fn owner_only_router() -> Router<AppState> {
+    Router::new()
+        .route("/trash", delete(purge_all))
+        .route("/trash/posts/{id}", delete(purge_one))
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -479,6 +485,7 @@ async fn remove(
 ) -> Result<StatusCode, ApiError> {
     usecases::move_to_trash(
         &state.pool,
+        &state.storage,
         state.clock.as_ref(),
         owner.blog,
         id,
@@ -490,9 +497,14 @@ async fn remove(
 }
 
 async fn trash(State(state): State<AppState>, owner: Owner) -> Result<Json<TrashList>, ApiError> {
-    let posts = usecases::trashed(&state.pool, owner.blog)
-        .await
-        .map_err(api_error)?;
+    let posts = usecases::trashed(
+        &state.pool,
+        &state.storage,
+        state.clock.as_ref(),
+        owner.blog,
+    )
+    .await
+    .map_err(api_error)?;
     Ok(Json(TrashList {
         items: posts.into_iter().map(TrashItem::from).collect(),
     }))
@@ -503,7 +515,7 @@ async fn read_trashed(
     owner: Owner,
     Path(id): Path<Uuid>,
 ) -> Result<Json<TrashedBody>, ApiError> {
-    let document = usecases::read_trashed(&state.pool, owner.blog, id)
+    let document = usecases::read_trashed(&state.pool, state.clock.as_ref(), owner.blog, id)
         .await
         .map_err(api_error)?;
     let (body, _) = document.render(&[]);
@@ -515,10 +527,34 @@ async fn restore(
     owner: Owner,
     Path(id): Path<Uuid>,
 ) -> Result<Json<Post>, ApiError> {
-    let post = usecases::restore(&state.pool, owner.blog, id)
+    let post = usecases::restore(&state.pool, state.clock.as_ref(), owner.blog, id)
         .await
         .map_err(api_error)?;
     Ok(Json(post.into()))
+}
+
+async fn purge_one(
+    State(state): State<AppState>,
+    owner: Owner,
+    Path(id): Path<Uuid>,
+) -> Result<StatusCode, ApiError> {
+    usecases::purge_one(
+        &state.pool,
+        &state.storage,
+        state.clock.as_ref(),
+        owner.blog,
+        id,
+    )
+    .await
+    .map_err(api_error)?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+async fn purge_all(State(state): State<AppState>, owner: Owner) -> Result<StatusCode, ApiError> {
+    usecases::purge_all(&state.pool, &state.storage, owner.blog)
+        .await
+        .map_err(api_error)?;
+    Ok(StatusCode::NO_CONTENT)
 }
 
 async fn publish(

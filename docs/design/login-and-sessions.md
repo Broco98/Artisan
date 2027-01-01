@@ -27,7 +27,7 @@
 
 - 세션 토큰은 무작위 256비트이고, `sessions` 표에는 토큰의 SHA-256만 둔다. DB가 새어도 그 값으로는 세션 쿠키를 만들 수 없다. 토큰이 무작위 256비트라 비밀번호처럼 느린 해시는 필요 없다.
 - 요청의 주인은 `owner/http.rs`의 미들웨어 한 곳(`session_of`)에서만 판정한다(ADR 0021). API는 `require_owner`, 그림 주소는 `identify_owner`가 부르고, 찾은 주인을 요청 확장에 넣는다. `web`의 `Owner` 추출기는 요청 확장에서 읽기만 한다. 가입이나 패스키를 붙일 때 `session_of`만 바꾼다.
-- 주인만 부르는 새 API는 `lib.rs`의 `router`에서 `owner_api`에 더한다. 그 밖에 두면 요청 확장에 주인이 없어 `Owner` 추출기가 늘 401을 낸다. 늘린 세션의 쿠키를 다시 싣는 것도 `require_owner`다. 추출기는 응답을 만질 수 없어서 쿠키는 미들웨어가 싣는다.
+- 주인만 부르는 새 API는 `lib.rs`의 `router`에서 `owner_api`에 더한다. 그 가운데 [주인만 하는 일](../adr/0041-cli-enters-with-an-undivided-key.md)은 `owner_only_api`에 둔다. 지금은 둘의 동작이 같다. 열쇠로 들어오는 길이 생기면 이 묶음에서 막는다. 그 밖에 두면 요청 확장에 주인이 없어 `Owner` 추출기가 늘 401을 낸다. 늘린 세션의 쿠키를 다시 싣는 것도 `require_owner`다. 추출기는 응답을 만질 수 없어서 쿠키는 미들웨어가 싣는다.
 
 ## CSRF
 

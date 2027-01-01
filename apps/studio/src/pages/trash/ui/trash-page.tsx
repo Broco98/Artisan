@@ -6,6 +6,7 @@ import { errorMessage } from '@/shared/lib/error-message'
 import { Button } from '@/shared/ui/button'
 import { StudioBar } from '@/widgets/studio-bar'
 import { trashQuery } from '../api/trash'
+import { EmptyTrash } from './empty-trash'
 import { TrashRow } from './trash-row'
 import './trash.css'
 
@@ -14,13 +15,17 @@ export function TrashPage() {
   const trash = useQuery(trashQuery)
   const [openId, setOpenId] = useState<string | null>(null)
   const heading = useRef<HTMLHeadingElement>(null)
+  const count = trash.data?.items.length ?? 0
   return (
     <>
       <StudioBar />
       <main className="page trash">
-        <h1 ref={heading} tabIndex={-1} className="page-title">
-          {t('trash.title')}
-        </h1>
+        <div className="trash-head">
+          <h1 ref={heading} tabIndex={-1} className="page-title">
+            {t('trash.title')}
+          </h1>
+          {count > 0 && <EmptyTrash count={count} focusOutside={() => heading.current?.focus()} />}
+        </div>
         {trash.isPending ? (
           <p className="trash-lead">{t('common.loading')}</p>
         ) : trash.isLoadingError ? (

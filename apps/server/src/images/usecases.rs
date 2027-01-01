@@ -107,10 +107,8 @@ pub async fn release_before_delete(
     blog: BlogId,
     users: &[ImageUser],
 ) -> sqlx::Result<Released> {
-    let mut used = Vec::new();
-    for &user in users {
-        used.extend(store::delete_uses(&mut *conn, blog, user).await?);
-    }
+    let used = store::delete_uses(&mut *conn, blog, users).await?;
+    store::lock_images(&mut *conn, blog, &used).await?;
     let names = store::delete_unused(&mut *conn, blog, &used).await?;
     Ok(Released {
         blog,

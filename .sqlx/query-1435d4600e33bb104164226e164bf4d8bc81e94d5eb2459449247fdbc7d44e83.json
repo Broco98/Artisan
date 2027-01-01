@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT p.id, p.title, p.body, c.name AS \"category?\", parent.name AS \"parent_category?\",\n                  p.published_on, p.deleted_at AS \"deleted_at!\", p.deleted_by AS \"deleted_by!\"\n           FROM posts p\n           LEFT JOIN categories c ON c.blog_id = p.blog_id AND c.id = p.category_id\n           LEFT JOIN categories parent ON parent.blog_id = p.blog_id AND parent.id = c.parent_id\n           WHERE p.blog_id = $1 AND p.deleted_at IS NOT NULL\n           ORDER BY p.deleted_at DESC, p.id DESC",
+  "query": "SELECT p.id, p.title, p.body, c.name AS \"category?\", parent.name AS \"parent_category?\",\n                  p.published_on, p.deleted_at AS \"deleted_at!\", p.deleted_by AS \"deleted_by!\"\n           FROM posts p\n           LEFT JOIN categories c ON c.blog_id = p.blog_id AND c.id = p.category_id\n           LEFT JOIN categories parent ON parent.blog_id = p.blog_id AND parent.id = c.parent_id\n           WHERE p.blog_id = $1 AND p.deleted_at > $2\n           ORDER BY p.deleted_at DESC, p.id DESC",
   "describe": {
     "columns": [
       {
@@ -94,7 +94,8 @@
     ],
     "parameters": {
       "Left": [
-        "Uuid"
+        "Uuid",
+        "Timestamptz"
       ]
     },
     "nullable": [
@@ -108,5 +109,5 @@
       true
     ]
   },
-  "hash": "db8b20d5dd08011de979787399249ed25e55878ad64e9df3500da6ca0edf7abe"
+  "hash": "1435d4600e33bb104164226e164bf4d8bc81e94d5eb2459449247fdbc7d44e83"
 }

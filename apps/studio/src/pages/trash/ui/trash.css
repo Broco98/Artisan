@@ -1,3 +1,15 @@
+.trash-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.trash-empty-all {
+  margin-right: calc(var(--space-3) * -1);
+  color: var(--color-text-soft);
+}
+
 .trash-lead {
   max-width: 56ch;
   margin-top: var(--space-1);
@@ -186,9 +198,19 @@
   position: sticky;
   z-index: 1;
   bottom: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
   padding: var(--space-2) 0 var(--space-4);
   border-radius: 0 0 var(--radius-large) var(--radius-large);
   background: var(--color-surface);
+}
+
+.trash-doing time {
+  margin-left: auto;
+  color: var(--color-text-soft);
+  font: var(--type-caption);
 }
 
 @media (hover: none) {
