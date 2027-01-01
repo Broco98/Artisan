@@ -68,6 +68,8 @@ export const ko = {
     darkTheme: '다크 모드',
     lightTheme: '라이트 모드',
     logout: '로그아웃',
+    notFound: '페이지를 찾을 수 없어요. 주소가 맞는지 확인해 주세요.',
+    toPosts: '전체 글로',
   },
   reader: {
     lens: '보는 사람',

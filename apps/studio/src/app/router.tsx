@@ -13,6 +13,7 @@ import { SettingsPage } from '@/pages/settings'
 import { SetupPage } from '@/pages/setup'
 import { TrashPage } from '@/pages/trash'
 import { isUnauthorized, type Me } from '@/shared/api'
+import { NotFound } from './layout/not-found'
 import { OwnerLayout } from './layout/owner-layout'
 
 export interface RouterContext {
@@ -143,6 +144,12 @@ export const categoriesRoute = createRoute({
   },
 })
 
+const unknownRoute = createRoute({
+  getParentRoute: () => ownerRoute,
+  path: '$',
+  component: NotFound,
+})
+
 export const postEditRoute = createRoute({
   getParentRoute: () => ownerRoute,
   path: 'posts/$postId',
@@ -167,6 +174,7 @@ const routeTree = rootRoute.addChildren([
     memoryDrawerRoute.addChildren([memoriesRoute, memoryEditRoute]),
     postsRoute,
     postEditRoute,
+    unknownRoute,
     categoriesRoute,
     trashRoute,
   ]),

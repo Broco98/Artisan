@@ -40,6 +40,24 @@ test('왼쪽 메뉴는 보고 있는 목록 하나만 현재 위치로 알린다
   }
 })
 
+test('관리 화면에 없는 주소를 열면 사이드바 안에서 알리고 전체 글로 나갈 수 있다', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 })
+  await logIn(page)
+  for (const address of ['nothing', 'posts/nothing/more', 'login/more']) {
+    await page.goto(`/admin/${address}`)
+    await expect(page.getByRole('alert'), address).toHaveText(ko.admin.notFound)
+    await expect(page.getByRole('complementary', { name: ko.admin.sidebar }), address).toBeVisible()
+    await page.getByRole('main').getByRole('link', { name: ko.admin.toPosts }).click()
+    await expect(page, address).toHaveURL(/\/admin\/posts$/)
+    await expect(page.getByRole('heading', { name: ko.posts.title }), address).toBeVisible()
+  }
+})
+
+test('로그인하지 않고 관리 화면에 없는 주소를 열면 로그인 화면으로 간다', async ({ page }) => {
+  await page.goto('/admin/nothing')
+  await expect(page).toHaveURL(/\/admin\/login$/)
+})
+
 test('관리 화면에서 고른 테마는 다시 열어도 남고 블로그에도 이어진다', async ({ page }) => {
   await page.emulateMedia({ colorScheme: 'light' })
   await logIn(page)

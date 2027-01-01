@@ -7,6 +7,7 @@ import { ApiError } from '@/shared/api'
 import { errorMessage } from '@/shared/lib/error-message'
 import { Button } from '@/shared/ui/button'
 import { EntryPage } from '@/shared/ui/entry-page'
+import { ShellCommand } from '@/shared/ui/shell-command'
 
 export function SetupPage() {
   const { t } = useTranslation()
@@ -37,18 +38,14 @@ export function SetupPage() {
   )
 }
 
-function Command({ children }: { children: string }) {
-  return <code className="block overflow-x-auto rounded-[10px] bg-[var(--color-surface)] px-3 py-2.5 font-(family-name:--font-code) text-[13px]">{children}</code>
-}
-
 function FindLink() {
   const { t } = useTranslation()
   return (
     <div className="flex flex-col gap-3">
       <p className="text-muted-foreground">{t('setup.findLink')}</p>
-      <Command>{t('setup.logsCommand')}</Command>
+      <ShellCommand>{t('setup.logsCommand')}</ShellCommand>
       <p className="text-muted-foreground">{t('setup.expiredLink')}</p>
-      <Command>{t('setup.restartCommand')}</Command>
+      <ShellCommand>{t('setup.restartCommand')}</ShellCommand>
     </div>
   )
 }

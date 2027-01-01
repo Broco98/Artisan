@@ -479,6 +479,10 @@ pub struct NotFoundPage {
 }
 
 #[derive(Template)]
+#[template(path = "server_error.html")]
+pub struct ServerErrorPage;
+
+#[derive(Template)]
 #[template(path = "rss.xml")]
 pub struct Feed {
     pub blog_name: String,

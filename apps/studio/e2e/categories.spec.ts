@@ -119,6 +119,39 @@ for (const late of [false, true]) {
   })
 }
 
+test('카테고리 편집 창의 글 수와 단추는 하위 줄에서도, 자릿수가 달라도 같은 세로선에 놓인다', async ({ page }) => {
+  await logIn(page)
+  const category = (id: string, count: number, parent_id: string | null, children: object[] = []) => ({
+    id,
+    name: id,
+    number: count,
+    count,
+    published: 0,
+    parent_id,
+    created_at: '2026-12-04T10:00:00+09:00',
+    children,
+  })
+  const categories = [
+    category('개발', 128, null, [category('서버', 3, '개발'), category('화면', 12, '개발')]),
+    category('일상', 4, null),
+  ]
+  await page.route('**/api/categories', (route) => route.fulfill({ json: { categories, total: 132, uncategorized: 0 } }))
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: 900 })
+    await page.goto('/admin/posts')
+    if (width === 390) await page.getByRole('button', { name: ko.admin.openSidebar }).click()
+    await page.getByRole('button', { name: ko.categories.edit }).click()
+    const editor = page.getByRole('dialog', { name: ko.categories.edit })
+    const rows = editor.locator('.edit-row')
+    await expect(rows).toHaveCount(4)
+    for (const part of ['.tally', '[data-rename]', '.remove']) {
+      const ends = await rows.locator(part).evaluateAll((found) => found.map((one) => one.getBoundingClientRect().right))
+      expect(ends, `${width} ${part}`).toEqual(Array(4).fill(ends[0]))
+    }
+    await expect(rows.nth(1).getByRole('button')).toHaveCount(3)
+  }
+})
+
 test('새로 고치기 시작하면 앞의 되돌리기는 사라지고, 되돌리기는 늘 마지막에 고친 것을 되돌린다', async ({ page }) => {
   await logIn(page)
   for (const name of ['먼저 고칠 것', '나중에 고칠 것'])

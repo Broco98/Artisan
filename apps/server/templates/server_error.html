@@ -1,0 +1,26 @@
+{% import "icons.html" as icons -%}
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>페이지를 열지 못했어요</title>
+<meta name="robots" content="noindex">
+<link rel="stylesheet" href="{{ crate::reading::http::templates::FONT_STYLESHEET }}">
+<link rel="stylesheet" href="{{ crate::reading::http::templates::stylesheet_href() }}">
+<script src="{{ crate::reading::http::templates::script_href() }}"></script>
+</head>
+<body>
+<div class="main">
+<main id="content" class="page not-found">
+<p class="not-found-code">500</p>
+<h1>페이지를 열지 못했어요</h1>
+<p class="not-found-help">서버에서 오류가 났어요. 잠시 뒤에 다시 열어 주세요.</p>
+<div class="not-found-actions">
+<a class="button main-button" href="/">{% call icons::icon("home", 18) %}{% endcall %}홈으로</a>
+</div>
+</main>
+</div>
+</body>
+</html>
