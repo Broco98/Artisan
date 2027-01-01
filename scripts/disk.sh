@@ -55,17 +55,21 @@ branch_of() {
     git -C "$1" branch --show-current
 }
 
-report() {
+enough_room() {
     free=$(free_gb)
-    echo "남은 용량: ${free}GB"
+    if [ "$free" -lt "$low_gb" ]; then
+        echo "남은 용량이 ${free}GB로 ${low_gb}GB보다 적다. 무엇이 쓰는지 본다: scripts/disk.sh" >&2
+        return 1
+    fi
+}
+
+report() {
+    echo "남은 용량: $(free_gb)GB"
     worktrees | while IFS= read -r path; do
         has_cargo_target "$path" || continue
         printf '%6s  %-8s  %s  %s\n' "$(target_size "$path")" "$(state_of "$path")" "$(basename "$path")" "$(branch_of "$path")"
     done
-    if [ "$free" -lt "$low_gb" ]; then
-        echo "남은 용량이 ${low_gb}GB보다 적다. 먼저 돌린다: scripts/disk.sh clean" >&2
-        exit 1
-    fi
+    enough_room
 }
 
 remove_target() {
@@ -82,6 +86,7 @@ remove_target() {
 
 clean_finished() {
     linked_worktrees | while IFS= read -r path; do
+        has_cargo_target "$path" || continue
         if [ "$(state_of "$path")" = "끝남" ]; then
             remove_target "$path"
         fi
@@ -103,13 +108,17 @@ git -C "$root" fetch origin --quiet 2>/dev/null || true
 
 case ${1:-report} in
 report) report ;;
+ready)
+    clean_finished
+    enough_room
+    ;;
 clean)
     shift
     if [ $# -eq 0 ]; then clean_finished; else clean_named "$@"; fi
     echo "남은 용량: $(free_gb)GB"
     ;;
 *)
-    echo "모르는 명령: $1 (고를 수 있는 것: report, clean, clean <작업 폴더 이름>)" >&2
+    echo "모르는 명령: $1 (고를 수 있는 것: report, ready, clean, clean <작업 폴더 이름>)" >&2
     exit 2
     ;;
 esac

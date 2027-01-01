@@ -16,6 +16,8 @@ scripts/check.sh quick
 scripts/check.sh clippy e2e
 ```
 
+어떤 검사든 시작하기 전에 끝난 작업 폴더의 빌드 결과를 지우고, 남은 디스크가 모자라면 멈춘다([디스크](disk.md)). CI에서는 건너뛴다.
+
 인자가 없으면 모든 검사를 차례로 돌리고, 처음 실패한 검사에서 멈춘다. `quick`은 빠른 묶음(`fmt`, `comments`, `typecheck`, `arch`)이다. 검사 이름을 적으면 그것만 적은 차례대로 돌린다.
 
 | 이름 | 하는 일 | DB |
