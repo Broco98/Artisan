@@ -9,7 +9,7 @@
 | Studio · [PostList](posts.md) | 범위, 검색어, 정렬, 페이지 | 편집본 기준 글 요약과 다음 묶음. 전체 목록과 전역 검색의 조회 조건은 독립적이다. |
 | Studio · [PostEditing](posts.md) | 글 ID, 수정 내용, 발행·비공개·삭제 의사 | 현재 글과 저장 상태. 버전 충돌, 발행 전 저장, 실패 후 복구까지 맡는다. |
 | Studio · [Category](posts.md) | 카테고리 ID와 이름 또는 이동할 부모와 위치 | 두 단계 트리, 경로, 글 수, 이동·삭제 결과. 주소에 쓰는 번호는 유지한다. |
-| Studio · [SeeAsReader](posts.md) | 지금 화면에 맞는 블로그 주소, 또는 저장 전 내용으로 그린 페이지 | 실제 블로그 페이지를 띄운 독자 화면. 뒤집기, 스크롤과 입력 위치 되돌리기, 블로그 링크 따라가기를 맡는다. |
+| Studio · [SeeAsReader](posts.md) | 블로그의 홈을 볼지 지금 글을 볼지, 그 글의 주소 또는 저장 전 내용으로 그린 페이지 | 작업실 위에 덧씌운 실제 블로그 페이지. 열고 닫기, 안에서 옮겨 다니기, 닫은 뒤 쓰던 자리 되돌리기를 맡는다. |
 | Blog · [PostList](public-pages.md) | 블로그, 전체 또는 카테고리 번호, 정렬, 페이지 | 공개 경로와 글 수, 마지막 발행본 요약. 홈과 전체 글이 같은 조회를 쓴다. |
 | Blog · [PostDetail](public-pages.md) | 블로그와 글 번호 | 발행본, 차례, 같은 카테고리의 다른 글, 전체 발행일 기준 이전·다음 글 또는 404 |
 | [Content](content.md) | 한 버전의 본문 JSON, 또는 올린 Markdown | 검증한 문서에서 요약, 검색 텍스트, 그림 참조, HTML과 차례, Markdown을 필요한 만큼 얻는다. Markdown은 지금 본문에 겹쳐 저장할 본문 JSON으로 바꾼다. |
@@ -84,15 +84,16 @@ apps/studio/src/
 │   ├── see-as-reader/
 │   │   ├── model/
 │   │   │   ├── reader.ts
-│   │   │   ├── use-reading.ts
-│   │   │   └── use-follow.ts
+│   │   │   └── use-reading.ts
 │   │   ├── lib/
-│   │   │   ├── reader-place.ts
-│   │   │   └── watch-reader-page.ts
+│   │   │   ├── load-problem.ts
+│   │   │   ├── reader-key.ts
+│   │   │   └── watch-blog-page.ts
 │   │   └── ui/
-│   │       ├── lens-bar.tsx
-│   │       ├── reader-frames.tsx
-│   │       └── reader-note.tsx
+│   │       ├── reader-bar.tsx
+│   │       ├── reader-button.tsx
+│   │       ├── reader-view.tsx
+│   │       └── reader-words.tsx
 │   ├── new-post/ui/new-post.tsx
 │   ├── autosave/
 │   └── image-upload/model/image-uploads.ts
