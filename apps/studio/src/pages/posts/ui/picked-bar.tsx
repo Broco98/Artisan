@@ -61,6 +61,11 @@ export function PickedBar({
     })
   }
 
+  function remove() {
+    if (posts.some((post) => post.state !== 'public')) return void decide.remove(posts)
+    setQuestion({ title: t('trash.publicTitle'), lines: [t('trash.publicHelp')] })
+  }
+
   function nameOf(post: PostSummary) {
     return post.title.trim() || (post.excerpt ? post.excerpt.slice(0, GLIMPSE) + '…' : t('posts.untitled'))
   }
@@ -78,6 +83,9 @@ export function PickedBar({
           {t('posts.decide.hide.button')}
         </Button>
       )}
+      <Button variant="secondary" size="sm" disabled={decide.busy} onClick={remove}>
+        {t('posts.decide.delete.button')}
+      </Button>
       <button className="round" aria-label={t('posts.decide.stop')} disabled={decide.busy} onClick={stop}>
         <X />
       </button>

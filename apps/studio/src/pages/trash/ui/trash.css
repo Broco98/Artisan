@@ -1,0 +1,233 @@
+.trash-lead {
+  max-width: 56ch;
+  margin-top: var(--space-1);
+  color: var(--color-text-soft);
+}
+
+.trash h1:focus {
+  outline: none;
+}
+
+.trash-unread,
+.trash-empty {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-2);
+  color: var(--color-text-soft);
+}
+
+.trash-unread {
+  padding: var(--space-4) 0;
+}
+
+.trash-empty {
+  max-width: 46ch;
+  padding: var(--space-6) 0;
+}
+
+.trash-empty h2 {
+  color: var(--color-text);
+  font: var(--type-heading);
+  letter-spacing: -0.025em;
+}
+
+.trash-empty a {
+  margin-top: var(--space-3);
+  color: var(--color-text);
+}
+
+.trash-rows {
+  margin: var(--space-5) calc(var(--space-4) * -1) 0;
+}
+
+.trash-rows > li {
+  border-radius: var(--radius-large);
+}
+
+.trash-rows > [data-open] {
+  margin-block: var(--space-2);
+  background: var(--color-surface);
+}
+
+.trash-row {
+  position: relative;
+  padding: var(--space-3) calc(var(--space-4) + 140px) var(--space-3) var(--space-4);
+  border-radius: var(--radius-large);
+}
+
+:not([data-open]) > .trash-row:hover {
+  background: var(--color-hover);
+}
+
+.trash-row h2 {
+  display: -webkit-box;
+  overflow: hidden;
+  font: 600 16px/1.5 var(--font-sans);
+  letter-spacing: -0.02em;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 1;
+}
+
+[data-open] > .trash-row h2 {
+  display: block;
+}
+
+.trash-row h2 button {
+  text-align: left;
+}
+
+.trash-row h2 button::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+
+.trash-row h2 button:focus-visible {
+  outline: none;
+}
+
+.trash-row h2 button:focus-visible::after {
+  border-radius: var(--radius-large);
+  outline: 2px solid var(--color-accent);
+  outline-offset: -2px;
+}
+
+.trash-first {
+  margin-top: 2px;
+  overflow: hidden;
+  color: var(--color-text-soft);
+  font-weight: 440;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.trash-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px var(--space-3);
+  margin-top: 2px;
+  color: var(--color-text-soft);
+  font: var(--type-caption);
+  overflow-wrap: anywhere;
+}
+
+.trash-facts time {
+  position: absolute;
+  top: 50%;
+  right: var(--space-4);
+  translate: 0 -50%;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.trash-restore {
+  position: absolute;
+  z-index: 1;
+  top: 50%;
+  right: var(--space-4);
+  translate: 0 -50%;
+}
+
+.trash-restore button {
+  background: var(--color-page);
+  opacity: 0;
+}
+
+.trash-row:is(:hover, :has(:focus-visible)) .trash-restore button {
+  opacity: 1;
+}
+
+:not([data-open]) > .trash-row:is(:hover, :has(:focus-visible)) time {
+  opacity: 0;
+}
+
+.trash-trouble {
+  display: grid;
+  grid-template-columns: 16px fit-content(100%) 1fr;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 0 var(--space-4) var(--space-3);
+  color: var(--color-danger);
+  font: var(--type-caption);
+}
+
+.trash-trouble .lucide {
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
+
+.trash-trouble button {
+  justify-self: start;
+}
+
+.trash-reading {
+  padding: var(--space-2) var(--space-4) 0;
+}
+
+.trash-reading .post-body {
+  max-width: var(--reading);
+  font-size: 16px;
+}
+
+.trash-reading :is([data-copy-code], [data-anchor]) {
+  display: none;
+}
+
+.trash-fate {
+  margin-bottom: var(--space-3);
+  color: var(--color-text-soft);
+  font: var(--type-caption);
+}
+
+.trash-doing {
+  position: sticky;
+  z-index: 1;
+  bottom: 0;
+  padding: var(--space-2) 0 var(--space-4);
+  border-radius: 0 0 var(--radius-large) var(--radius-large);
+  background: var(--color-surface);
+}
+
+@media (hover: none) {
+  .trash-restore {
+    display: none;
+  }
+
+  :not([data-open]) > .trash-row:is(:hover, :has(:focus-visible)) time {
+    opacity: 1;
+  }
+}
+
+@container (max-width: 720px) {
+  .trash-trouble {
+    grid-template-columns: 16px 1fr;
+  }
+
+  .trash-trouble button {
+    grid-column: 2;
+  }
+
+  .trash-row {
+    padding-right: var(--space-4);
+  }
+
+  .trash-row h2 {
+    -webkit-line-clamp: 2;
+  }
+
+  .trash-facts time {
+    position: static;
+    translate: none;
+  }
+
+  .trash-restore {
+    display: none;
+  }
+
+  :not([data-open]) > .trash-row:is(:hover, :has(:focus-visible)) time {
+    opacity: 1;
+  }
+}

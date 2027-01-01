@@ -12,6 +12,7 @@ import { ReaderButton } from '@/features/see-as-reader'
 import type { Post } from '@/shared/api'
 import { errorMessage } from '@/shared/lib/error-message'
 import { formatDate } from '@/shared/lib/format'
+import { AskDialog } from '@/shared/ui/ask-dialog'
 import { Button } from '@/shared/ui/button'
 import { Menu, MenuContent, MenuItem, MenuTrigger } from '@/shared/ui/menu'
 import { useNotice } from '@/shared/ui/notice'
@@ -21,7 +22,6 @@ import { useReaderSight } from '../model/use-reader-sight'
 import { usePostEditing, type Draft } from '../model/use-post-editing'
 import { CategoryPick } from './category-select'
 import { CoverPicker } from './cover-picker'
-import { DeletePost } from './delete-post'
 import './post-edit.css'
 import { PostEditor } from './post-editor'
 import { PublishWindow } from './publish-window'
@@ -93,7 +93,7 @@ function PostForm({ post }: { post: Post }) {
   return <PostFields key={reload.key} initialPost={reload.value} onLoad={reload.load} />
 }
 
-type Window = 'cover' | 'publish' | 'delete'
+type Window = 'cover' | 'publish' | 'public'
 
 function nothingWrittenYet({ title, body }: Post): boolean {
   const blocks = (body as JSONContent).content ?? []
@@ -103,7 +103,7 @@ function nothingWrittenYet({ title, body }: Post): boolean {
 function PostFields({ initialPost, onLoad }: { initialPost: Post; onLoad: (post: Post) => void }) {
   const { t } = useTranslation()
   const editing = usePostEditing(initialPost, onLoad)
-  const { serverPost, autosave, publish, unpublish, remove, categoryId, cover, title } = editing
+  const { serverPost, autosave, publish, unpublish, removing, categoryId, cover, title } = editing
   const { data: me } = useQuery(meQuery)
   const address = serverPost.number && me ? postAddress(me.public_url, serverPost.number) : null
   const [opened, setOpened] = useState<Window | null>(null)
@@ -111,12 +111,11 @@ function PostFields({ initialPost, onLoad }: { initialPost: Post; onLoad: (post:
   const say = useNotice()
   const hasUnsaved = ['pending', 'saving', 'error'].includes(autosave.status)
   const access = accessOf({ ...serverPost, has_changes: serverPost.has_changes || hasUnsaved })
-  const saveFailed = autosave.status === 'error' || autosave.status === 'conflict'
+  const saveFailed = !removing && (autosave.status === 'error' || autosave.status === 'conflict')
   const sight = useReaderSight(editing, access)
   function open(window: Window) {
     publish.reset()
     unpublish.reset()
-    remove.reset()
     setSnapshot(editing.snapshot())
     setOpened(window)
   }
@@ -142,21 +141,26 @@ function PostFields({ initialPost, onLoad }: { initialPost: Post; onLoad: (post:
             className={'saving ' + (saveFailed ? 'failed' : '')}
             title={autosave.status === 'error' ? t('postEdit.save.retryHelp') : undefined}
           >
-            {!saveFailed && editing.status && (autosave.status === 'saved' ? <Check /> : <RefreshCw />)}
+            {!saveFailed && editing.status && (autosave.status === 'saved' && !removing ? <Check /> : <RefreshCw />)}
             <span className="name">{editing.status}</span>
           </span>
           <ReaderButton />
-          <PublishButton access={access} disabled={editing.uploading && access === 'private'} open={() => open('publish')} />
+          <PublishButton
+            access={access}
+            disabled={removing || (editing.uploading && access === 'private')}
+            open={() => open('publish')}
+          />
           <PostMenu
             address={access === 'private' ? null : address}
             hasCover={!!cover}
-            removing={remove.isPending}
+            removing={removing}
             copy={copy}
-            open={open}
+            changeCover={() => open('cover')}
+            remove={() => (serverPost.state === 'public' ? open('public') : editing.startRemove())}
           />
         </div>
       </TopBar>
-      <PostEditor initialContent={initialPost.body} onChange={editing.changeBody} trackUpload={editing.trackUpload}>
+      <PostEditor initialContent={initialPost.body} onChange={editing.changeBody} trackUpload={editing.trackUpload} locked={removing}>
         <h1 className="sr-only">{t('posts.new')}</h1>
         <div className="sheet-head">
           <div className="sheet-facts">
@@ -204,15 +208,12 @@ function PostFields({ initialPost, onLoad }: { initialPost: Post; onLoad: (post:
           close={() => setOpened(null)}
         />
       )}
-      <DeletePost
-        open={opened === 'delete'}
-        state={serverPost.state}
-        uploading={editing.uploading}
-        deleting={remove.isPending}
-        problem={editing.removeProblem}
-        close={() => setOpened(null)}
-        confirm={() => remove.mutate()}
-      />
+      {opened === 'public' && (
+        <AskDialog
+          question={{ title: t('trash.publicTitle'), lines: [t('trash.publicHelp')] }}
+          close={() => setOpened(null)}
+        />
+      )}
       <ConflictDialog
         open={!unpublish.isPending && !!autosave.conflict}
         onOverwrite={() => {
@@ -240,16 +241,18 @@ function PostMenu({
   hasCover,
   removing,
   copy,
-  open,
+  changeCover,
+  remove,
 }: {
   address: string | null
   hasCover: boolean
   removing: boolean
   copy: () => Promise<void>
-  open: (window: Window) => void
+  changeCover: () => void
+  remove: () => void
 }) {
   const { t } = useTranslation()
-  const next = useRef<Window | null>(null)
+  const next = useRef<(() => void) | null>(null)
   return (
     <Menu>
       <MenuTrigger className="round" aria-label={t('postEdit.menu')}>
@@ -258,7 +261,7 @@ function PostMenu({
       <MenuContent
         align="end"
         onCloseAutoFocus={() => {
-          if (next.current) open(next.current)
+          next.current?.()
           next.current = null
         }}
       >
@@ -276,11 +279,11 @@ function PostMenu({
             </MenuItem>
           </>
         )}
-        <MenuItem onSelect={() => (next.current = 'cover')}>
+        <MenuItem onSelect={() => (next.current = changeCover)}>
           <ImagePlus />
           {hasCover ? t('postEdit.cover.change') : t('postEdit.cover.add')}
         </MenuItem>
-        <MenuItem danger disabled={removing} onSelect={() => (next.current = 'delete')}>
+        <MenuItem danger disabled={removing} onSelect={() => (next.current = remove)}>
           <Trash2 />
           {t('postEdit.delete.button')}
         </MenuItem>

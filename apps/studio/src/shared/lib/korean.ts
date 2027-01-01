@@ -11,8 +11,15 @@ export function withSubjectParticle(word: string): string {
   return word + (endsClosed(word) ? '이' : '가')
 }
 
-export function quotedObject(name: string): string {
-  return `‘${name}’${endsClosed(name) ? '을' : '를'}`
+export function quotedObject(name: string, shown: string = name): string {
+  return `‘${shown}’${endsClosed(name) ? '을' : '를'}`
+}
+
+const GLIMPSE = 22
+
+export function quotedObjectInBrief(name: string): string {
+  const letters = [...name]
+  return quotedObject(name, letters.length > GLIMPSE ? letters.slice(0, GLIMPSE - 1).join('') + '…' : name)
 }
 
 export function quotedTopic(name: string): string {

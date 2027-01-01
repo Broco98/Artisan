@@ -12,6 +12,8 @@ import {
 
 export const postsKey = ['posts'] as const
 
+export const trashKey = ['trash'] as const
+
 export interface ListOptions {
   category?: string
   oldest?: boolean
@@ -76,4 +78,8 @@ export const coverPresetsQuery = queryOptions({
 
 export function deletePost(id: string): Promise<void> {
   return api<void>('DELETE', `/api/posts/${encodeURIComponent(id)}`)
+}
+
+export function restorePost(id: string): Promise<Post> {
+  return api<Post>('POST', `/api/trash/posts/${encodeURIComponent(id)}/restore`)
 }

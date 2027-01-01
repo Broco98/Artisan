@@ -1,84 +1,60 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ArchiveRestore } from 'lucide-react'
+import { useQuery } from '@tanstack/react-query'
+import { Link } from '@tanstack/react-router'
+import { useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { categoriesKey } from '@/entities/category'
-import { postsKey } from '@/entities/post'
-import type { TrashItem } from '@/shared/api'
 import { errorMessage } from '@/shared/lib/error-message'
-import { formatDateTime } from '@/shared/lib/format'
-import { quotedObject, withSubjectParticle } from '@/shared/lib/korean'
 import { Button } from '@/shared/ui/button'
-import { useNotice } from '@/shared/ui/notice'
 import { StudioBar } from '@/widgets/studio-bar'
-import { restorePost, trashQuery } from '../api/trash'
+import { trashQuery } from '../api/trash'
+import { TrashRow } from './trash-row'
+import './trash.css'
 
 export function TrashPage() {
   const { t } = useTranslation()
   const trash = useQuery(trashQuery)
+  const [openId, setOpenId] = useState<string | null>(null)
+  const heading = useRef<HTMLHeadingElement>(null)
   return (
     <>
       <StudioBar />
-      <main className="page flex flex-col gap-4">
-        <h1 className="page-title">{t('trash.title')}</h1>
+      <main className="page trash">
+        <h1 ref={heading} tabIndex={-1} className="page-title">
+          {t('trash.title')}
+        </h1>
         {trash.isPending ? (
-          <p className="text-muted-foreground">{t('common.loading')}</p>
+          <p className="trash-lead">{t('common.loading')}</p>
         ) : trash.isLoadingError ? (
-          <div role="alert" className="flex flex-col items-start gap-4 text-muted-foreground">
+          <div role="alert" className="trash-unread">
             <p>{errorMessage(trash.error)}</p>
             <Button variant="outline" onClick={() => trash.refetch()}>
               {t('common.retry')}
             </Button>
           </div>
         ) : trash.data.items.length === 0 ? (
-          <p className="text-muted-foreground">{t('trash.empty')}</p>
+          <div className="trash-empty">
+            <h2>{t('trash.empty')}</h2>
+            <p>{t('trash.emptyHelp')}</p>
+            <Button variant="outline" asChild>
+              <Link to="/posts">{t('trash.toPosts')}</Link>
+            </Button>
+          </div>
         ) : (
-          <ul className="flex flex-col divide-y border-y">
-            {trash.data.items.map((item) => (
-              <Row key={item.id} item={item} />
-            ))}
-          </ul>
+          <>
+            <p className="trash-lead">{t('trash.lead')}</p>
+            <ul className="trash-rows">
+              {trash.data.items.map((item) => (
+                <TrashRow
+                  key={item.id}
+                  item={item}
+                  open={item.id === openId}
+                  flip={() => setOpenId(item.id === openId ? null : item.id)}
+                  focusOutside={() => heading.current?.focus()}
+                />
+              ))}
+            </ul>
+          </>
         )}
       </main>
     </>
-  )
-}
-
-function Row({ item }: { item: TrashItem }) {
-  const { t } = useTranslation()
-  const cache = useQueryClient()
-  const say = useNotice()
-  const title = item.title.trim() || t('posts.untitled')
-  const restore = useMutation({
-    mutationFn: () => restorePost(item.id),
-    onSuccess: () => say(t('trash.restored', { what: quotedObject(title) })),
-    onError: (error) => say(errorMessage(error, { not_found: t('trash.gone') })),
-    onSettled: () =>
-      Promise.all([
-        cache.invalidateQueries({ queryKey: trashQuery.queryKey }),
-        cache.invalidateQueries({ queryKey: postsKey }),
-        cache.invalidateQueries({ queryKey: categoriesKey }),
-      ]),
-  })
-  return (
-    <li className="flex items-center gap-4 py-3">
-      <div className="min-w-0 flex-1">
-        <h2 className="truncate text-base font-[560] tracking-[-0.02em]">
-          {item.title.trim() ? title : <span className="untitled">{title}</span>}
-        </h2>
-        <p className="text-[13px] text-muted-foreground">
-          {t('trash.deleted', { at: formatDateTime(item.deleted_at), who: withSubjectParticle(item.deleted_by) })}
-        </p>
-      </div>
-      <Button
-        variant="outline"
-        size="sm"
-        aria-label={t('trash.restoreOf', { title })}
-        disabled={restore.isPending}
-        onClick={() => restore.mutate()}
-      >
-        <ArchiveRestore />
-        {t('trash.restore')}
-      </Button>
-    </li>
   )
 }

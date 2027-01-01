@@ -1,12 +1,17 @@
 import { queryOptions } from '@tanstack/react-query'
-import { api, type Post, type TrashList } from '@/shared/api'
+import { trashKey } from '@/entities/post'
+import { api, type TrashList, type TrashedBody } from '@/shared/api'
 
 export const trashQuery = queryOptions({
-  queryKey: ['trash'],
+  queryKey: [...trashKey, 'list'],
   queryFn: () => api<TrashList>('GET', '/api/trash'),
   gcTime: 0,
 })
 
-export function restorePost(id: string): Promise<Post> {
-  return api<Post>('POST', `/api/trash/posts/${encodeURIComponent(id)}/restore`)
+export function trashedBodyQuery(id: string) {
+  return queryOptions({
+    queryKey: [...trashKey, 'body', id],
+    queryFn: () => api<TrashedBody>('GET', `/api/trash/posts/${encodeURIComponent(id)}`),
+    gcTime: 0,
+  })
 }

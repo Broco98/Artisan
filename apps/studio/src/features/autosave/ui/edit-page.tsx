@@ -48,20 +48,27 @@ export function useRemoveThenLeave({
   queryKey,
   listKey,
   to,
+  onLeft,
+  onError,
 }: {
   remove: () => Promise<void>
   queryKey: () => QueryKey
   listKey: QueryKey
   to: ListPath
+  onLeft?: () => void
+  onError?: (error: Error) => void
 }) {
   const queryClient = useQueryClient()
   const navigate = useNavigate()
   return useMutation({
+    networkMode: 'always',
     mutationFn: remove,
+    onError,
     onSuccess: async () => {
       queryClient.removeQueries({ queryKey: queryKey() })
       await queryClient.invalidateQueries({ queryKey: listKey })
       await navigate({ to })
+      onLeft?.()
     },
   })
 }

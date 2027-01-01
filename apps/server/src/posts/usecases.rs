@@ -1,3 +1,4 @@
+use serde_json::Value;
 use sqlx::{PgConnection, PgPool};
 use uuid::Uuid;
 
@@ -120,7 +121,11 @@ async fn as_markdown(
 }
 
 fn saved_document(post: &Post) -> Result<Document, PostError> {
-    content::parse(&post.body).map_err(|e| PostError::Broken(format!("글 {}의 본문: {e}", post.id)))
+    stored_document(post.id, &post.body)
+}
+
+fn stored_document(id: Uuid, body: &Value) -> Result<Document, PostError> {
+    content::parse(body).map_err(|e| PostError::Broken(format!("글 {id}의 본문: {e}")))
 }
 
 async fn lock_seen(
@@ -399,6 +404,13 @@ pub async fn move_to_trash(
 
 pub async fn trashed(pool: &PgPool, blog: BlogId) -> Result<Vec<TrashedPost>, PostError> {
     Ok(store::trashed(pool, blog).await?)
+}
+
+pub async fn read_trashed(pool: &PgPool, blog: BlogId, id: Uuid) -> Result<Document, PostError> {
+    let body = store::trashed_body(pool, blog, id)
+        .await?
+        .ok_or(PostError::NotFound)?;
+    stored_document(id, &body)
 }
 
 pub async fn restore(pool: &PgPool, blog: BlogId, id: Uuid) -> Result<Post, PostError> {

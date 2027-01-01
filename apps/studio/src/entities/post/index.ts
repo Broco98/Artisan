@@ -8,6 +8,8 @@ export {
   postsQuery,
   previewPost,
   publishPost,
+  restorePost,
+  trashKey,
   unpublishPost,
   updatePost,
 } from './api/posts'

@@ -26,7 +26,7 @@ export function useReaderSight(editing: ReturnType<typeof usePostEditing>, acces
     retry: false,
   })
   function sight(): PostSight {
-    if (editing.uploading) return 'unavailable'
+    if (editing.uploading || editing.removing) return 'unavailable'
     if (!showsDraft) return { key: `${id} published`, path: address, address }
     if (!preview.data) return 'preparing'
     return { key: `${id} draft ${preview.dataUpdatedAt}`, html: preview.data.page, address }
