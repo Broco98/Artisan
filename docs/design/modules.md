@@ -129,7 +129,7 @@ apps/studio/src/
 
 모르는 주소는 `ownerRoute` 아래의 `$` 길이 받아 사이드바 안에서 전체 글로 나갈 길을 보인다([not-found.tsx](../../apps/studio/src/app/layout/not-found.tsx)). 라우터의 `notFoundComponent`에 맡기면 주소가 없는 `ownerRoute`가 맞지 않아 사이드바 없이 그려진다.
 
-알림은 [notice.tsx](../../apps/studio/src/shared/ui/notice.tsx)의 `useNotice`로 띄운다. 창이 열려 있으면 창 밖은 누를 수 없으므로, 되돌리기가 필요한 창은 `NoticePlace`를 두어 알림을 창 안으로 옮긴다. 되돌릴 수 없는 일은 [ask-dialog.tsx](../../apps/studio/src/shared/ui/ask-dialog.tsx)로 묻는다. 브라우저의 `confirm`은 쓰지 않는다.
+알림은 [notice.tsx](../../apps/studio/src/shared/ui/notice.tsx)의 `useNotice`로 띄운다. 창이 열려 있으면 창 밖은 누를 수 없으므로, 되돌리기가 필요한 창은 `NoticePlace`를 두어 알림을 창 안으로 옮긴다. 되돌릴 수 없는 일은 [ask-dialog.tsx](../../apps/studio/src/shared/ui/ask-dialog.tsx)로 묻는다. 여는 단추를 Radix에 알려 주지 않는 창이라 닫힐 때 초점이 사라지므로, 열 때의 초점을 기억했다가 돌려준다. 브라우저의 `confirm`은 쓰지 않는다.
 
 관리 화면의 홈에서 저절로 채워지는 부분은 [public-pages.md](public-pages.md#관리-화면의-홈)에 있다.
 
@@ -162,7 +162,7 @@ flowchart LR
 
 | 실제 파일 | 책임 |
 | --- | --- |
-| [posts/usecases.rs](../../apps/server/src/posts/usecases.rs) | 주인의 글 조회·검색·저장·발행과 비공개 전환, 휴지통에 넣고 꺼내기를 처리한다. 원본으로 저장하는 길과 Markdown으로 저장하는 길이 `save` 하나를 같이 쓴다. |
+| [posts/usecases.rs](../../apps/server/src/posts/usecases.rs) | 주인의 글 조회·검색·저장·발행과 비공개 전환, 휴지통에 넣기, 꺼내기, 비우기를 처리한다. 원본으로 저장하는 길과 Markdown으로 저장하는 길이 `save` 하나를 같이 쓴다. |
 | [categories/usecases.rs](../../apps/server/src/categories/usecases.rs) | 두 단계 트리를 관리한다. `PATCH /api/categories/{id}/move`로 부모와 순서를 한 번에 바꾼다. 삭제할 때는 `posts::release_category`를 호출한다. |
 | [reading/usecases.rs](../../apps/server/src/reading/usecases.rs) | `/`와 `/posts`는 `all_posts`, 카테고리별 목록은 `category_posts`로 발행본을 읽는다. `post_detail`이 글과 공개 트리, 이어 읽을 글을 모은다. `feed_posts`와 `last_publications`는 RSS 피드와 사이트맵에 쓸 공개 글을 읽는다. 주인 전용 `draft_as_published`는 저장하지 않은 내용으로 같은 결과를 만든다. |
 | [templates](../../apps/server/templates) | `home.html`과 `all_posts.html`은 `post_list.html`을 공유한다. `post.html`은 상세 페이지다. |

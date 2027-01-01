@@ -4,7 +4,8 @@ use sqlx::{PgExecutor, PgPool};
 use uuid::Uuid;
 
 use super::domain::{
-    self, CategoryPath, Post, PostCounts, PostListPage, PostSummary, PublishedText, TrashedPost,
+    self, CategoryPath, Post, PostCounts, PostListPage, PostSummary, PublishedText, TrashDeadline,
+    TrashedPost,
 };
 use crate::{blog_id::BlogId, content::SearchWords};
 
@@ -409,7 +410,11 @@ impl TryFrom<TrashedPostRow> for TrashedPost {
     }
 }
 
-pub async fn trashed(db: impl PgExecutor<'_>, blog: BlogId) -> sqlx::Result<Vec<TrashedPost>> {
+pub async fn trashed(
+    db: impl PgExecutor<'_>,
+    blog: BlogId,
+    deadline: TrashDeadline,
+) -> sqlx::Result<Vec<TrashedPost>> {
     sqlx::query_as!(
         TrashedPostRow,
         r#"SELECT p.id, p.title, p.body, c.name AS "category?", parent.name AS "parent_category?",
@@ -417,9 +422,10 @@ pub async fn trashed(db: impl PgExecutor<'_>, blog: BlogId) -> sqlx::Result<Vec<
            FROM posts p
            LEFT JOIN categories c ON c.blog_id = p.blog_id AND c.id = p.category_id
            LEFT JOIN categories parent ON parent.blog_id = p.blog_id AND parent.id = c.parent_id
-           WHERE p.blog_id = $1 AND p.deleted_at IS NOT NULL
+           WHERE p.blog_id = $1 AND p.deleted_at > $2
            ORDER BY p.deleted_at DESC, p.id DESC"#,
         blog.as_uuid(),
+        deadline.expired_if_deleted_by(),
     )
     .fetch_all(db)
     .await?
@@ -432,11 +438,13 @@ pub async fn trashed_body(
     db: impl PgExecutor<'_>,
     blog: BlogId,
     id: Uuid,
+    deadline: TrashDeadline,
 ) -> sqlx::Result<Option<Value>> {
     sqlx::query_scalar!(
-        "SELECT body FROM posts WHERE blog_id = $1 AND id = $2 AND deleted_at IS NOT NULL",
+        "SELECT body FROM posts WHERE blog_id = $1 AND id = $2 AND deleted_at > $3",
         blog.as_uuid(),
         id,
+        deadline.expired_if_deleted_by(),
     )
     .fetch_optional(db)
     .await
@@ -446,19 +454,75 @@ pub async fn restore(
     db: impl PgExecutor<'_>,
     blog: BlogId,
     id: Uuid,
+    deadline: TrashDeadline,
 ) -> sqlx::Result<Option<Post>> {
     sqlx::query_as!(
         PostRow,
         r#"UPDATE posts SET deleted_at = NULL, deleted_by = NULL
-           WHERE blog_id = $1 AND id = $2 AND deleted_at IS NOT NULL
+           WHERE blog_id = $1 AND id = $2 AND deleted_at > $3
            RETURNING id, state AS "state: PostState", title, body, cover, category_id, version,
                      created_at, updated_at, number, published_on, has_changes"#,
         blog.as_uuid(),
         id,
+        deadline.expired_if_deleted_by(),
     )
     .fetch_optional(db)
     .await
     .map(|row| row.map(Post::from))
+}
+
+pub async fn lock_trashed(
+    db: impl PgExecutor<'_>,
+    blog: BlogId,
+    id: Uuid,
+    deadline: TrashDeadline,
+) -> sqlx::Result<Option<Uuid>> {
+    sqlx::query_scalar!(
+        "SELECT id FROM posts WHERE blog_id = $1 AND id = $2 AND deleted_at > $3 FOR UPDATE",
+        blog.as_uuid(),
+        id,
+        deadline.expired_if_deleted_by(),
+    )
+    .fetch_optional(db)
+    .await
+}
+
+pub async fn lock_all_trashed(db: impl PgExecutor<'_>, blog: BlogId) -> sqlx::Result<Vec<Uuid>> {
+    sqlx::query_scalar!(
+        "SELECT id FROM posts WHERE blog_id = $1 AND deleted_at IS NOT NULL ORDER BY id FOR UPDATE",
+        blog.as_uuid(),
+    )
+    .fetch_all(db)
+    .await
+}
+
+pub async fn lock_expired(
+    db: impl PgExecutor<'_>,
+    blog: BlogId,
+    deadline: TrashDeadline,
+) -> sqlx::Result<Vec<Uuid>> {
+    sqlx::query_scalar!(
+        "SELECT id FROM posts WHERE blog_id = $1 AND deleted_at <= $2 ORDER BY id FOR UPDATE",
+        blog.as_uuid(),
+        deadline.expired_if_deleted_by(),
+    )
+    .fetch_all(db)
+    .await
+}
+
+pub async fn delete_trashed(
+    db: impl PgExecutor<'_>,
+    blog: BlogId,
+    ids: &[Uuid],
+) -> sqlx::Result<()> {
+    sqlx::query!(
+        "DELETE FROM posts WHERE blog_id = $1 AND id = ANY($2) AND deleted_at IS NOT NULL",
+        blog.as_uuid(),
+        ids,
+    )
+    .execute(db)
+    .await?;
+    Ok(())
 }
 
 pub async fn update(

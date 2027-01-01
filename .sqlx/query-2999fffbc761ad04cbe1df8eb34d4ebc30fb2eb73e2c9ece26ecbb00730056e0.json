@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "UPDATE posts SET deleted_at = NULL, deleted_by = NULL\n           WHERE blog_id = $1 AND id = $2 AND deleted_at IS NOT NULL\n           RETURNING id, state AS \"state: PostState\", title, body, cover, category_id, version,\n                     created_at, updated_at, number, published_on, has_changes",
+  "query": "UPDATE posts SET deleted_at = NULL, deleted_by = NULL\n           WHERE blog_id = $1 AND id = $2 AND deleted_at > $3\n           RETURNING id, state AS \"state: PostState\", title, body, cover, category_id, version,\n                     created_at, updated_at, number, published_on, has_changes",
   "describe": {
     "columns": [
       {
@@ -150,7 +150,8 @@
     "parameters": {
       "Left": [
         "Uuid",
-        "Uuid"
+        "Uuid",
+        "Timestamptz"
       ]
     },
     "nullable": [
@@ -168,5 +169,5 @@
       false
     ]
   },
-  "hash": "41e41f2c180c28cf571f63c8fdaacf1f496da061e651acc11cb27d6cfaa86e26"
+  "hash": "2999fffbc761ad04cbe1df8eb34d4ebc30fb2eb73e2c9ece26ecbb00730056e0"
 }

@@ -8,6 +8,14 @@ export const trashQuery = queryOptions({
   gcTime: 0,
 })
 
+export function purgePost(id: string): Promise<void> {
+  return api<void>('DELETE', `/api/trash/posts/${encodeURIComponent(id)}`)
+}
+
+export function emptyTrash(): Promise<void> {
+  return api<void>('DELETE', '/api/trash')
+}
+
 export function trashedBodyQuery(id: string) {
   return queryOptions({
     queryKey: [...trashKey, 'body', id],
