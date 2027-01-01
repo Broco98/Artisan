@@ -63,20 +63,23 @@ impl From<PostRow> for Post {
 pub async fn insert_draft(
     db: impl PgExecutor<'_>,
     blog: BlogId,
-    category: Option<Uuid>,
-    body: &Value,
+    draft: &domain::PostEdit,
+    search_text: &str,
     now: DateTime<Utc>,
 ) -> sqlx::Result<Post> {
     sqlx::query_as!(
         PostRow,
-        r#"INSERT INTO posts (id, blog_id, state, category_id, title, body, version, created_at, updated_at)
-           VALUES ($1, $2, 'draft', $3, '', $4, 1, $5, $5)
+        r#"INSERT INTO posts (id, blog_id, state, category_id, title, body, cover, search_text, version, created_at, updated_at)
+           VALUES ($1, $2, 'draft', $3, $4, $5, $6, $7, 1, $8, $8)
            RETURNING id, state AS "state: PostState", title, body, cover, category_id, version,
                      created_at, updated_at, number, published_on, has_changes"#,
         Uuid::now_v7(),
         blog.as_uuid(),
-        category,
-        body,
+        draft.category_id,
+        draft.title,
+        draft.body,
+        draft.cover,
+        search_text,
         now,
     )
     .fetch_one(db)
@@ -218,6 +221,23 @@ pub async fn category_path(
         category_id,
     )
     .fetch_optional(db)
+    .await
+}
+
+pub async fn categories_at_path(
+    db: impl PgExecutor<'_>,
+    blog: BlogId,
+    path: &str,
+) -> sqlx::Result<Vec<Uuid>> {
+    sqlx::query_scalar!(
+        "SELECT c.id
+         FROM categories c
+         LEFT JOIN categories parent ON parent.blog_id = c.blog_id AND parent.id = c.parent_id
+         WHERE c.blog_id = $1 AND concat_ws('/', parent.name, c.name) = $2",
+        blog.as_uuid(),
+        path,
+    )
+    .fetch_all(db)
     .await
 }
 

@@ -1,6 +1,7 @@
 import { useNavigate, useSearch } from '@tanstack/react-router'
 import { useRef } from 'react'
 import { useTranslation } from 'react-i18next'
+import { hasSlash } from '@/entities/category'
 import type { CategoryTreeNode } from '@/shared/api'
 import { errorMessage } from '@/shared/lib/error-message'
 import { quotedObject } from '@/shared/lib/korean'
@@ -43,6 +44,10 @@ export function useCategoryEdits() {
     return parent ? t('categories.takenInside', { parent: parent.name }) : t('categories.takenAtRoot')
   }
 
+  function problemWithName(name: string, parentId: string | null, except?: string): string | null {
+    return hasSlash(name) ? t('categories.slashInName') : takenWords(name, parentId, except)
+  }
+
   function refusal(id: string, parentId: string | null): string | null {
     const tree = treeNow()
     const node = findIn(tree, id)
@@ -53,7 +58,7 @@ export function useCategoryEdits() {
 
   return {
     ...categories,
-    takenWords,
+    problemWithName,
     refusal,
     async add(name: string, parentId: string | null) {
       const made = categories.create(name, parentId)

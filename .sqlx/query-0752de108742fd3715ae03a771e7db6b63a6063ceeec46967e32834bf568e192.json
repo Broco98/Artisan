@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "INSERT INTO posts (id, blog_id, state, category_id, title, body, version, created_at, updated_at)\n           VALUES ($1, $2, 'draft', $3, '', $4, 1, $5, $5)\n           RETURNING id, state AS \"state: PostState\", title, body, cover, category_id, version,\n                     created_at, updated_at, number, published_on, has_changes",
+  "query": "INSERT INTO posts (id, blog_id, state, category_id, title, body, cover, search_text, version, created_at, updated_at)\n           VALUES ($1, $2, 'draft', $3, $4, $5, $6, $7, 1, $8, $8)\n           RETURNING id, state AS \"state: PostState\", title, body, cover, category_id, version,\n                     created_at, updated_at, number, published_on, has_changes",
   "describe": {
     "columns": [
       {
@@ -152,7 +152,10 @@
         "Uuid",
         "Uuid",
         "Uuid",
+        "Text",
         "Jsonb",
+        "Text",
+        "Text",
         "Timestamptz"
       ]
     },
@@ -171,5 +174,5 @@
       false
     ]
   },
-  "hash": "b93cac6c4232a3c5040a2fcb26a24f7ff7a4891946d6a0ae6cae016ddb89e3dd"
+  "hash": "0752de108742fd3715ae03a771e7db6b63a6063ceeec46967e32834bf568e192"
 }

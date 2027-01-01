@@ -56,6 +56,9 @@ fn api_error(e: CategoryError) -> ApiError {
         CategoryError::Refused(CategoryRefusal::EmptyName) => {
             ApiError::validation("카테고리 이름이 비었다")
         }
+        CategoryError::Refused(CategoryRefusal::SlashInName) => {
+            ApiError::validation("카테고리 이름에는 /를 쓸 수 없다")
+        }
         CategoryError::Refused(CategoryRefusal::NameTaken) => {
             ApiError::validation("같은 상위 카테고리 아래에 같은 이름의 카테고리가 있다")
         }

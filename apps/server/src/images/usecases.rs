@@ -1,10 +1,16 @@
+use std::collections::HashMap;
+
 use sqlx::{PgConnection, PgPool};
 
 use super::{
     domain::{self, Image, ImageRefusal, ImageUser},
     store::{self, Storage},
 };
-use crate::{blog_id::BlogId, clock::Clock, image_file::ImageFile};
+use crate::{
+    blog_id::BlogId,
+    clock::Clock,
+    image_file::{ImageFile, ImageSize},
+};
 
 #[derive(Debug, thiserror::Error)]
 pub enum ImageError {
@@ -71,6 +77,15 @@ pub async fn has_file(
     Ok(store::by_file_name(conn, blog, &file.name())
         .await?
         .is_some())
+}
+
+pub async fn sizes(
+    conn: &mut PgConnection,
+    blog: BlogId,
+    files: &[ImageFile],
+) -> sqlx::Result<HashMap<ImageFile, ImageSize>> {
+    let names: Vec<String> = files.iter().map(ImageFile::name).collect();
+    store::sizes(conn, blog, &names).await
 }
 
 pub async fn record_uses(

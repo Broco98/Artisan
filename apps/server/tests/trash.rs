@@ -120,6 +120,19 @@ async fn 휴지통에_있는_글은_어느_주소로_불러도_없는_글이다(
             "저장",
             글을_저장한다(&h, &owner, &post, json!({ "title": "고친 제목" })).await,
         ),
+        (
+            "Markdown으로 저장",
+            h.put(&format!("{path}/markdown"))
+                .session(&owner)
+                .json(json!({
+                    "title": "고친 제목",
+                    "category": null,
+                    "cover": null,
+                    "version": post["version"],
+                    "markdown": "고친 글",
+                }))
+                .await,
+        ),
         ("발행", 발행한다(&h, &owner, &post).await),
         ("비공개로 바꾸기", 비공개로_바꾼다(&h, &owner, &post).await),
         (

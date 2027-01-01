@@ -11,7 +11,7 @@ use ts_rs::TS;
 use uuid::Uuid;
 
 use super::{
-    domain::{self, PostEdit, PostRefusal},
+    domain::{self, MarkdownEdit, PostEdit, PostRefusal},
     usecases::{self, PostError},
 };
 use crate::{
@@ -27,7 +27,11 @@ pub fn router() -> Router<AppState> {
         .route("/posts/covers", get(covers))
         .route("/posts/numbered/{number}", get(read_by_number))
         .route("/posts/{id}", get(read).put(update).delete(remove))
-        .route("/posts/{id}/markdown", get(read_as_markdown))
+        .route("/posts/markdown", post(create_from_markdown))
+        .route(
+            "/posts/{id}/markdown",
+            get(read_as_markdown).put(update_from_markdown),
+        )
         .route("/posts/{id}/publish", post(publish))
         .route("/posts/{id}/unpublish", post(unpublish))
         .route("/trash", get(trash))
@@ -191,6 +195,23 @@ impl From<domain::MarkdownPost> for MarkdownPost {
     }
 }
 
+#[derive(Debug, Deserialize)]
+struct CreateFromMarkdownRequest {
+    title: String,
+    category: Option<String>,
+    cover: Option<String>,
+    markdown: String,
+}
+
+#[derive(Debug, Deserialize)]
+struct UpdateFromMarkdownRequest {
+    title: String,
+    category: Option<String>,
+    cover: Option<String>,
+    version: i64,
+    markdown: String,
+}
+
 #[derive(Debug, Deserialize, TS)]
 #[ts(export)]
 pub struct UpdatePostRequest {
@@ -249,6 +270,15 @@ fn api_error(e: PostError) -> ApiError {
     match e {
         PostError::NotFound => ApiError::not_found(),
         PostError::Conflict(current) => ApiError::version_conflict(Post::from(*current)),
+        PostError::MarkdownConflict(current) => {
+            ApiError::version_conflict(MarkdownPost::from(*current))
+        }
+        PostError::Refused(PostRefusal::UnknownCategoryPath(path)) => {
+            ApiError::validation(format!("그런 경로의 카테고리가 없다: {path}"))
+        }
+        PostError::Refused(PostRefusal::AmbiguousCategoryPath(path)) => ApiError::validation(
+            format!("경로가 같은 카테고리가 둘 이상이다: {path}. 이름에서 /를 빼면 고를 수 있다"),
+        ),
         PostError::Refused(PostRefusal::CategoryRequired) => {
             ApiError::new(ErrorCode::CategoryRequired, "카테고리를 골라야 발행한다")
         }
@@ -265,7 +295,9 @@ fn api_error(e: PostError) -> ApiError {
             ErrorCode::PostIsPublic,
             "공개 글은 비공개로 바꾼 뒤에 지운다",
         ),
-        PostError::InvalidBody(_) => ApiError::validation(e.to_string()),
+        PostError::InvalidBody(_) | PostError::InvalidMarkdown(_) => {
+            ApiError::validation(e.to_string())
+        }
         PostError::Broken(_) | PostError::Storage(_) => ApiError::internal(e),
     }
 }
@@ -358,6 +390,48 @@ async fn read_as_markdown(
         .await
         .map_err(api_error)?;
     Ok(Json(read.into()))
+}
+
+async fn create_from_markdown(
+    State(state): State<AppState>,
+    owner: Owner,
+    Json(req): Json<CreateFromMarkdownRequest>,
+) -> Result<(StatusCode, Json<MarkdownPost>), ApiError> {
+    let edit = MarkdownEdit {
+        title: req.title,
+        markdown: req.markdown,
+        cover: req.cover,
+        category: req.category,
+    };
+    let made = usecases::create_from_markdown(&state.pool, state.clock.as_ref(), owner.blog, edit)
+        .await
+        .map_err(api_error)?;
+    Ok((StatusCode::CREATED, Json(made.into())))
+}
+
+async fn update_from_markdown(
+    State(state): State<AppState>,
+    owner: Owner,
+    Path(id): Path<Uuid>,
+    Json(req): Json<UpdateFromMarkdownRequest>,
+) -> Result<Json<MarkdownPost>, ApiError> {
+    let edit = MarkdownEdit {
+        title: req.title,
+        markdown: req.markdown,
+        cover: req.cover,
+        category: req.category,
+    };
+    let saved = usecases::update_from_markdown(
+        &state.pool,
+        state.clock.as_ref(),
+        owner.blog,
+        id,
+        req.version,
+        edit,
+    )
+    .await
+    .map_err(api_error)?;
+    Ok(Json(saved.into()))
 }
 
 async fn update(

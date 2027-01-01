@@ -307,30 +307,27 @@ fn inlines(nodes: &[PmNode]) -> Result<Vec<Inline>, ContentError> {
 }
 
 fn inline(node: &PmNode) -> Result<Inline, ContentError> {
-    match node.kind.as_str() {
-        "text" => {
-            let text = node
-                .text
-                .clone()
-                .ok_or_else(|| ContentError::NotADocument("글자 노드에 text가 없다".into()))?;
-            let mut inline = Inline {
-                text,
-                ..Inline::default()
-            };
-            for mark in &node.marks {
-                apply_mark(mark, &mut inline)?;
-            }
-            Ok(inline)
+    let text = match node.kind.as_str() {
+        "text" => node
+            .text
+            .clone()
+            .ok_or_else(|| ContentError::NotADocument("글자 노드에 text가 없다".into()))?,
+        "hardBreak" => "\n".to_owned(),
+        other => {
+            return Err(ContentError::UnsupportedNode {
+                name: other.to_owned(),
+                place: "문단 안",
+            });
         }
-        "hardBreak" => Ok(Inline {
-            text: "\n".into(),
-            ..Inline::default()
-        }),
-        other => Err(ContentError::UnsupportedNode {
-            name: other.to_owned(),
-            place: "문단 안",
-        }),
+    };
+    let mut inline = Inline {
+        text,
+        ..Inline::default()
+    };
+    for mark in &node.marks {
+        apply_mark(mark, &mut inline)?;
     }
+    Ok(inline)
 }
 
 fn apply_mark(mark: &PmMark, inline: &mut Inline) -> Result<(), ContentError> {

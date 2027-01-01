@@ -1,11 +1,16 @@
 mod files;
 
+use std::collections::HashMap;
+
 use chrono::{DateTime, Utc};
 use sqlx::{PgConnection, PgExecutor};
 use uuid::Uuid;
 
 use super::domain::{Image, ImageUser, StoredImage};
-use crate::blog_id::BlogId;
+use crate::{
+    blog_id::BlogId,
+    image_file::{ImageFile, ImageSize},
+};
 
 pub use files::Storage;
 
@@ -187,4 +192,30 @@ pub async fn by_file_name(
     )
     .fetch_optional(db)
     .await
+}
+
+pub async fn sizes(
+    db: impl PgExecutor<'_>,
+    blog: BlogId,
+    file_names: &[String],
+) -> sqlx::Result<HashMap<ImageFile, ImageSize>> {
+    let rows = sqlx::query!(
+        r#"SELECT file_name, width, height FROM images WHERE blog_id = $1 AND file_name = ANY($2)"#,
+        blog.as_uuid(),
+        file_names,
+    )
+    .fetch_all(db)
+    .await?;
+    let decode = |e: std::num::TryFromIntError| sqlx::Error::Decode(Box::new(e));
+    let mut sizes = HashMap::with_capacity(rows.len());
+    for row in rows {
+        if let Some(file) = ImageFile::parse(&row.file_name) {
+            let size = ImageSize {
+                width: u32::try_from(row.width).map_err(decode)?,
+                height: u32::try_from(row.height).map_err(decode)?,
+            };
+            sizes.insert(file, size);
+        }
+    }
+    Ok(sizes)
 }

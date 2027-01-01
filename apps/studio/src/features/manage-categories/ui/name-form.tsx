@@ -23,7 +23,7 @@ export function NameForm({
   className,
   field,
   buttons = false,
-  taken,
+  problemWith,
   save,
   close,
 }: {
@@ -32,7 +32,7 @@ export function NameForm({
   className: string
   field?: RefObject<HTMLInputElement | null>
   buttons?: boolean
-  taken: (name: string) => string | null
+  problemWith: (name: string) => string | null
   save: (name: string) => void
   close: (returnFocus: boolean) => void
 }) {
@@ -57,7 +57,7 @@ export function NameForm({
   function submit() {
     const name = cleanName(input.current?.value ?? '')
     if (!name || name === initial) return leave(true)
-    const wrong = taken(name)
+    const wrong = problemWith(name)
     setProblem(wrong)
     if (wrong) return
     if (initial) leave(true)
@@ -70,7 +70,7 @@ export function NameForm({
     const name = cleanName(input.current?.value ?? '')
     settled.current = true
     afterPress(() => {
-      const wrong = name && name !== initial ? taken(name) : null
+      const wrong = name && name !== initial ? problemWith(name) : null
       if (wrong) say(t('categories.notSaved', { name, why: wrong }))
       else if (name && name !== initial) save(name)
       close(false)

@@ -1,7 +1,11 @@
 mod line;
+mod writer;
 
-use super::ir::{self, Block, Code, HeadingLevel, Image, List, ListKind, Parent, Table, TableCell};
+use super::ir::{
+    self, Block, Code, HeadingLevel, Image, Inline, List, ListKind, Parent, Table, TableCell,
+};
 use line::{Place, escaped_code_language, longest_backtick_run, write_line};
+use writer::Writer;
 
 const LARGEST_LIST_NUMBER: i64 = 999_999_999;
 const BETWEEN_BLOCKS: &str = "\n\n";
@@ -9,112 +13,114 @@ const BETWEEN_COMPACT_ITEMS: &str = "\n";
 const SHORTEST_FENCE: usize = 3;
 
 pub fn to_markdown(blocks: &[Block]) -> String {
-    let mut markdown = joined_blocks(blocks, BETWEEN_BLOCKS);
+    let mut out = Writer::default();
+    write_blocks(&mut out, blocks, BETWEEN_BLOCKS);
+    let mut markdown = out.finish();
     if !markdown.is_empty() {
         markdown.push('\n');
     }
     markdown
 }
 
-fn joined_blocks(blocks: &[Block], between: &str) -> String {
-    let mut parts = Vec::with_capacity(blocks.len());
+fn write_joined<T>(
+    out: &mut Writer,
+    parts: impl IntoIterator<Item = T>,
+    between: &str,
+    mut write: impl FnMut(&mut Writer, T),
+) {
+    for (i, part) in parts.into_iter().enumerate() {
+        if i > 0 {
+            out.push(between);
+        }
+        write(out, part);
+    }
+}
+
+fn write_blocks(out: &mut Writer, blocks: &[Block], between: &str) {
     let mut previous_marker = None;
-    for b in blocks {
+    write_joined(out, blocks, between, |out, b| {
         let marker = match b {
             Block::List(l) => ListMarker::apart_from(previous_marker, l),
             _ => None,
         };
-        parts.push(match (b, marker) {
-            (Block::List(l), Some(marker)) => marked_list(l, marker),
-            _ => block(b),
-        });
+        match (b, marker) {
+            (Block::List(l), Some(marker)) => write_marked_list(out, l, marker),
+            _ => write_block(out, b),
+        }
         previous_marker = marker;
-    }
-    parts.join(between)
+    });
 }
 
-fn block(block: &Block) -> String {
+fn write_block(out: &mut Writer, block: &Block) {
     match block {
-        Block::Paragraph(text) => paragraph(text),
-        Block::Heading(level, text) => heading(*level, text),
-        Block::List(l) => tagged_list(l),
-        Block::Quote(p) => quote(p),
-        Block::Callout(p) => tagged("callout", &parent(p, BETWEEN_BLOCKS)),
-        Block::Nested(p) => format!(
-            "{}{BETWEEN_BLOCKS}{}",
-            paragraph(&p.text),
-            tagged("nested", &joined_blocks(&p.children, BETWEEN_BLOCKS))
-        ),
-        Block::Code(c) => code(c),
-        Block::Divider => "---".to_owned(),
-        Block::Table(t) => table(t),
-        Block::Image(i) => image(i),
+        Block::Paragraph(text) => write_paragraph(out, text),
+        Block::Heading(level, text) => write_heading(out, *level, text),
+        Block::List(l) => write_tagged_list(out, l),
+        Block::Quote(p) => {
+            out.push("> ");
+            out.indented("> ", |out| write_parent(out, p, BETWEEN_BLOCKS));
+        }
+        Block::Callout(p) => write_tagged(out, "callout", |out| {
+            write_parent(out, p, BETWEEN_BLOCKS);
+        }),
+        Block::Nested(p) => {
+            write_paragraph(out, &p.text);
+            out.push(BETWEEN_BLOCKS);
+            write_tagged(out, "nested", |out| {
+                write_blocks(out, &p.children, BETWEEN_BLOCKS);
+            });
+        }
+        Block::Code(c) => write_code(out, c),
+        Block::Divider => out.push("---"),
+        Block::Table(t) if fits_pipes(t) => write_piped_table(out, t),
+        Block::Table(t) => write_tagged_table(out, t),
+        Block::Image(i) => write_image(out, i),
     }
 }
 
-fn tagged(name: &str, inside: &str) -> String {
-    tagged_with(&format!("<{name}>"), name, inside)
+fn write_tagged(out: &mut Writer, name: &str, inside: impl FnOnce(&mut Writer)) {
+    write_tagged_with(out, &format!("<{name}>"), name, inside);
 }
 
-fn tagged_with(open: &str, name: &str, inside: &str) -> String {
-    if inside.is_empty() {
-        format!("{open}{BETWEEN_BLOCKS}</{name}>")
-    } else {
-        format!("{open}{BETWEEN_BLOCKS}{inside}{BETWEEN_BLOCKS}</{name}>")
+fn write_tagged_with(out: &mut Writer, open: &str, name: &str, inside: impl FnOnce(&mut Writer)) {
+    out.push(open);
+    out.push(BETWEEN_BLOCKS);
+    let before_inside = out.len();
+    inside(out);
+    if out.len() > before_inside {
+        out.push(BETWEEN_BLOCKS);
     }
+    out.push(&format!("</{name}>"));
 }
 
-fn paragraph(text: &[ir::Inline]) -> String {
-    paragraph_in(Place::Paragraph, text)
+fn write_paragraph(out: &mut Writer, text: &[Inline]) {
+    write_paragraph_in(out, Place::Paragraph, text);
 }
 
-fn paragraph_in(place: Place, text: &[ir::Inline]) -> String {
+fn write_paragraph_in(out: &mut Writer, place: Place, text: &[Inline]) {
     let line = write_line(text, place);
-    if line.is_empty() {
-        "<empty />".to_owned()
-    } else {
-        line
+    out.push(if line.is_empty() { "<empty />" } else { &line });
+}
+
+fn write_parent(out: &mut Writer, parent: &Parent, between: &str) {
+    write_paragraph(out, &parent.text);
+    if !parent.children.is_empty() {
+        out.push(between);
+        write_blocks(out, &parent.children, between);
     }
 }
 
-fn parent(parent: &Parent, between: &str) -> String {
-    let first = paragraph(&parent.text);
-    if parent.children.is_empty() {
-        first
-    } else {
-        format!(
-            "{first}{between}{}",
-            joined_blocks(&parent.children, between)
-        )
-    }
-}
-
-fn heading(level: HeadingLevel, text: &[ir::Inline]) -> String {
-    let marker = match level {
+fn write_heading(out: &mut Writer, level: HeadingLevel, text: &[Inline]) {
+    out.push(match level {
         HeadingLevel::One => "#",
         HeadingLevel::Two => "##",
         HeadingLevel::Three => "###",
-    };
+    });
     let line = write_line(text, Place::Heading);
-    if line.is_empty() {
-        marker.to_owned()
-    } else {
-        format!("{marker} {line}")
+    if !line.is_empty() {
+        out.push(" ");
+        out.push(&line);
     }
-}
-
-fn quote(quoted: &Parent) -> String {
-    parent(quoted, BETWEEN_BLOCKS)
-        .split('\n')
-        .map(|line| {
-            if line.is_empty() {
-                ">".to_owned()
-            } else {
-                format!("> {line}")
-            }
-        })
-        .collect::<Vec<_>>()
-        .join("\n")
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -187,67 +193,46 @@ fn is_compact_nested_list(block: &Block) -> bool {
     }
 }
 
-fn marked_list(list: &List, marker: ListMarker) -> String {
+fn write_marked_list(out: &mut Writer, list: &List, marker: ListMarker) {
     let between = if is_compact(list) {
         BETWEEN_COMPACT_ITEMS
     } else {
         BETWEEN_BLOCKS
     };
-    list.items
-        .iter()
-        .zip(first_number(list)..)
-        .map(|(item, number)| hanging(&marker.before_item(number), &parent(item, between)))
-        .collect::<Vec<_>>()
-        .join(between)
+    let items = list.items.iter().zip(first_number(list)..);
+    write_joined(out, items, between, |out, (item, number)| {
+        let marker = marker.before_item(number);
+        out.push(&marker);
+        out.indented(&" ".repeat(marker.len()), |out| {
+            write_parent(out, item, between);
+        });
+    });
 }
 
-fn hanging(marker: &str, body: &str) -> String {
-    let indent = " ".repeat(marker.len());
-    let mut out = marker.to_owned();
-    for (i, line) in body.split('\n').enumerate() {
-        if i > 0 {
-            out.push('\n');
-            if !line.is_empty() {
-                out.push_str(&indent);
-            }
-        }
-        out.push_str(line);
-    }
-    out
+fn write_tagged_list(out: &mut Writer, list: &List) {
+    let (open, name) = match list.kind {
+        ListKind::Bulleted => ("<ul>".to_owned(), "ul"),
+        ListKind::Numbered { start } => (format!("<ol start=\"{start}\">"), "ol"),
+    };
+    write_tagged_with(out, &open, name, |out| {
+        write_joined(out, &list.items, BETWEEN_BLOCKS, |out, item| {
+            write_tagged(out, "li", |out| write_parent(out, item, BETWEEN_BLOCKS));
+        });
+    });
 }
 
-fn tagged_list(list: &List) -> String {
-    let items = list
-        .items
-        .iter()
-        .map(|item| tagged("li", &parent(item, BETWEEN_BLOCKS)))
-        .collect::<Vec<_>>()
-        .join(BETWEEN_BLOCKS);
-    match list.kind {
-        ListKind::Bulleted => tagged("ul", &items),
-        ListKind::Numbered { start } => {
-            tagged_with(&format!("<ol start=\"{start}\">"), "ol", &items)
-        }
-    }
-}
-
-fn code(code: &Code) -> String {
+fn write_code(out: &mut Writer, code: &Code) {
     let fence = "`".repeat((longest_backtick_run(&code.text) + 1).max(SHORTEST_FENCE));
-    let language = code
-        .language
-        .as_deref()
-        .map(escaped_code_language)
-        .unwrap_or_default();
-    let line_end = if code.text.is_empty() { "" } else { "\n" };
-    format!("{fence}{language}\n{}{line_end}{fence}", code.text)
-}
-
-fn table(table: &Table) -> String {
-    if fits_pipes(table) {
-        piped_table(table)
-    } else {
-        tagged_table(table)
+    out.push(&fence);
+    if let Some(language) = &code.language {
+        out.push(&escaped_code_language(language));
     }
+    out.push("\n");
+    if !code.text.is_empty() {
+        out.push(&code.text);
+        out.push("\n");
+    }
+    out.push(&fence);
 }
 
 fn fits_pipes(table: &Table) -> bool {
@@ -265,58 +250,54 @@ fn fits_pipes(table: &Table) -> bool {
             .all(|cell| cell.paragraphs.len() == 1)
 }
 
-fn piped_table(table: &Table) -> String {
-    let mut lines: Vec<String> = table.rows.iter().map(|row| piped_row(row)).collect();
-    let columns = table.rows.first().map_or(0, Vec::len);
-    lines.insert(1, format!("|{}", " --- |".repeat(columns)));
-    lines.join("\n")
-}
-
-fn piped_row(cells: &[TableCell]) -> String {
-    let mut row = "|".to_owned();
-    for text in cells.iter().flat_map(|cell| &cell.paragraphs) {
-        row.push(' ');
-        row.push_str(&write_line(text, Place::PipedCell));
-        row.push_str(" |");
+fn write_piped_table(out: &mut Writer, table: &Table) {
+    for (i, row) in table.rows.iter().enumerate() {
+        if i > 0 {
+            out.push("\n");
+        }
+        write_piped_row(out, row);
+        if i == 0 {
+            out.push("\n|");
+            out.push(&" --- |".repeat(row.len()));
+        }
     }
-    row
 }
 
-fn tagged_table(table: &Table) -> String {
-    let rows = table
-        .rows
-        .iter()
-        .map(|row| {
-            let cells = row
-                .iter()
-                .map(tagged_cell)
-                .collect::<Vec<_>>()
-                .join(BETWEEN_BLOCKS);
-            tagged("tr", &cells)
-        })
-        .collect::<Vec<_>>()
-        .join(BETWEEN_BLOCKS);
-    tagged("table", &rows)
+fn write_piped_row(out: &mut Writer, cells: &[TableCell]) {
+    out.push("|");
+    for text in cells.iter().flat_map(|cell| &cell.paragraphs) {
+        out.push(" ");
+        out.push(&write_line(text, Place::PipedCell));
+        out.push(" |");
+    }
 }
 
-fn tagged_cell(cell: &TableCell) -> String {
-    let paragraphs = cell
-        .paragraphs
-        .iter()
-        .map(|text| paragraph_in(Place::TaggedCell, text))
-        .collect::<Vec<_>>()
-        .join(BETWEEN_BLOCKS);
-    tagged(if cell.header { "th" } else { "td" }, &paragraphs)
+fn write_tagged_table(out: &mut Writer, table: &Table) {
+    write_tagged(out, "table", |out| {
+        write_joined(out, &table.rows, BETWEEN_BLOCKS, |out, row| {
+            write_tagged(out, "tr", |out| {
+                write_joined(out, row, BETWEEN_BLOCKS, write_tagged_cell);
+            });
+        });
+    });
 }
 
-fn image(image: &Image) -> String {
-    let caption = ir::Inline {
+fn write_tagged_cell(out: &mut Writer, cell: &TableCell) {
+    write_tagged(out, if cell.header { "th" } else { "td" }, |out| {
+        write_joined(out, &cell.paragraphs, BETWEEN_BLOCKS, |out, text| {
+            write_paragraph_in(out, Place::TaggedCell, text);
+        });
+    });
+}
+
+fn write_image(out: &mut Writer, image: &Image) {
+    let caption = Inline {
         text: image.caption.clone(),
-        ..ir::Inline::default()
+        ..Inline::default()
     };
-    format!(
-        "![{}]({})",
-        write_line(&[caption], Place::Caption),
-        image.file.url()
-    )
+    out.push("![");
+    out.push(&write_line(&[caption], Place::Caption));
+    out.push("](");
+    out.push(&image.file.url());
+    out.push(")");
 }

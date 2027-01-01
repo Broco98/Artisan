@@ -22,6 +22,7 @@ export interface PickerCreation {
   searchLabel: string
   saveLabel: string
   labelOf: (name: string) => string
+  problemWith: (name: string) => string | null
   save: (name: string) => Promise<void>
 }
 
@@ -68,15 +69,17 @@ export function Picker({
     setProblem(null)
   }
 
-  async function create({ save }: PickerCreation) {
+  async function create({ problemWith, save }: PickerCreation) {
     if (!newName) {
       setNaming(true)
       command.current?.querySelector('input')?.focus()
       return
     }
     if (saving) return
+    const wrong = problemWith(newName)
+    setProblem(wrong)
+    if (wrong) return
     setSaving(true)
-    setProblem(null)
     try {
       await save(newName)
       show(false)

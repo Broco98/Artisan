@@ -21,7 +21,7 @@ type Naming = { id: string } | { under: string | null }
 export function CategoryWindow({ close }: { close: () => void }) {
   const { t } = useTranslation()
   const edits = useCategoryEdits()
-  const { query, roots, takenWords, treeNow } = edits
+  const { query, roots, problemWithName, treeNow } = edits
   const [loaded, setLoaded] = useState(false)
   const [folded, setFolded] = useState<ReadonlySet<string>>(new Set())
   const [naming, setNaming] = useState<Naming | null>(null)
@@ -112,7 +112,7 @@ export function CategoryWindow({ close }: { close: () => void }) {
             buttons
             initial={name}
             label={t('categories.name')}
-            taken={(typed) => takenWords(typed, node.parent_id, id)}
+            problemWith={(typed) => problemWithName(typed, node.parent_id, id)}
             save={(typed) => void edits.rename(node, typed)}
             close={(back) => stopNaming(back ? `[data-rename="${id}"]` : null)}
           />
@@ -199,7 +199,7 @@ export function CategoryWindow({ close }: { close: () => void }) {
                           className="edit-form"
                           buttons
                           label={t('categories.childName')}
-                          taken={(name) => takenWords(name, root.id)}
+                          problemWith={(name) => problemWithName(name, root.id)}
                           save={(name) => void edits.add(name, root.id)}
                           close={(back) => stopNaming(back ? `[data-add="${root.id}"]` : null)}
                         />
@@ -219,7 +219,7 @@ export function CategoryWindow({ close }: { close: () => void }) {
             buttons
             field={newName}
             label={t('categories.newLabel')}
-            taken={(name) => takenWords(name, null)}
+            problemWith={(name) => problemWithName(name, null)}
             save={async (name) => {
               await edits.add(name, null)
               requestAnimationFrame(() => list.current?.lastElementChild?.scrollIntoView({ block: 'nearest' }))
