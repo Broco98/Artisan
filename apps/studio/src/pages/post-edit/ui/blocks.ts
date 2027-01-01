@@ -1,5 +1,5 @@
 import type { ChainedCommands, CommandProps, Editor } from '@tiptap/core'
-import { NodeSelection, Selection, TextSelection, type Transaction } from '@tiptap/pm/state'
+import { NodeSelection, Selection, TextSelection, type EditorState, type Transaction } from '@tiptap/pm/state'
 import {
   Heading1,
   Heading2,
@@ -28,6 +28,7 @@ import {
   type PlacedBlock,
 } from '../lib/block-tree'
 import { kindOf, turnBlocks, type TextBlockId } from '../lib/change-blocks'
+import { keysTyping } from '../lib/hangul-keys'
 
 type BlockId = keyof typeof ko.postEdit.blocks
 type BlockGroupId = keyof typeof ko.postEdit.blockGroups
@@ -127,23 +128,23 @@ export function turnInto(editor: Editor, id: TextBlockId) {
   editor.view.focus()
 }
 
-function withoutSpacesLowercased(text: string): string {
-  return text.replace(/\s+/g, '').toLowerCase()
+function asTyped(text: string): string {
+  return keysTyping(text.replace(/\s+/g, '').toLowerCase())
 }
 
 export function blocksNamed(query: string): Block[] {
   if (/^\s/.test(query)) return []
-  const typed = withoutSpacesLowercased(query)
+  const typed = asTyped(query)
   return BLOCKS.filter((block) =>
     [
       i18n.t(`postEdit.blocks.${block.id}`),
       ...i18n.t(`postEdit.blockAliases.${block.id}`).split(' '),
       ...block.englishAliases,
-    ].some((name) => name !== '' && withoutSpacesLowercased(name).includes(typed)),
+    ].some((name) => name !== '' && asTyped(name).includes(typed)),
   )
 }
 
-export function canInsertHere({ state }: Editor, { id }: Block): boolean {
+export function canInsertHere(state: EditorState, { id }: Block): boolean {
   const { $from } = state.selection
   const here = placedAround($from)
   if (!here || firstLineIn(here).node !== $from.parent) return false
