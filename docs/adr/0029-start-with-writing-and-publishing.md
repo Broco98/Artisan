@@ -4,7 +4,7 @@ status: accepted
 
 # 첫 버전은 내 글을 쓰고 블로그에 발행하는 흐름에 집중한다
 
-> 제품의 대상과 첫 버전 뒤의 범위는 [ADR 0038](0038-artisan-is-a-solo-creators-workroom.md)에서 정했다. 첫 버전의 범위는 그대로다.
+> 제품의 대상과 첫 버전 뒤의 범위는 [ADR 0038](0038-artisan-is-a-solo-creators-workroom.md)에서 정했다. 첫 버전의 범위는 그대로다. 주인이 시작하는 화면은 [ADR 0046](0046-workroom-and-blog-are-separate-places.md)에서 전체 글이 아니라 작업실 홈으로 바뀌었다.
 
 [ADR 0013](0013-artisan-becomes-a-blog.md)의 개인 블로그 방향을 유지하고 첫 버전의 범위를 바꾼다. 영감 카드를 먼저 모으는 절차는 뒤로 미룬다. 공부하거나 작업하면서 쓴 글은 그 상태로도 가치가 있다. 공개할 글을 미리 정할 필요가 없다.
 
