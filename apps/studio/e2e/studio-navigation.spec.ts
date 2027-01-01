@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import { ko } from '../src/shared/i18n/ko.ts'
 import { E2E } from './env.ts'
-import { turnToMine, turnToReader } from './studio.ts'
+import { backToWorkroom, seeAsReader } from './studio.ts'
 
 async function logIn(page: Page) {
   await page.setViewportSize({ width: 1380, height: 900 })
@@ -29,8 +29,8 @@ test('검색을 취소하면 제목의 선택 영역을, 독자 화면에서 돌
   await body.click()
   await page.keyboard.type('AB')
   await page.keyboard.press('ArrowLeft')
-  await expect((await turnToReader(page)).locator('article')).toContainText('AB')
-  await turnToMine(page)
+  await expect((await seeAsReader(page)).locator('article')).toContainText('AB')
+  await backToWorkroom(page)
   await expect(body).toBeFocused()
   await page.keyboard.type('X')
   await expect(body).toHaveText('AXB')

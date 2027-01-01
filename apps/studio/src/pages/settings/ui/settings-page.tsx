@@ -35,7 +35,7 @@ export function SettingsPage() {
 
   return (
     <>
-      <StudioBar forReader={false} />
+      <StudioBar />
       <main className="page flex flex-col gap-6">
         <h1 className="page-title">{t('settings.title')}</h1>
 

@@ -6,5 +6,6 @@ export interface MenuProps {
   flip: () => void
   openSearch: () => void
   editCategories: () => void
+  seeBlog: () => void
   logOut: () => void
 }

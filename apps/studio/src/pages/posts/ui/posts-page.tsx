@@ -5,7 +5,6 @@ import { useLayoutEffect, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { categoriesQuery, flattenCategories } from '@/entities/category'
 import { PostAccess, accessOf, postsQuery } from '@/entities/post'
-import { ReaderNote, useReaderView } from '@/features/see-as-reader'
 import type { PostSummary } from '@/shared/api'
 import { errorMessage } from '@/shared/lib/error-message'
 import { formatListDate } from '@/shared/lib/format'
@@ -44,10 +43,6 @@ export function PostsPage() {
   const selected = rows.find((item) => item.category.id === category)?.category
   const parent = rows.find((item) => item.category.id === selected?.parent_id)?.category
   const name = category === 'none' ? t('postEdit.category.none') : (selected?.name ?? t('posts.title'))
-  const hiddenFromReaders = category === 'none' || selected?.published === 0
-  const readerList = selected && !hiddenFromReaders ? `/categories/${selected.number}` : '/posts'
-  const readerPath = `${readerList}?view=${grid ? 'card' : 'list'}${oldest ? '&sort=old' : ''}`
-  useReaderView(tree.isPending ? 'preparing' : { key: readerPath, path: readerPath })
   const list = useInfiniteQuery(postsQuery({ category, oldest, show }))
   const posts = list.data?.pages.flatMap((page) => page.posts) ?? []
   const { public_total = 0, private_total = 0 } = list.data?.pages[0] ?? {}
@@ -61,7 +56,7 @@ export function PostsPage() {
     showsCategory
       ? (rows.find((item) => item.category.id === post.category_id)?.category.name ?? t('postEdit.category.none'))
       : undefined
-  useRememberedScroll(JSON.stringify(search), !list.isPending)
+  useRememberedScroll(JSON.stringify({ category, show, grid, oldest }), !list.isPending)
   const pickBox = (post: PostSummary) => (
     <label className="pick-post">
       <input
@@ -173,11 +168,6 @@ export function PostsPage() {
           </ul>
         )}
         <LoadOnScroll pages={list} />
-        {hiddenFromReaders && (
-          <ReaderNote>
-            <p>{t(category === 'none' ? 'reader.uncategorized' : 'reader.emptyCategory', { name })}</p>
-          </ReaderNote>
-        )}
         {picked.length > 0 && <PickedBar posts={picked} decide={decide} stop={picking.stop} />}
       </main>
     </>

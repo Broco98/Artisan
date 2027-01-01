@@ -25,12 +25,6 @@
     },
   }
 
-  const studio = {
-    beforePaint() {
-      if (window.frameElement?.dataset.reader === 'whole') root.dataset.studio = 'whole'
-    },
-  }
-
   const THEME_MEMORY = 'artisan-theme'
   const darkDevice = window.matchMedia('(prefers-color-scheme: dark)')
 
@@ -521,7 +515,7 @@
     },
   }
 
-  const features = [scripting, studio, theme, drawer, topics, sidebar, postView, postList, writingRecord, copying, readingBar, contents]
+  const features = [scripting, theme, drawer, topics, sidebar, postView, postList, writingRecord, copying, readingBar, contents]
 
   for (const feature of features) feature.beforePaint?.()
 

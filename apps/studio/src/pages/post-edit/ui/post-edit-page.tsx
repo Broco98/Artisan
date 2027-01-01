@@ -8,7 +8,7 @@ import { categoriesQuery, categoryTrail } from '@/entities/category'
 import { meQuery } from '@/entities/owner'
 import { PostAccess, accessOf, postAddress, postQuery, type Access } from '@/entities/post'
 import { ConflictDialog, useReload } from '@/features/autosave'
-import { LensBar } from '@/features/see-as-reader'
+import { ReaderButton } from '@/features/see-as-reader'
 import type { Post } from '@/shared/api'
 import { errorMessage } from '@/shared/lib/error-message'
 import { formatDate } from '@/shared/lib/format'
@@ -62,7 +62,7 @@ export function PostEditPage() {
       </>
     )
   }
-  if (!post.isFetchedAfterMount || !post.data) return <LensBar small />
+  if (!post.isFetchedAfterMount || !post.data) return <TopBar always>{null}</TopBar>
   return <PostForm key={post.data.id} post={post.data} />
 }
 
@@ -133,25 +133,33 @@ function PostFields({ initialPost, onLoad }: { initialPost: Post; onLoad: (post:
   }
   return (
     <>
-      <LensBar small here={<PostPath categoryId={categoryId} title={title} />}>
-        <span
-          role="status"
-          className={'saving ' + (saveFailed ? 'failed' : '')}
-          title={autosave.status === 'error' ? t('postEdit.save.retryHelp') : undefined}
-        >
-          {!saveFailed && editing.status && (autosave.status === 'saved' && !removing ? <Check /> : <RefreshCw />)}
-          <span className="name">{editing.status}</span>
-        </span>
-        <PublishButton access={access} disabled={removing || (editing.uploading && access === 'private')} open={() => open('publish')} />
-        <PostMenu
-          address={access === 'private' ? null : address}
-          hasCover={!!cover}
-          removing={removing}
-          copy={copy}
-          changeCover={() => open('cover')}
-          remove={() => (serverPost.state === 'public' ? open('public') : editing.startRemove())}
-        />
-      </LensBar>
+      <TopBar always>
+        <PostPath categoryId={categoryId} title={title} />
+        <div className="bar-end">
+          <span
+            role="status"
+            className={'saving ' + (saveFailed ? 'failed' : '')}
+            title={autosave.status === 'error' ? t('postEdit.save.retryHelp') : undefined}
+          >
+            {!saveFailed && editing.status && (autosave.status === 'saved' && !removing ? <Check /> : <RefreshCw />)}
+            <span className="name">{editing.status}</span>
+          </span>
+          <ReaderButton />
+          <PublishButton
+            access={access}
+            disabled={removing || (editing.uploading && access === 'private')}
+            open={() => open('publish')}
+          />
+          <PostMenu
+            address={access === 'private' ? null : address}
+            hasCover={!!cover}
+            removing={removing}
+            copy={copy}
+            changeCover={() => open('cover')}
+            remove={() => (serverPost.state === 'public' ? open('public') : editing.startRemove())}
+          />
+        </div>
+      </TopBar>
       <PostEditor initialContent={initialPost.body} onChange={editing.changeBody} trackUpload={editing.trackUpload} locked={removing}>
         <h1 className="sr-only">{t('posts.new')}</h1>
         <div className="sheet-head">
@@ -185,7 +193,7 @@ function PostFields({ initialPost, onLoad }: { initialPost: Post; onLoad: (post:
           }}
         />
       )}
-      <ReaderChoice sight={sight} access={access} address={address} copy={copy} />
+      <ReaderChoice sight={sight} access={access} copy={copy} />
       {opened === 'publish' && (
         <PublishWindow
           editing={editing}

@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
-import { Files, House, Inbox, PanelLeft, PenLine, Rows3, Search, Trash2, type LucideIcon } from 'lucide-react'
+import { Eye, Files, House, Inbox, PanelLeft, PenLine, Rows3, Search, Trash2, type LucideIcon } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { categoriesQuery } from '@/entities/category'
 import { CategoryTree } from '@/features/manage-categories'
@@ -18,6 +18,7 @@ export function Sidebar({
   flip,
   openSearch,
   editCategories,
+  seeBlog,
   logOut,
 }: MenuProps & { atList: boolean }) {
   const { t } = useTranslation()
@@ -80,7 +81,7 @@ export function Sidebar({
         </Link>
         <Link
           to="/memory"
-          search={(now) => ({ ...now, category: undefined, reader: undefined })}
+          search={(now) => ({ ...now, category: undefined })}
           className="side-row"
         >
           <Files />
@@ -99,6 +100,10 @@ export function Sidebar({
           <Trash2 />
           <span className="name">{t('trash.title')}</span>
         </Link>
+        <button className="side-row" onMouseDown={(event) => event.preventDefault()} onClick={seeBlog}>
+          <Eye />
+          <span className="name">{t('reader.openBlog')}</span>
+        </button>
         <AccountMenu logOut={logOut} />
       </div>
     </aside>

@@ -7,7 +7,7 @@ export function NotFound() {
   const { t } = useTranslation()
   return (
     <>
-      <StudioBar forReader={false} />
+      <StudioBar />
       <main className="page flex flex-col items-start gap-4">
         <p role="alert" className="text-destructive">
           {t('admin.notFound')}

@@ -72,31 +72,41 @@ export async function openPublishWindow(page: Page, name: string): Promise<Locat
 
 export async function publishFromWindow(page: Page, name: string): Promise<string> {
   await page.getByRole('dialog', { name, exact: true }).getByRole('button', { name, exact: true }).click()
-  await expect(page.getByRole('dialog')).toHaveCount(0)
-  const note = page.locator('.reader-note')
-  await expect(note).toContainText(ko.reader.done)
-  const address = await note.locator('.address-link').getAttribute('href')
-  await turnToMine(page)
+  await readerPage(page)
+  await expect(readerView(page).getByRole('status')).toHaveText(ko.reader.done)
+  const address = await readerView(page).locator('.blog-address').getAttribute('href')
+  await backToWorkroom(page)
   return address!
 }
 
-export async function turnToReader(page: Page): Promise<FrameLocator> {
-  await lens(page, ko.reader.reader).click()
+export const readerView = (page: Page) => page.getByRole('dialog', { name: ko.reader.open, exact: true })
+
+export const readerButton = (page: Page) =>
+  page.getByRole('banner').getByRole('button', { name: ko.reader.open, exact: true })
+
+export async function readerPage(page: Page): Promise<FrameLocator> {
+  await expect(readerView(page)).toBeVisible()
+  await expect(page.locator('.reader-frame')).toHaveCount(1)
+  return page.locator('.reader-frame:not([data-waiting])').contentFrame()
+}
+
+export async function seeAsReader(page: Page): Promise<FrameLocator> {
+  await readerButton(page).click()
   return readerPage(page)
 }
 
-export async function readerPage(page: Page): Promise<FrameLocator> {
-  await expect(page.locator('.shell')).toHaveAttribute('data-reader', /whole|phone/)
-  await expect(page.locator('.reader-frame')).toHaveCount(1)
-  return page.locator('.reader-frame:not([data-loading])').contentFrame()
+export async function seeBlog(page: Page): Promise<FrameLocator> {
+  const openSidebar = page.getByRole('button', { name: ko.admin.openSidebar })
+  const menu = page.getByRole('complementary', { name: ko.admin.sidebar })
+  if (!(await menu.isVisible())) await openSidebar.click()
+  await menu.getByRole('button', { name: ko.reader.openBlog, exact: true }).click()
+  return readerPage(page)
 }
 
-export async function turnToMine(page: Page) {
-  await lens(page, ko.reader.mine).click()
-  await expect(page.locator('.reader-frame')).toHaveCount(0)
+export async function backToWorkroom(page: Page) {
+  await readerView(page).getByRole('button', { name: ko.reader.back, exact: true }).click()
+  await expect(readerView(page)).toHaveCount(0)
 }
-
-export const lens = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
 
 export async function publishPost(page: Page, name: string = publish.private): Promise<string> {
   await openPublishWindow(page, name)

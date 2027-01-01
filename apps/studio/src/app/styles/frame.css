@@ -14,6 +14,7 @@ body {
   --bar: 56px;
 }
 
+.workroom,
 .side-holder {
   display: contents;
 }

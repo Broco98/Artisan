@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
-import { Files, Folder, House, Inbox, PanelLeft, PenLine, Rows3, Search, Trash2, type LucideIcon } from 'lucide-react'
+import { Eye, Files, Folder, House, Inbox, PanelLeft, PenLine, Rows3, Search, Trash2, type LucideIcon } from 'lucide-react'
 import { Popover } from 'radix-ui'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -11,7 +11,7 @@ import { FOLD_SHORTCUT } from './fold-shortcut'
 import { AccountMenu } from './account-menu'
 import { UNCATEGORIZED, type MenuProps } from './menu-props'
 
-export function Rail({ atList, category, holding, flip, openSearch, editCategories, logOut }: MenuProps & { atList: boolean }) {
+export function Rail({ atList, category, holding, flip, openSearch, editCategories, seeBlog, logOut }: MenuProps & { atList: boolean }) {
   const { t } = useTranslation()
   const { data: tree } = useQuery(categoriesQuery)
   const rows = flattenCategories(tree?.categories ?? [])
@@ -64,7 +64,7 @@ export function Rail({ atList, category, holding, flip, openSearch, editCategori
       </Link>
       <Link
         to="/memory"
-        search={(now) => ({ ...now, category: undefined, reader: undefined })}
+        search={(now) => ({ ...now, category: undefined })}
         className="round"
         aria-label={t('memory.title')}
       >
@@ -112,6 +112,14 @@ export function Rail({ atList, category, holding, flip, openSearch, editCategori
       >
         <Trash2 />
       </Link>
+      <button
+        className="round"
+        aria-label={t('reader.openBlog')}
+        onMouseDown={(event) => event.preventDefault()}
+        onClick={seeBlog}
+      >
+        <Eye />
+      </button>
       <AccountMenu small logOut={logOut} />
     </aside>
   )

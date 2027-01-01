@@ -18,7 +18,7 @@ export function TrashPage() {
   const count = trash.data?.items.length ?? 0
   return (
     <>
-      <StudioBar forReader={false} />
+      <StudioBar />
       <main className="page trash">
         <div className="trash-head">
           <h1 ref={heading} tabIndex={-1} className="page-title">

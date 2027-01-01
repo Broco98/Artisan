@@ -627,22 +627,6 @@ html[data-sidebar="closed"] .places .name {
   }
 }
 
-html[data-studio="whole"] {
-  --bar: 56px;
-}
-
-html[data-studio="whole"] .bar {
-  display: none;
-}
-
-html[data-studio="whole"] .main {
-  padding-top: var(--bar);
-}
-
-html[data-studio="whole"] .reading-bar {
-  top: var(--bar);
-}
-
 @container (max-width: 720px) {
   .page {
     padding: var(--space-5) var(--space-4) var(--space-7);
