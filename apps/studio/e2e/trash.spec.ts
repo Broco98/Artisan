@@ -30,6 +30,9 @@ const trashed = (page: Page, title: string) => page.getByRole('main').getByRole(
 const titleOf = (row: Locator, title: string) => row.getByRole('button', { name: title, exact: true })
 const restoreOf = (row: Locator, title: string) =>
   row.getByRole('button', { name: ko.trash.restoreOf.replace('{{title}}', title) })
+const purgeOf = (row: Locator, title: string) =>
+  row.getByRole('button', { name: ko.trash.purgeOf.replace('{{title}}', title) })
+const purgeAll = (page: Page) => page.getByRole('button', { name: ko.trash.purgeAll, exact: true })
 const notice = (page: Page) => page.locator('[aria-live="polite"]').filter({ has: page.locator('.toast') })
 const undo = (page: Page) => notice(page).getByRole('button', { name: ko.common.undo })
 const asked = (page: Page) => page.getByRole('alertdialog')
@@ -460,7 +463,10 @@ test('밝은 바탕과 어두운 바탕에서 휴지통의 글자 대비가 유�
     await restoreOf(row, title).click()
     await legible(titleOf(row, title))
     await legible(row.getByText(ko.trash.publishedBefore, { exact: true }))
-    await legible(row.locator('time'))
+    await legible(row.locator('.trash-facts time'))
+    await legible(row.locator('.trash-doing time'))
+    await legible(purgeOf(row, title))
+    await legible(purgeAll(page))
     await legible(row.locator('.post-body p'))
     await legible(row.getByRole('alert'))
     await legible(restoreOf(row, title))
@@ -482,6 +488,127 @@ test('다른 기기에서 먼저 꺼낸 글을 꺼내려 하면 없다고 알리
 
   await expect(page.getByText(ko.trash.gone)).toBeVisible()
   await expect(row).toHaveCount(0)
+})
+
+const trashedBody = (page: Page, id: string) => page.request.get(`/api/trash/posts/${id}`)
+
+test('펼친 글을 비우면 되돌릴 수 없다고 물은 뒤에만 지우고, 알림에 되돌리기가 없으며 초점은 다음 줄에 있다', async ({
+  page,
+}) => {
+  const next = `${thisRun} 남을 글`
+  const title = `${thisRun} 비울 글`
+  await logIn(page)
+  const kept = await createPost(page, next, [paragraph('남을 글')])
+  await moveToTrash(page, kept)
+  const id = await createPost(page, title, [paragraph('비울 글')])
+  await moveToTrash(page, id)
+  await page.goto('/admin/trash')
+  const row = trashed(page, title)
+  await expect(purgeOf(row, title)).toHaveCount(0)
+  await titleOf(row, title).click()
+
+  await purgeOf(row, title).press('Enter')
+  await expect(asked(page)).toContainText(`‘${title}’을 비울까요?`)
+  await expect(asked(page)).toContainText(ko.trash.purgeHelp)
+  await expect(asked(page).getByRole('button', { name: ko.common.cancel })).toBeFocused()
+  await page.keyboard.press('Enter')
+  await expect(asked(page)).toHaveCount(0)
+  await expect(purgeOf(row, title)).toBeFocused()
+  expect((await trashedBody(page, id)).status()).toBe(200)
+
+  await purgeOf(row, title).click()
+  await asked(page).getByRole('button', { name: ko.trash.purge, exact: true }).click()
+
+  await expect(notice(page)).toContainText(`‘${title}’을 비웠어요.`)
+  await expect(undo(page)).toHaveCount(0)
+  await expect(row).toHaveCount(0)
+  await expect(titleOf(trashed(page, next), next)).toBeFocused()
+  expect((await trashedBody(page, id)).status()).toBe(404)
+  expect((await trashedBody(page, kept)).status()).toBe(200)
+})
+
+test('비우지 못하면 그 줄에 까닭이 남고, 다시 하면 비운다', async ({ page }) => {
+  const title = `${thisRun} 비우기 어려운 글`
+  await logIn(page)
+  const id = await createPost(page, title, [paragraph('글')])
+  await moveToTrash(page, id)
+  await page.goto('/admin/trash')
+  await page.route(`**/api/trash/posts/${id}`, (route) =>
+    route.request().method() === 'DELETE' ? route.abort() : route.fallback(),
+  )
+  const row = trashed(page, title)
+  await titleOf(row, title).click()
+  await purgeOf(row, title).click()
+  await asked(page).getByRole('button', { name: ko.trash.purge, exact: true }).click()
+
+  await expect(row.getByRole('alert')).toHaveText(ko.trash.notPurged.replace('{{why}}', ko.common.networkError))
+  await page.unroute(`**/api/trash/posts/${id}`)
+  await row.getByRole('button', { name: ko.trash.tryAgain }).click()
+
+  await expect(row).toHaveCount(0)
+  expect((await trashedBody(page, id)).status()).toBe(404)
+})
+
+test('휴지통 비우기는 지금 몇 편이 지워지는지 묻고 모두 지우며, 빈 휴지통에는 단추가 없다', async ({ page }) => {
+  await logIn(page)
+  expect((await page.request.delete('/api/trash', { headers })).status()).toBe(204)
+  const kept = await createPost(page, `${thisRun} 지우지 않은 글`, [paragraph('글')])
+  const ids: string[] = []
+  for (const title of [`${thisRun} 하나`, `${thisRun} 둘`]) {
+    const id = await createPost(page, title, [paragraph('글')])
+    await moveToTrash(page, id)
+    ids.push(id)
+  }
+  await page.goto('/admin/trash')
+  await expect(page.getByRole('main').getByRole('listitem')).toHaveCount(2)
+  const elsewhere = await createPost(page, `${thisRun} 다른 기기에서 지운 글`, [paragraph('글')])
+  await moveToTrash(page, elsewhere)
+  ids.push(elsewhere)
+
+  await purgeAll(page).click()
+  await expect(asked(page)).toContainText(ko.trash.purgeAllTitle)
+  await expect(asked(page)).toContainText('글 3편이 지워지고 되돌릴 수 없어요.')
+  await asked(page).getByRole('button', { name: ko.trash.purge, exact: true }).click()
+
+  await expect(notice(page)).toContainText('글 3편을 비웠어요.')
+  await expect(undo(page)).toHaveCount(0)
+  await expect(page.getByRole('heading', { name: ko.trash.empty })).toBeVisible()
+  await expect(purgeAll(page)).toHaveCount(0)
+  await expect(page.getByRole('heading', { level: 1, name: ko.trash.title })).toBeFocused()
+  for (const id of ids) expect((await trashedBody(page, id)).status()).toBe(404)
+  expect((await page.request.get(`/api/posts/${kept}`)).status()).toBe(200)
+})
+
+test('저절로 지워질 날은 펼친 줄에 있고, 이레 안으로 다가오면 지운 때 대신 줄에서 바로 보인다', async ({ page }) => {
+  const title = `${thisRun} 사라질 날을 볼 글`
+  await logIn(page)
+  await moveToTrash(page, await createPost(page, title, [paragraph('글')]))
+  const now = Date.now()
+  const row = trashed(page, title)
+  const inRow = row.locator('.trash-facts time')
+  const whenOpen = row.locator('.trash-doing time')
+  const day = new Intl.DateTimeFormat('ko-KR', { month: 'long', day: 'numeric' }).format(now + 30 * DAY_MS)
+
+  await page.clock.setFixedTime(now)
+  await page.goto('/admin/trash')
+  await expect(inRow).toHaveText('오늘 지움')
+  await titleOf(row, title).click()
+  await expect(whenOpen).toContainText(`${day}에 사라져요`)
+
+  for (const [daysLater, words] of [
+    [22, null],
+    [23, '7일 후 사라져요'],
+    [27, '3일 후 사라져요'],
+    [29, '내일 사라져요'],
+    [30, '오늘 사라져요'],
+  ] as const) {
+    await page.clock.setFixedTime(now + daysLater * DAY_MS)
+    await page.goto('/admin/trash')
+    if (words) await expect(inRow).toHaveText(words)
+    else await expect(inRow).toContainText('지움')
+    await titleOf(row, title).click()
+    await expect(whenOpen).toHaveCount(words ? 0 : 1)
+  }
 })
 
 test('휴지통이 비어 있으면 30일 규칙과 함께 알리고, 접은 메뉴의 아이콘 줄에서도 휴지통으로 간다', async ({ page }) => {

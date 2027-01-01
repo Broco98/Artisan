@@ -38,11 +38,12 @@ pub async fn set_uses(
     user: ImageUser,
     file_names: &[String],
 ) -> sqlx::Result<Vec<Uuid>> {
-    let previously_used = delete_uses(&mut *conn, blog, user).await?;
+    let previously_used = delete_uses(&mut *conn, blog, &[user]).await?;
     let (kind, card_id, post_id) = image_use_columns(user);
     let now_used = sqlx::query_scalar!(
         r#"INSERT INTO image_uses (blog_id, image_id, kind, card_id, post_id)
            SELECT blog_id, id, $2, $3, $4 FROM images WHERE blog_id = $1 AND file_name = ANY($5)
+           ORDER BY id
            ON CONFLICT DO NOTHING
            RETURNING image_id"#,
         blog.as_uuid(),
@@ -74,21 +75,35 @@ pub async fn mark_saved(db: impl PgExecutor<'_>, blog: BlogId, ids: &[Uuid]) -> 
 pub async fn delete_uses(
     db: impl PgExecutor<'_>,
     blog: BlogId,
-    user: ImageUser,
+    users: &[ImageUser],
 ) -> sqlx::Result<Vec<Uuid>> {
-    let (kind, card_id, post_id) = image_use_columns(user);
+    let columns = users.iter().map(|&user| image_use_columns(user));
+    let (kinds, card_ids, post_ids): (Vec<_>, Vec<_>, Vec<_>) = columns.collect();
     sqlx::query_scalar!(
-        r#"DELETE FROM image_uses
-           WHERE blog_id = $1 AND kind = $2 
-             AND (card_id = $3 OR post_id = $4 OR ($3::uuid IS NULL AND $4::uuid IS NULL))
-           RETURNING image_id"#,
+        r#"DELETE FROM image_uses AS u
+           USING unnest($2::image_use_kind[], $3::uuid[], $4::uuid[]) AS released (kind, card_id, post_id)
+           WHERE u.blog_id = $1 AND u.kind = released.kind
+             AND (u.card_id = released.card_id OR u.post_id = released.post_id
+                  OR (released.card_id IS NULL AND released.post_id IS NULL))
+           RETURNING u.image_id"#,
         blog.as_uuid(),
-        kind as ImageUseKind,
-        card_id,
-        post_id,
+        kinds as Vec<ImageUseKind>,
+        card_ids as Vec<Option<Uuid>>,
+        post_ids as Vec<Option<Uuid>>,
     )
     .fetch_all(db)
     .await
+}
+
+pub async fn lock_images(db: impl PgExecutor<'_>, blog: BlogId, ids: &[Uuid]) -> sqlx::Result<()> {
+    sqlx::query!(
+        r#"SELECT id FROM images WHERE blog_id = $1 AND id = ANY($2) ORDER BY id FOR UPDATE"#,
+        blog.as_uuid(),
+        ids,
+    )
+    .fetch_all(db)
+    .await?;
+    Ok(())
 }
 
 pub async fn delete_unused(

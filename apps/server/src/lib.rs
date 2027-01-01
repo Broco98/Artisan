@@ -108,11 +108,14 @@ fn password_setup_link(public_url: &url::Url, code: &str) -> String {
 }
 
 fn router(state: AppState, admin_dir: &Path) -> Router {
+    let owner_only_api = Router::new()
+        .route("/sessions", delete(owner::log_out_everywhere))
+        .route("/password", put(owner::change_password))
+        .merge(posts::owner_only_router());
+
     let owner_api = Router::new()
         .route("/me", get(owner::me))
         .route("/session", delete(owner::log_out))
-        .route("/sessions", delete(owner::log_out_everywhere))
-        .route("/password", put(owner::change_password))
         .merge(blog::router())
         .merge(posts::router())
         .merge(images::router())
@@ -121,6 +124,7 @@ fn router(state: AppState, admin_dir: &Path) -> Router {
         .merge(drawers::router())
         .merge(link_previews::router())
         .merge(reading::owner_router())
+        .merge(owner_only_api)
         .route_layer(middleware::from_fn_with_state(
             state.clone(),
             owner::require_owner,

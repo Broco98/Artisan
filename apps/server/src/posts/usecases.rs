@@ -1,11 +1,11 @@
 use serde_json::Value;
-use sqlx::{PgConnection, PgPool};
+use sqlx::{PgConnection, PgPool, PgTransaction};
 use uuid::Uuid;
 
 use super::{
     domain::{
         self, MarkdownEdit, MarkdownPost, Post, PostEdit, PostListPage, PostNumber, PostRefusal,
-        TrashedPost,
+        TrashDeadline, TrashedPost,
     },
     store,
 };
@@ -15,7 +15,7 @@ use crate::{
     clock::Clock,
     content::{self, ContentError, Document, MarkdownBody, MarkdownError, ReadMarkdown},
     image_file::ImageFile,
-    images::{self, ImageUser},
+    images::{self, ImageUser, Storage},
     writing_records::{self, PostText, RecordError},
 };
 
@@ -387,6 +387,7 @@ pub async fn unpublish(pool: &PgPool, blog: BlogId, id: Uuid) -> Result<Post, Po
 
 pub async fn move_to_trash(
     pool: &PgPool,
+    storage: &Storage,
     clock: &dyn Clock,
     blog: BlogId,
     id: Uuid,
@@ -397,26 +398,108 @@ pub async fn move_to_trash(
         .await?
         .ok_or(PostError::NotFound)?;
     domain::may_delete(&post)?;
-    store::move_to_trash(&mut *tx, blog, id, deleted_by, clock.now()).await?;
+    let now = clock.now();
+    store::move_to_trash(&mut *tx, blog, id, deleted_by, now).await?;
     tx.commit().await?;
+    purge_expired_or_leave_for_next_time(pool, storage, blog, TrashDeadline::at(now)).await;
     Ok(())
 }
 
-pub async fn trashed(pool: &PgPool, blog: BlogId) -> Result<Vec<TrashedPost>, PostError> {
-    Ok(store::trashed(pool, blog).await?)
+pub async fn trashed(
+    pool: &PgPool,
+    storage: &Storage,
+    clock: &dyn Clock,
+    blog: BlogId,
+) -> Result<Vec<TrashedPost>, PostError> {
+    let deadline = TrashDeadline::at(clock.now());
+    purge_expired_or_leave_for_next_time(pool, storage, blog, deadline).await;
+    Ok(store::trashed(pool, blog, deadline).await?)
 }
 
-pub async fn read_trashed(pool: &PgPool, blog: BlogId, id: Uuid) -> Result<Document, PostError> {
-    let body = store::trashed_body(pool, blog, id)
+pub async fn read_trashed(
+    pool: &PgPool,
+    clock: &dyn Clock,
+    blog: BlogId,
+    id: Uuid,
+) -> Result<Document, PostError> {
+    let body = store::trashed_body(pool, blog, id, TrashDeadline::at(clock.now()))
         .await?
         .ok_or(PostError::NotFound)?;
     stored_document(id, &body)
 }
 
-pub async fn restore(pool: &PgPool, blog: BlogId, id: Uuid) -> Result<Post, PostError> {
-    store::restore(pool, blog, id)
+pub async fn restore(
+    pool: &PgPool,
+    clock: &dyn Clock,
+    blog: BlogId,
+    id: Uuid,
+) -> Result<Post, PostError> {
+    store::restore(pool, blog, id, TrashDeadline::at(clock.now()))
         .await?
         .ok_or(PostError::NotFound)
+}
+
+pub async fn purge_one(
+    pool: &PgPool,
+    storage: &Storage,
+    clock: &dyn Clock,
+    blog: BlogId,
+    id: Uuid,
+) -> Result<(), PostError> {
+    let mut tx = pool.begin().await?;
+    let id = store::lock_trashed(&mut *tx, blog, id, TrashDeadline::at(clock.now()))
+        .await?
+        .ok_or(PostError::NotFound)?;
+    Ok(purge_locked(pool, storage, tx, blog, &[id]).await?)
+}
+
+pub async fn purge_all(pool: &PgPool, storage: &Storage, blog: BlogId) -> Result<(), PostError> {
+    let mut tx = pool.begin().await?;
+    let ids = store::lock_all_trashed(&mut *tx, blog).await?;
+    Ok(purge_locked(pool, storage, tx, blog, &ids).await?)
+}
+
+async fn purge_expired_or_leave_for_next_time(
+    pool: &PgPool,
+    storage: &Storage,
+    blog: BlogId,
+    deadline: TrashDeadline,
+) {
+    if let Err(e) = purge_expired(pool, storage, blog, deadline).await {
+        tracing::warn!("휴지통에서 기한이 지난 글을 지우지 못했다: {e}");
+    }
+}
+
+async fn purge_expired(
+    pool: &PgPool,
+    storage: &Storage,
+    blog: BlogId,
+    deadline: TrashDeadline,
+) -> sqlx::Result<()> {
+    let mut tx = pool.begin().await?;
+    let ids = store::lock_expired(&mut *tx, blog, deadline).await?;
+    purge_locked(pool, storage, tx, blog, &ids).await
+}
+
+async fn purge_locked(
+    pool: &PgPool,
+    storage: &Storage,
+    mut tx: PgTransaction<'_>,
+    blog: BlogId,
+    ids: &[Uuid],
+) -> sqlx::Result<()> {
+    if ids.is_empty() {
+        return Ok(());
+    }
+    let users: Vec<ImageUser> = ids
+        .iter()
+        .flat_map(|&id| [ImageUser::PostBody(id), ImageUser::PostPublished(id)])
+        .collect();
+    let released = images::release_before_delete(&mut tx, blog, &users).await?;
+    store::delete_trashed(&mut *tx, blog, ids).await?;
+    tx.commit().await?;
+    released.remove_files(pool, storage).await;
+    Ok(())
 }
 
 pub enum CategoryRelease {

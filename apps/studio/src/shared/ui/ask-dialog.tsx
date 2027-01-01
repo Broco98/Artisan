@@ -1,4 +1,6 @@
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { rememberFocus } from '@/shared/lib/remember-focus'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -19,12 +21,21 @@ export interface Question {
 }
 
 export function AskDialog({ question, close }: { question: Question | null; close: () => void }) {
+  return question && <OpenDialog question={question} close={close} />
+}
+
+function OpenDialog({ question, close }: { question: Question; close: () => void }) {
   const { t } = useTranslation()
-  if (!question) return null
+  const [restoreFocus] = useState(rememberFocus)
   const { title, lines, yes, danger = false, done } = question
   return (
     <AlertDialog open onOpenChange={(open) => !open && close()}>
-      <AlertDialogContent>
+      <AlertDialogContent
+        onCloseAutoFocus={(event) => {
+          event.preventDefault()
+          restoreFocus?.()
+        }}
+      >
         <AlertDialogHeader>
           <AlertDialogTitle>{title}</AlertDialogTitle>
           <AlertDialogDescription asChild>

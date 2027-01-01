@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT body FROM posts WHERE blog_id = $1 AND id = $2 AND deleted_at IS NOT NULL",
+  "query": "SELECT body FROM posts WHERE blog_id = $1 AND id = $2 AND deleted_at > $3",
   "describe": {
     "columns": [
       {
@@ -18,12 +18,13 @@
     "parameters": {
       "Left": [
         "Uuid",
-        "Uuid"
+        "Uuid",
+        "Timestamptz"
       ]
     },
     "nullable": [
       false
     ]
   },
-  "hash": "60c94efb6f9074556fc9a1e8b7f8ee74df34d8d927a8a8e5726f7864d03d5db7"
+  "hash": "bbc83b415c810fb19a7c267e45bea0fcad5a8f9f4f7cbe9815f471623f5f175c"
 }

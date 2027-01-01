@@ -240,6 +240,19 @@ impl TrashedPost {
     }
 }
 
+#[derive(Debug, Clone, Copy)]
+pub struct TrashDeadline(DateTime<Utc>);
+
+impl TrashDeadline {
+    pub fn at(now: DateTime<Utc>) -> Self {
+        Self(now - KEPT_IN_TRASH)
+    }
+
+    pub fn expired_if_deleted_by(self) -> DateTime<Utc> {
+        self.0
+    }
+}
+
 pub struct PresetCover {
     pub url: &'static str,
     pub svg: &'static str,
