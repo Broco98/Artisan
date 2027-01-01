@@ -7,6 +7,7 @@ export {
   createCategory,
   deleteCategory,
   flattenCategories,
+  hasSlash,
   renameCategory,
   moveCategory,
 } from './api/categories'

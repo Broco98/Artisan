@@ -420,7 +420,7 @@ async fn 공개_페이지의_글자는_모두_이스케이프한다(pool: PgPool
     };
     let h = Harness::with(pool, setup).await;
     let owner = h.log_in().await;
-    let category = 카테고리(&h, &owner, "<i>카테고리</i>").await;
+    let category = 카테고리(&h, &owner, "<i>카테고리").await;
     let title = "<script>alert('제목')</script> & \"따옴표\"";
 
     공개_글(
@@ -449,7 +449,7 @@ async fn 공개_페이지의_글자는_모두_이스케이프한다(pool: PgPool
     }
     let page = h.get("/posts/1").await.page();
     assert_eq!(page.texts("h1"), [title]);
-    assert!(page.text().contains("<i>카테고리</i>"), "{}", page.source);
+    assert!(page.text().contains("<i>카테고리"), "{}", page.source);
     assert!(
         page.text().contains("<img src=x onerror=alert(1)>"),
         "{}",

@@ -4,15 +4,16 @@ import { ko } from '../src/shared/i18n/ko.ts'
 import { E2E } from './env.ts'
 import { openPublishWindow, pick, publishPost } from './studio.ts'
 
-const allBlocks = JSON.parse(
-  readFileSync(new URL('../../server/tests/fixtures/all-blocks.json', import.meta.url), 'utf8'),
-) as Doc
+const serverFixture = (name: string) => readFileSync(new URL(`../../server/tests/fixtures/${name}`, import.meta.url))
+
+const allBlocks = JSON.parse(serverFixture('all-blocks.json').toString()) as Doc
 
 interface Doc {
   type: string
   attrs?: Record<string, unknown>
   content?: Doc[]
   text?: string
+  marks?: { type: string }[]
 }
 
 async function logIn(page: Page) {
@@ -209,6 +210,64 @@ test('에디터는 서버가 아는 모든 블록과 글자 서식을 알아서,
 
   await expect(page.getByRole('status')).toHaveText(ko.postEdit.save.saved)
   expect(await savedBody(page, id)).toEqual(allBlocks)
+})
+
+test('모든 블록을 Markdown으로 올려 만든 글을 글쓰기 화면이 그대로 연다', async ({ page }) => {
+  await logIn(page)
+  const headers = { 'X-Artisan': '1' }
+  for (const name of ['ownership.png', 'photo.gif']) {
+    const file = { name, mimeType: 'application/octet-stream', buffer: serverFixture(`images/${name}`) }
+    const uploaded = await page.request.post('/api/images', { headers, multipart: { file } })
+    expect(uploaded.ok(), await uploaded.text()).toBe(true)
+  }
+  const made = await page.request.post('/api/posts/markdown', {
+    headers,
+    data: { title: 'E2E Markdown', markdown: serverFixture('all-blocks.md').toString() },
+  })
+  expect(made.status(), await made.text()).toBe(201)
+  const { id } = (await made.json()) as { id: string }
+
+  await page.goto(`/admin/posts/${id}`)
+  const body = page.getByRole('textbox', { name: ko.postEdit.body })
+  await body.locator(':scope > p').last().click()
+  await page.keyboard.type('x')
+  await page.keyboard.press('Backspace')
+
+  await expect(page.getByRole('status')).toHaveText(ko.postEdit.save.saved)
+  expect(await savedBody(page, id)).toEqual(allBlocks)
+  const read = await page.request.get(`/api/posts/${id}/markdown`)
+  expect(((await read.json()) as { markdown: string }).markdown).toBe(serverFixture('all-blocks.md').toString())
+})
+
+test('링크나 굵게가 겹친 코드 글자를 Markdown으로 올려도 글쓰기 화면이 열고, 그 글자를 고쳐도 서식이 남는다', async ({
+  page,
+}) => {
+  await logIn(page)
+  const made = await page.request.post('/api/posts/markdown', {
+    headers: { 'X-Artisan': '1' },
+    data: {
+      title: 'E2E 코드 서식',
+      markdown: '[`serde`](https://serde.rs)\n\n**`cargo`**\n\n[***~~<u>`rustc`</u>~~***](https://rust-lang.org)',
+    },
+  })
+  expect(made.status(), await made.text()).toBe(201)
+  const { id } = (await made.json()) as { id: string }
+
+  await page.goto(`/admin/posts/${id}`)
+  const body = page.getByRole('textbox', { name: ko.postEdit.body })
+  for (const text of ['serde', 'cargo', 'rustc']) {
+    await body.getByText(text, { exact: true }).click()
+    await page.keyboard.type('+')
+    await expect(body.getByText(text, { exact: true })).toHaveCount(0)
+  }
+
+  await expect(page.getByRole('status')).toHaveText(ko.postEdit.save.saved)
+  const texts = selfAndDescendants(await savedBody(page, id)).filter((n) => n.type === 'text')
+  expect(texts.map((n) => [n.text?.replace('+', ''), (n.marks ?? []).map((mark) => mark.type)])).toEqual([
+    ['serde', ['link', 'code']],
+    ['cargo', ['bold', 'code']],
+    ['rustc', ['link', 'bold', 'italic', 'strike', 'underline', 'code']],
+  ])
 })
 
 test('주인은 블록을 끌어 순서를 바꾸고, 바뀐 순서로 저장된다', async ({ page }) => {

@@ -1,0 +1,29 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT c.id\n         FROM categories c\n         LEFT JOIN categories parent ON parent.blog_id = c.blog_id AND parent.id = c.parent_id\n         WHERE c.blog_id = $1 AND concat_ws('/', parent.name, c.name) = $2",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "categories",
+            "name": "id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "3b5e8ffe2975161e50b7acf1e630e892953fad3ab028a1a98b2ffadc85f3a2d5"
+}

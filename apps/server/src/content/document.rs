@@ -1,10 +1,12 @@
+use std::collections::HashMap;
+
 use super::{
     from_prosemirror::{ContentError, from_prosemirror},
     html,
     ir::{self, Block},
     to_markdown::to_markdown,
 };
-use crate::image_file::ImageFile;
+use crate::image_file::{ImageFile, ImageSize};
 
 pub const FRAME_IDS: [&str; 4] = ["sidebar", "content", "menu-close", "topics"];
 
@@ -42,6 +44,10 @@ impl Document {
 
     pub fn images(&self) -> Vec<ImageFile> {
         ir::images(&self.0)
+    }
+
+    pub fn image_sizes(&self) -> HashMap<ImageFile, ImageSize> {
+        ir::image_sizes(&self.0)
     }
 
     pub fn search_text(&self) -> String {

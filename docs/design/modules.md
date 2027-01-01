@@ -12,7 +12,7 @@
 | Studio · [SeeAsReader](posts.md) | 지금 화면에 맞는 블로그 주소, 또는 저장 전 내용으로 그린 페이지 | 실제 블로그 페이지를 띄운 독자 화면. 뒤집기, 스크롤과 입력 위치 되돌리기, 블로그 링크 따라가기를 맡는다. |
 | Blog · [PostList](public-pages.md) | 블로그, 전체 또는 카테고리 번호, 정렬, 페이지 | 공개 경로와 글 수, 마지막 발행본 요약. 홈과 전체 글이 같은 조회를 쓴다. |
 | Blog · [PostDetail](public-pages.md) | 블로그와 글 번호 | 발행본, 차례, 같은 카테고리의 다른 글, 전체 발행일 기준 이전·다음 글 또는 404 |
-| [Content](content.md) | 한 버전의 본문 JSON | 검증한 문서에서 요약, 검색 텍스트, 그림 참조, HTML과 차례를 필요한 만큼 얻는다. |
+| [Content](content.md) | 한 버전의 본문 JSON, 또는 올린 Markdown | 검증한 문서에서 요약, 검색 텍스트, 그림 참조, HTML과 차례, Markdown을 필요한 만큼 얻는다. Markdown은 지금 본문에 겹쳐 저장할 본문 JSON으로 바꾼다. |
 | [Image](images.md) | 업로드할 파일, 버전별 파일 참조 또는 열람 요청 | 그림 보관, 사용 기록, 공개 여부에 따른 열람과 정리 |
 
 ## Studio의 파일과 의존 방향
@@ -158,19 +158,20 @@ flowchart LR
 
 | 실제 파일 | 책임 |
 | --- | --- |
-| [posts/usecases.rs](../../apps/server/src/posts/usecases.rs) | 주인의 글 조회·검색·저장·발행과 비공개 전환, 휴지통에 넣고 꺼내기를 처리한다. |
+| [posts/usecases.rs](../../apps/server/src/posts/usecases.rs) | 주인의 글 조회·검색·저장·발행과 비공개 전환, 휴지통에 넣고 꺼내기를 처리한다. 원본으로 저장하는 길과 Markdown으로 저장하는 길이 `save` 하나를 같이 쓴다. |
 | [categories/usecases.rs](../../apps/server/src/categories/usecases.rs) | 두 단계 트리를 관리한다. `PATCH /api/categories/{id}/move`로 부모와 순서를 한 번에 바꾼다. 삭제할 때는 `posts::release_category`를 호출한다. |
 | [reading/usecases.rs](../../apps/server/src/reading/usecases.rs) | `/`와 `/posts`는 `all_posts`, 카테고리별 목록은 `category_posts`로 발행본을 읽는다. `post_detail`이 글과 공개 트리, 이어 읽을 글을 모은다. `feed_posts`와 `last_publications`는 RSS 피드와 사이트맵에 쓸 공개 글을 읽는다. 주인 전용 `draft_as_published`는 저장하지 않은 내용으로 같은 결과를 만든다. |
 | [templates](../../apps/server/templates) | `home.html`과 `all_posts.html`은 `post_list.html`을 공유한다. `post.html`은 상세 페이지다. |
 | [blog/usecases.rs](../../apps/server/src/blog/usecases.rs) | 주인이 고친 프로필을 검사하고 저장한다(`GET`·`PUT /api/blog`). 프로필 사진이 이 블로그에 올린 그림인지 확인하고 사용 기록을 남기려고 `images`를 부른다. |
 | [content/document.rs](../../apps/server/src/content/document.rs) | `parse`가 만든 문서에서 요약, 검색 텍스트, 그림 목록, HTML과 차례, Markdown을 얻는다. |
+| [content/markdown_body.rs](../../apps/server/src/content/markdown_body.rs) | `read_markdown`이 읽은 본문에 그림의 크기를 채우고, 지금 본문에서 바뀐 맨 위 블록만 새로 만든다. |
 | [images/usecases.rs](../../apps/server/src/images/usecases.rs) | 업로드 파일의 소속, 버전별 사용 기록과 공개 열람을 관리한다. 기본 표지 네 장은 [static/covers](../../apps/server/static/covers)에 둔다. |
 
 ### 순환을 피하는 세 지점
 
 1. **관리용 카테고리 검색**은 `categories → posts` 방향을 지킨다. `posts/store.rs`에서 같은 블로그의 카테고리와 부모 행을 조인해 경로를 검색한다. 카테고리 변경 직후에도 새 이름으로 검색할 수 있고 `posts → categories` 호출이 생기지 않는다. 관리용 글 수는 편집본으로, 독자용 글 수는 `reading`에서 공개 발행본으로 집계한다.
 2. **주인이 보는 독자 화면의 글**은 `reading`이 주인 전용 라우트(`reading::owner_router`)로 맡는다. 공개 글 페이지를 그리는 것이 `reading`이고 `posts`는 `reading`을 부를 수 없기 때문이다. 관리 화면이 보낸 내용을 발행본 모양으로 바꿔 공개 글과 같은 `post_page`에 넘긴다. 공개 조회(`published_by_number`)는 그대로 발행본만 읽으므로 편집본이 공개 주소로 나갈 길이 없다.
-3. **그림 열람**을 위해 `content`와 `images`는 [ImageFile](../../apps/server/src/image_file.rs) 값만 공유한다. `posts`가 두 모듈의 결과를 조합한다. `images`는 공개 발행본과 프로필의 사용 기록을 자체 쿼리로 확인한다. Rust 의존 검사에는 SQL의 테이블 참조가 포함되지 않는다.
+3. **그림 열람**을 위해 `content`와 `images`는 [ImageFile과 ImageSize](../../apps/server/src/image_file.rs) 값만 공유한다. `posts`가 두 모듈의 결과를 조합한다. Markdown에 적힌 그림의 크기도 `posts`가 `images::sizes`에서 받아 `content`에 넘긴다. `images`는 공개 발행본과 프로필의 사용 기록을 자체 쿼리로 확인한다. Rust 의존 검사에는 SQL의 테이블 참조가 포함되지 않는다.
 
 ## 기존 데이터와 검증
 

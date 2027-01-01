@@ -22,6 +22,7 @@ pub struct CategoryNode {
 pub enum CategoryRefusal {
     NotFound,
     EmptyName,
+    SlashInName,
     NameTaken,
     TooDeep,
     HasChildren,
@@ -56,6 +57,9 @@ pub fn valid_name(name: &str) -> Result<&str, CategoryRefusal> {
     let name = name.trim();
     if name.is_empty() {
         return Err(CategoryRefusal::EmptyName);
+    }
+    if name.contains('/') {
+        return Err(CategoryRefusal::SlashInName);
     }
     Ok(name)
 }

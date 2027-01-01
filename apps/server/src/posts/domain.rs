@@ -30,12 +30,14 @@ pub struct Post {
     pub has_changes: bool,
 }
 
+#[derive(Debug)]
 pub struct MarkdownPost {
     pub post: Post,
     pub category: Option<CategoryPath>,
     pub markdown: String,
 }
 
+#[derive(Debug)]
 pub struct CategoryPath {
     pub parent: Option<String>,
     pub name: String,
@@ -47,6 +49,21 @@ impl CategoryPath {
             Some(parent) => format!("{parent}/{}", self.name),
             None => self.name.clone(),
         }
+    }
+}
+
+pub fn category_at_path(
+    found: &[Uuid],
+    current: Option<Uuid>,
+    path: &str,
+) -> Result<Uuid, PostRefusal> {
+    if let Some(current) = current.filter(|id| found.contains(id)) {
+        return Ok(current);
+    }
+    match found {
+        [] => Err(PostRefusal::UnknownCategoryPath(path.to_owned())),
+        [only] => Ok(*only),
+        _ => Err(PostRefusal::AmbiguousCategoryPath(path.to_owned())),
     }
 }
 
@@ -92,18 +109,38 @@ pub struct PostEdit {
     pub category_id: Option<Uuid>,
 }
 
+impl PostEdit {
+    pub fn empty_in(category_id: Option<Uuid>) -> Self {
+        Self {
+            title: String::new(),
+            body: empty_body(),
+            cover: None,
+            category_id,
+        }
+    }
+}
+
+pub struct MarkdownEdit {
+    pub title: String,
+    pub markdown: String,
+    pub cover: Option<String>,
+    pub category: Option<String>,
+}
+
 pub struct PublishedText {
     pub title: String,
     pub body: Value,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum PostRefusal {
     CategoryRequired,
     MissingContent,
     InvalidCover,
     NotPublic,
     StillPublic,
+    UnknownCategoryPath(String),
+    AmbiguousCategoryPath(String),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
