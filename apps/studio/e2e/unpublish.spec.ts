@@ -35,7 +35,7 @@ async function readerStatus(page: Page, number: number): Promise<number> {
   return (await page.request.get(`/posts/${number}`)).status()
 }
 
-test('주인은 공개 글을 비공개로 바꿨다가 같은 글 주소로 다시 발행하고, 비공개 글은 확인을 거쳐 지운다', async ({
+test('주인은 공개 글을 비공개로 바꿨다가 같은 글 주소로 다시 발행하고, 비공개 글은 묻지 않고 지운다', async ({
   page,
 }) => {
   await logIn(page)
@@ -46,9 +46,9 @@ test('주인은 공개 글을 비공개로 바꿨다가 같은 글 주소로 다
 
   await pickFromPostMenu(page, ko.postEdit.delete.button)
   const refusal = page.getByRole('alertdialog')
-  await expect(refusal).toContainText(ko.postEdit.delete.publicDescription)
-  await expect(refusal.getByRole('button', { name: ko.postEdit.delete.confirm })).toHaveCount(0)
-  await refusal.getByRole('button', { name: ko.postEdit.delete.close }).click()
+  await expect(refusal).toContainText(ko.trash.publicHelp)
+  await expect(refusal.getByRole('button')).toHaveText([ko.common.understood])
+  await refusal.getByRole('button', { name: ko.common.understood }).click()
   await expect(refusal).toBeHidden()
   expect(await readerStatus(page, post.number)).toBe(200)
 
@@ -67,11 +67,8 @@ test('주인은 공개 글을 비공개로 바꿨다가 같은 글 주소로 다
   await makePrivate(page)
   await expect(access(ko.posts.access.private)).toBeVisible()
   await pickFromPostMenu(page, ko.postEdit.delete.button)
-  const confirm = page.getByRole('alertdialog')
-  await expect(confirm).toContainText(ko.postEdit.delete.privateTitle)
-  await expect(confirm).toContainText(ko.postEdit.delete.description)
-  await confirm.getByRole('button', { name: ko.postEdit.delete.confirm }).click()
   await expect(page).toHaveURL(/\/admin\/posts$/)
+  await expect(page.getByRole('alertdialog')).toHaveCount(0)
   await expect(page.getByRole('heading', { name: ko.posts.title })).toBeVisible()
   await expect(page.getByRole('main').getByRole('list')).toBeVisible()
   await expect(page.getByRole('main').getByRole('listitem').filter({ hasText: '숨겼다 지울 글' })).toHaveCount(0)

@@ -4,14 +4,16 @@ import { useTranslation } from 'react-i18next'
 import './notice.css'
 
 const SHOWN_MS = 4000
+export const SHOWN_INSTEAD_OF_ASKING_MS = 8000
 
 interface Notice {
   words: string
   undo?: () => void
+  shownMs: number
 }
 
 interface Notices {
-  say: (words: string, undo?: () => void) => void
+  say: (words: string, undo?: () => void, shownMs?: number) => void
   clear: () => void
   moveInto: (place: HTMLElement | null) => void
 }
@@ -36,14 +38,14 @@ export function NoticeProvider({ children }: { children: ReactNode }) {
   const [notice, setNotice] = useState<Notice | null>(null)
   const [place, moveInto] = useState<HTMLElement | null>(null)
   const [held, setHeld] = useState(false)
-  const say = useCallback((words: string, undo?: () => void) => {
+  const say = useCallback((words: string, undo?: () => void, shownMs = SHOWN_MS) => {
     setHeld(false)
-    setNotice({ words, undo })
+    setNotice({ words, undo, shownMs })
   }, [])
   const clear = useCallback(() => setNotice(null), [])
   useEffect(() => {
     if (!notice || held) return
-    const timer = setTimeout(() => setNotice(null), SHOWN_MS)
+    const timer = setTimeout(() => setNotice(null), notice.shownMs)
     return () => clearTimeout(timer)
   }, [notice, held])
   const notices = useMemo(() => ({ say, clear, moveInto }), [say, clear])

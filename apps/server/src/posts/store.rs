@@ -377,16 +377,68 @@ pub async fn move_to_trash(
     Ok(())
 }
 
+struct TrashedPostRow {
+    id: Uuid,
+    title: String,
+    body: Value,
+    category: Option<String>,
+    parent_category: Option<String>,
+    published_on: Option<NaiveDate>,
+    deleted_at: DateTime<Utc>,
+    deleted_by: String,
+}
+
+impl TryFrom<TrashedPostRow> for TrashedPost {
+    type Error = sqlx::Error;
+
+    fn try_from(row: TrashedPostRow) -> sqlx::Result<Self> {
+        let document =
+            crate::content::parse(&row.body).map_err(|e| sqlx::Error::Decode(Box::new(e)))?;
+        Ok(Self {
+            id: row.id,
+            title: row.title,
+            first_line: document.first_line(),
+            category: row.category.map(|name| CategoryPath {
+                parent: row.parent_category,
+                name,
+            }),
+            published_on: row.published_on,
+            deleted_at: row.deleted_at,
+            deleted_by: row.deleted_by,
+        })
+    }
+}
+
 pub async fn trashed(db: impl PgExecutor<'_>, blog: BlogId) -> sqlx::Result<Vec<TrashedPost>> {
     sqlx::query_as!(
-        TrashedPost,
-        r#"SELECT id, title, deleted_at AS "deleted_at!", deleted_by AS "deleted_by!"
-           FROM posts
-           WHERE blog_id = $1 AND deleted_at IS NOT NULL
-           ORDER BY deleted_at DESC, id DESC"#,
+        TrashedPostRow,
+        r#"SELECT p.id, p.title, p.body, c.name AS "category?", parent.name AS "parent_category?",
+                  p.published_on, p.deleted_at AS "deleted_at!", p.deleted_by AS "deleted_by!"
+           FROM posts p
+           LEFT JOIN categories c ON c.blog_id = p.blog_id AND c.id = p.category_id
+           LEFT JOIN categories parent ON parent.blog_id = p.blog_id AND parent.id = c.parent_id
+           WHERE p.blog_id = $1 AND p.deleted_at IS NOT NULL
+           ORDER BY p.deleted_at DESC, p.id DESC"#,
         blog.as_uuid(),
     )
     .fetch_all(db)
+    .await?
+    .into_iter()
+    .map(TrashedPost::try_from)
+    .collect()
+}
+
+pub async fn trashed_body(
+    db: impl PgExecutor<'_>,
+    blog: BlogId,
+    id: Uuid,
+) -> sqlx::Result<Option<Value>> {
+    sqlx::query_scalar!(
+        "SELECT body FROM posts WHERE blog_id = $1 AND id = $2 AND deleted_at IS NOT NULL",
+        blog.as_uuid(),
+        id,
+    )
+    .fetch_optional(db)
     .await
 }
 

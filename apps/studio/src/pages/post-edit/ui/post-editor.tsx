@@ -16,10 +16,11 @@ interface PostEditorProps {
   initialContent: JSONContent
   onChange: (doc: JSONContent) => void
   trackUpload: () => () => void
+  locked: boolean
   children: ReactNode
 }
 
-export function PostEditor({ initialContent, onChange, trackUpload, children }: PostEditorProps) {
+export function PostEditor({ initialContent, onChange, trackUpload, locked, children }: PostEditorProps) {
   const { t } = useTranslation()
   const placeholder = t('postEdit.bodyPlaceholder')
   const uploading = t('image.uploading')
@@ -55,7 +56,7 @@ export function PostEditor({ initialContent, onChange, trackUpload, children }: 
   })
 
   return (
-    <div ref={setArea} className="artisan-editor">
+    <div ref={setArea} className="artisan-editor" inert={locked}>
       {initialContentFits && <Toolbar editor={editor} />}
       <main className="page sheet">
         <div className="paper">

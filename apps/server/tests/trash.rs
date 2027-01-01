@@ -32,6 +32,34 @@ async fn 지운다(h: &Harness, owner: &Session, post: &Value) {
     assert_eq!(reply.status, StatusCode::NO_CONTENT, "{}", reply.text());
 }
 
+async fn 휴지통에서_읽는다(h: &Harness, owner: &Session, post: &Value) -> Reply {
+    h.get(&format!(
+        "/api/trash/posts/{}",
+        post["id"].as_str().unwrap()
+    ))
+    .session(owner)
+    .await
+}
+
+async fn 본문을_쓴_초안(
+    h: &Harness,
+    owner: &Session,
+    title: &str,
+    blocks: Value,
+    category: Option<&str>,
+) -> Value {
+    let post = 새_초안(h, owner).await;
+    let body = json!({ "type": "doc", "content": blocks });
+    let edit = json!({ "title": title, "body": body, "category_id": category });
+    let saved = 글을_저장한다(h, owner, &post, edit).await;
+    assert_eq!(saved.status, StatusCode::OK, "{}", saved.text());
+    saved.json()
+}
+
+fn 문단(text: &str) -> Value {
+    json!({ "type": "paragraph", "content": [{ "type": "text", "text": text }] })
+}
+
 async fn 휴지통(h: &Harness, owner: &Session) -> Value {
     let reply = h.get("/api/trash").session(owner).await;
     assert_eq!(reply.status, StatusCode::OK, "{}", reply.text());
@@ -69,6 +97,9 @@ async fn 지운_글은_지운_때와_지운_이와_저절로_지워질_때와_�
                 "kind": "post",
                 "id": later["id"],
                 "title": "나중에 지운 글",
+                "first_line": "가가가가가",
+                "category_path": [],
+                "published_on": null,
                 "deleted_at": "2026-12-06T01:00:00Z",
                 "deleted_by": "주인",
                 "purge_at": "2027-01-05T01:00:00Z",
@@ -77,12 +108,159 @@ async fn 지운_글은_지운_때와_지운_이와_저절로_지워질_때와_�
                 "kind": "post",
                 "id": first["id"],
                 "title": "먼저 지운 글",
+                "first_line": "가가가가가",
+                "category_path": [],
+                "published_on": null,
                 "deleted_at": "2026-12-04T01:00:00Z",
                 "deleted_by": "주인",
                 "purge_at": "2027-01-03T01:00:00Z",
             },
         ])
     );
+}
+
+#[sqlx::test]
+async fn 휴지통은_지운_글이_있던_카테고리의_경로와_발행한_적이_있는지를_알려_준다(
+    pool: PgPool,
+) {
+    let h = Harness::new(pool).await;
+    let owner = h.log_in().await;
+    let life = 카테고리(&h, &owner, "일상").await;
+    let garden = 하위_카테고리(&h, &owner, "텃밭", &life).await;
+    let published_before = 비공개_글(&h, &owner, "발행했던 글", &garden).await;
+    let never_published = 초안(&h, &owner, "발행한 적 없는 글", Some(&life)).await;
+    let uncategorized = 초안(&h, &owner, "미분류 글", None).await;
+    for post in [&published_before, &never_published, &uncategorized] {
+        h.clock.advance(TimeDelta::days(1));
+        지운다(&h, &owner, post).await;
+    }
+
+    let trash = 휴지통(&h, &owner).await;
+
+    let seen: Vec<Value> = trash
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|item| json!([item["title"], item["category_path"], item["published_on"]]))
+        .collect();
+    assert_eq!(
+        seen,
+        [
+            json!(["미분류 글", [], null]),
+            json!(["발행한 적 없는 글", ["일상"], null]),
+            json!(["발행했던 글", ["일상", "텃밭"], "2026-12-04"]),
+        ]
+    );
+}
+
+#[sqlx::test]
+async fn 휴지통의_첫_줄은_어떤_블록이든_처음_나오는_글자_한_줄이다(
+    pool: PgPool,
+) {
+    let h = Harness::new(pool).await;
+    let owner = h.log_in().await;
+    let long = "가".repeat(300);
+    let bodies = [
+        (
+            json!([문단("  "), 문단("첫 문단"), 문단("둘째 문단")]),
+            "첫 문단".to_owned(),
+        ),
+        (
+            json!([
+                { "type": "heading", "attrs": { "level": 1 }, "content": [{ "type": "text", "text": "소제목" }] },
+                문단("첫 문단"),
+            ]),
+            "소제목".to_owned(),
+        ),
+        (
+            json!([{ "type": "codeBlock", "content": [{ "type": "text", "text": "\nlet a = 1;\nlet b = 2;" }] }]),
+            "let a = 1;".to_owned(),
+        ),
+        (json!([문단(&long)]), "가".repeat(200)),
+        (json!([{ "type": "paragraph" }]), String::new()),
+    ];
+
+    for (blocks, first_line) in bodies {
+        let post = 본문을_쓴_초안(&h, &owner, "", blocks, None).await;
+        지운다(&h, &owner, &post).await;
+        h.clock.advance(TimeDelta::minutes(1));
+        let newest = 휴지통(&h, &owner).await[0].clone();
+        assert_eq!(newest["id"], post["id"]);
+        assert_eq!(newest["title"], "");
+        assert_eq!(newest["first_line"], first_line);
+    }
+}
+
+#[sqlx::test]
+async fn 휴지통에_있는_글의_본문을_독자가_보는_모양으로_읽는다(
+    pool: PgPool,
+) {
+    let h = Harness::new(pool).await;
+    let owner = h.log_in().await;
+    let blocks = json!([
+        문단("첫 문단 <b>"),
+        { "type": "heading", "attrs": { "level": 1 }, "content": [{ "type": "text", "text": "소제목" }] },
+    ]);
+    let post = 본문을_쓴_초안(&h, &owner, "지운 글", blocks, None).await;
+    지운다(&h, &owner, &post).await;
+    let trash = 휴지통(&h, &owner).await;
+
+    let read = 휴지통에서_읽는다(&h, &owner, &post).await;
+
+    assert_eq!(read.status, StatusCode::OK, "{}", read.text());
+    assert_eq!(
+        read.json(),
+        json!({ "html": "<p>첫 문단 &lt;b&gt;</p>\n<h2 id=\"소제목\"><a data-anchor href=\"#소제목\" aria-hidden=\"true\" tabindex=\"-1\">#</a>소제목</h2>" })
+    );
+    assert_eq!(휴지통(&h, &owner).await, trash);
+}
+
+#[sqlx::test]
+async fn 휴지통에_있는_글은_읽기만_하고_고치지_못한다(pool: PgPool) {
+    let h = Harness::new(pool).await;
+    let owner = h.log_in().await;
+    let post = 초안(&h, &owner, "지운 글", None).await;
+    지운다(&h, &owner, &post).await;
+    let before = 휴지통에서_읽는다(&h, &owner, &post).await.json();
+    let edit = json!({
+        "title": "고친 제목",
+        "body": 글자_본문(1),
+        "cover": null,
+        "category_id": null,
+        "version": post["version"],
+    });
+    let path = format!("/api/trash/posts/{}", post["id"].as_str().unwrap());
+
+    let put = h.put(&path).session(&owner).json(edit.clone()).await;
+    let posted = h.post(&path).session(&owner).json(edit).await;
+
+    for reply in [put, posted] {
+        assert_eq!(
+            reply.status,
+            StatusCode::METHOD_NOT_ALLOWED,
+            "{}",
+            reply.text()
+        );
+    }
+    assert_eq!(휴지통에서_읽는다(&h, &owner, &post).await.json(), before);
+    assert_eq!(휴지통(&h, &owner).await[0]["title"], "지운 글");
+}
+
+#[sqlx::test]
+async fn 휴지통에_없는_글의_본문은_휴지통에서_읽을_수_없다(pool: PgPool) {
+    let h = Harness::new(pool).await;
+    let owner = h.log_in().await;
+    let never_deleted = 초안(&h, &owner, "지우지 않은 글", None).await;
+    let restored = 초안(&h, &owner, "이미 꺼낸 글", None).await;
+    지운다(&h, &owner, &restored).await;
+    꺼낸_글(&h, &owner, &restored).await;
+    let unknown = json!({ "id": "01936f1e-0000-7000-8000-000000000000" });
+
+    for post in [&never_deleted, &restored, &unknown] {
+        let reply = 휴지통에서_읽는다(&h, &owner, post).await;
+        assert_eq!(reply.status, StatusCode::NOT_FOUND, "{}", reply.text());
+        assert_eq!(reply.error_code(), "not_found");
+    }
 }
 
 #[sqlx::test]
@@ -312,7 +490,7 @@ async fn 휴지통의_글은_카테고리_지우기를_막지_않고_꺼내면_�
 }
 
 #[sqlx::test]
-async fn 다른_블로그의_주인은_남의_휴지통을_보거나_꺼낼_수_없다(
+async fn 다른_블로그의_주인은_남의_휴지통을_보거나_읽거나_꺼낼_수_없다(
     pool: PgPool,
 ) {
     let h = Harness::new(pool).await;
@@ -323,30 +501,32 @@ async fn 다른_블로그의_주인은_남의_휴지통을_보거나_꺼낼_수_
     let trash = 휴지통(&h, &owner).await;
 
     let seen_by_other = 휴지통(&h, &other.owner).await;
+    let read_by_other = 휴지통에서_읽는다(&h, &other.owner, &post).await;
     let restored_by_other = 꺼낸다(&h, &other.owner, &post).await;
 
     assert_eq!(seen_by_other, json!([]));
+    assert_eq!(read_by_other.status, StatusCode::NOT_FOUND);
+    assert_eq!(read_by_other.error_code(), "not_found");
     assert_eq!(restored_by_other.status, StatusCode::NOT_FOUND);
     assert_eq!(restored_by_other.error_code(), "not_found");
     assert_eq!(휴지통(&h, &owner).await, trash);
 }
 
 #[sqlx::test]
-async fn 로그인하지_않으면_휴지통을_보거나_꺼낼_수_없다(pool: PgPool) {
+async fn 로그인하지_않으면_휴지통을_보거나_읽거나_꺼낼_수_없다(
+    pool: PgPool,
+) {
     let h = Harness::new(pool).await;
     let owner = h.log_in().await;
     let post = 초안(&h, &owner, "지운 글", None).await;
     지운다(&h, &owner, &post).await;
 
     let list = h.get("/api/trash").await;
-    let restore = h
-        .post(&format!(
-            "/api/trash/posts/{}/restore",
-            post["id"].as_str().unwrap()
-        ))
-        .await;
+    let path = format!("/api/trash/posts/{}", post["id"].as_str().unwrap());
+    let read = h.get(&path).await;
+    let restore = h.post(&format!("{path}/restore")).await;
 
-    for reply in [list, restore] {
+    for reply in [list, read, restore] {
         assert_eq!(reply.status, StatusCode::UNAUTHORIZED, "{}", reply.text());
         assert_eq!(reply.error_code(), "unauthorized");
     }

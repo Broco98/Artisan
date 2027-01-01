@@ -50,6 +50,10 @@ impl CategoryPath {
             None => self.name.clone(),
         }
     }
+
+    pub fn names(self) -> Vec<String> {
+        self.parent.into_iter().chain([self.name]).collect()
+    }
 }
 
 pub fn category_at_path(
@@ -223,6 +227,9 @@ pub const KEPT_IN_TRASH: TimeDelta = TimeDelta::days(30);
 pub struct TrashedPost {
     pub id: Uuid,
     pub title: String,
+    pub first_line: String,
+    pub category: Option<CategoryPath>,
+    pub published_on: Option<NaiveDate>,
     pub deleted_at: DateTime<Utc>,
     pub deleted_by: String,
 }
