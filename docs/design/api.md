@@ -2,7 +2,7 @@
 
 ## 계층
 
-- `apps/server/src`의 맨 위 폴더는 기능이다(ADR 0026): `posts`, `categories`, `cards`, `images`, `link_previews`, `writing_records`, `owner`, `blog`, `reading`(독자 화면), 그리고 본문 IR `content`. 기능 폴더 안은 `domain.rs`(규칙) ← `store.rs`(SQL) ← `usecases.rs`(동작의 순서와 트랜잭션) ← `http.rs`(axum 핸들러와 ts-rs 타입)로 나누고, 필요한 파일만 둔다. 원이 커지면 `http.rs`와 `http/<부분>.rs`처럼 같은 이름의 폴더 모듈로 나눈다(`reading/http/templates.rs`, `images/store/files.rs`).
+- `apps/server/src`의 맨 위 폴더는 기능이다(ADR 0026): `posts`, `categories`, `cards`, `drawers`(메모리), `images`, `link_previews`, `writing_records`, `owner`, `blog`, `reading`(독자 화면), 그리고 본문 IR `content`. 기능 폴더 안은 `domain.rs`(규칙) ← `store.rs`(SQL) ← `usecases.rs`(동작의 순서와 트랜잭션) ← `http.rs`(axum 핸들러와 ts-rs 타입)로 나누고, 필요한 파일만 둔다. 원이 커지면 `http.rs`와 `http/<부분>.rs`처럼 같은 이름의 폴더 모듈로 나눈다(`reading/http/templates.rs`, `images/store/files.rs`).
 - 기능의 `mod.rs`는 `mod`와 다른 기능·`lib.rs`가 쓰는 것의 `pub use`만 둔다. 기능 안의 파일은 자기 `mod.rs`를 거치지 않고 옆 파일에서 가져온다. `mod.rs`를 거치면 파일 순환이 되어 `tests/architecture.rs`가 막는다.
 - 기능이 아닌 맨 위 모듈은 공용 부품이다: `config`, `clock`, `error`(`ErrorCode`, `ApiError`), `blog_id`(`BlogId`), `image_file`(`ImageFile`, `ImageFormat`), `web`(HTTP 공용 부품: `Json`·`Path`·`Query` 추출기, 오류 응답, CSRF 헤더, `Owner`·`RequestBlog` 추출기). 공용 부품은 기능을 부르지 않는다. `lib.rs`는 `AppState`를 두고 기능들의 라우터를 합친다. `test_support`는 테스트가 쓰는 `owner`의 함수를 다시 연다.
 - 기능 사이에 부를 수 있는 화살표, 순환 금지, `domain.rs`가 쓰지 않는 크레이트(sqlx, axum, axum_extra, tower_http, reqwest, tokio, ts_rs), `ApiError`·`web`·`AppState`를 `http.rs`만 쓰는 것, 쿼리를 `store.rs`에서만 돌리는 것은 `apps/server/tests/architecture.rs`가 검사한다(`scripts/check.sh arch`, ADR 0027).

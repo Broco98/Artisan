@@ -5,6 +5,8 @@ import { CardEditPage } from '@/pages/card-edit'
 import { CardsPage, cardsSearch } from '@/pages/cards'
 import { HomePage } from '@/pages/home'
 import { LoginPage } from '@/pages/login'
+import { MemoriesPage } from '@/pages/memories'
+import { MemoryEditPage } from '@/pages/memory-edit'
 import { PostEditPage } from '@/pages/post-edit'
 import { PostsPage } from '@/pages/posts'
 import { SettingsPage } from '@/pages/settings'
@@ -111,6 +113,23 @@ export const cardEditRoute = createRoute({
   component: CardEditPage,
 })
 
+const memoryDrawerRoute = createRoute({
+  getParentRoute: () => ownerRoute,
+  path: 'memory',
+})
+
+export const memoriesRoute = createRoute({
+  getParentRoute: () => memoryDrawerRoute,
+  path: '/',
+  component: MemoriesPage,
+})
+
+export const memoryEditRoute = createRoute({
+  getParentRoute: () => memoryDrawerRoute,
+  path: '$',
+  component: MemoryEditPage,
+})
+
 export const postsRoute = createRoute({
   getParentRoute: () => ownerRoute,
   path: 'posts',
@@ -152,6 +171,7 @@ const routeTree = rootRoute.addChildren([
     settingsRoute,
     cardsRoute,
     cardEditRoute,
+    memoryDrawerRoute.addChildren([memoriesRoute, memoryEditRoute]),
     postsRoute,
     postEditRoute,
     unknownRoute,

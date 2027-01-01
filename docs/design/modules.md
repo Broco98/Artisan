@@ -17,7 +17,7 @@
 
 ## Studio의 파일과 의존 방향
 
-[라우터](../../apps/studio/src/app/router.tsx)는 로그인한 주인을 전체 글로 보낸다. 홈(`/admin/home`)에서는 프로필을 고친다. 기존 `/admin/`과 `/admin/categories`도 `/admin/posts`로 연결한다. 목록과 편집은 각각 주소가 있는 독립 페이지다. 카테고리는 두 페이지에서 같은 사이드바로 관리한다. 이전 영감 카드 주소와 데이터는 보존하고 기본 탐색에서는 제외했다.
+[라우터](../../apps/studio/src/app/router.tsx)는 로그인한 주인을 전체 글로 보낸다. 홈(`/admin/home`)에서는 프로필을 고친다. 기존 `/admin/`과 `/admin/categories`도 `/admin/posts`로 연결한다. 목록과 편집은 각각 주소가 있는 독립 페이지다. 카테고리는 두 페이지에서 같은 사이드바로 관리한다. 이전 영감 카드 주소와 데이터는 보존하고 기본 탐색에서는 제외했다. 메모리(`/admin/memory`)는 글과 따로인 목록과 화면이고 [memory.md](memory.md)에 적었다.
 
 ```text
 apps/studio/src/

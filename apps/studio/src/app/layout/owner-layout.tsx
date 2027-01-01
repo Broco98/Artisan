@@ -111,7 +111,7 @@ function OwnerFrame() {
     }),
     [wide, asReader],
   )
-  const atList = location.pathname.endsWith('/posts')
+  const atList = location.pathname === '/posts'
   const menu = {
     category,
     holding,

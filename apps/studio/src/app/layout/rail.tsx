@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
-import { Folder, House, Inbox, PanelLeft, PenLine, Rows3, Search, Trash2, type LucideIcon } from 'lucide-react'
+import { Files, Folder, House, Inbox, PanelLeft, PenLine, Rows3, Search, Trash2, type LucideIcon } from 'lucide-react'
 import { Popover } from 'radix-ui'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -61,6 +61,14 @@ export function Rail({ atList, category, holding, flip, openSearch, editCategori
         aria-label={t('home.title')}
       >
         <House />
+      </Link>
+      <Link
+        to="/memory"
+        search={(now) => ({ ...now, category: undefined, reader: undefined })}
+        className="round"
+        aria-label={t('memory.title')}
+      >
+        <Files />
       </Link>
       {shelf(undefined, t('posts.title'), Rows3)}
       {shelf(UNCATEGORIZED, t('postEdit.category.none'), Inbox)}
