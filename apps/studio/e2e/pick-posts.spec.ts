@@ -88,3 +88,42 @@ test('고친 내용이 있는 글은 물어본 뒤에 비공개로 바꾸고, �
   await expect(page.locator('.toast').getByRole('button')).toHaveCount(0)
   expect(await stateOf(page, id)).toBe('private')
 })
+
+test('고른 글을 묻지 않고 지우고, 공개 글은 남겨 까닭을 말하며, 되돌리기로 모두 제자리에 돌아온다', async ({ page }) => {
+  await logIn(page)
+  const category = await createCategory(page, '골라서 지우기')
+  const drafts = [
+    await createPost(page, '지울 글 하나', [paragraph('본문')], category),
+    await createPost(page, '지울 글 둘', [paragraph('본문')], category),
+  ]
+  const shown = await createPost(page, '독자가 읽는 글', [paragraph('본문')], category)
+  const read = async (id: string) => page.request.get(`/api/posts/${id}`)
+  const { version } = (await (await read(shown)).json()) as { version: number }
+  await page.request.post(`/api/posts/${shown}/publish`, { headers, data: { version } })
+  const before = await Promise.all(drafts.map(async (id) => (await read(id)).json()))
+  await page.goto(`/admin/posts?category=${category}`)
+  const rows = page.getByRole('main').locator('.rows > li')
+  await expect(rows).toHaveCount(3)
+  await page.getByRole('button', { name: ko.posts.pick.start, exact: true }).click()
+  for (const box of await page.getByRole('checkbox').all()) await box.check()
+  const bar = page.getByRole('toolbar', { name: ko.posts.decide.label })
+
+  await bar.getByRole('button', { name: ko.posts.decide.delete.button }).click()
+
+  await expect(page.locator('.toast')).toContainText('2편을 지웠어요. 30일 동안 휴지통에 있어요.')
+  await expect(page.locator('.toast')).toContainText('공개 글 1편은 먼저 비공개로 바꿔야 지울 수 있어요.')
+  await expect(page.getByRole('alertdialog')).toHaveCount(0)
+  await expect(rows).toHaveCount(1)
+  await expect(rows).toContainText('독자가 읽는 글')
+  for (const id of drafts) expect((await read(id)).status()).toBe(404)
+
+  await page.locator('.toast').getByRole('button', { name: ko.common.undo }).click()
+  await expect(rows).toHaveCount(3)
+  expect(await Promise.all(drafts.map(async (id) => (await read(id)).json()))).toEqual(before)
+
+  await expect(bar).toContainText('1편 골랐어요')
+  await bar.getByRole('button', { name: ko.posts.decide.delete.button }).click()
+  const refusal = page.getByRole('alertdialog')
+  await expect(refusal).toContainText(ko.trash.publicHelp)
+  await expect(refusal.getByRole('button')).toHaveText([ko.common.understood])
+})

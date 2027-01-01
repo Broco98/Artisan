@@ -114,6 +114,10 @@ body {
   background: var(--veil);
 }
 
+body:has(.veil) .toast {
+  bottom: 120px;
+}
+
 .side {
   --row: var(--control);
 

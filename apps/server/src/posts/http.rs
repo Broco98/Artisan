@@ -11,7 +11,7 @@ use ts_rs::TS;
 use uuid::Uuid;
 
 use super::{
-    domain::{self, MarkdownEdit, PostEdit, PostRefusal},
+    domain::{self, CategoryPath, MarkdownEdit, PostEdit, PostRefusal},
     usecases::{self, PostError},
 };
 use crate::{
@@ -35,6 +35,7 @@ pub fn router() -> Router<AppState> {
         .route("/posts/{id}/publish", post(publish))
         .route("/posts/{id}/unpublish", post(unpublish))
         .route("/trash", get(trash))
+        .route("/trash/posts/{id}", get(read_trashed))
         .route("/trash/posts/{id}/restore", post(restore))
 }
 
@@ -242,6 +243,9 @@ pub struct TrashItem {
     pub kind: TrashKind,
     pub id: Uuid,
     pub title: String,
+    pub first_line: String,
+    pub category_path: Vec<String>,
+    pub published_on: Option<NaiveDate>,
     pub deleted_at: DateTime<Utc>,
     pub deleted_by: String,
     pub purge_at: DateTime<Utc>,
@@ -254,6 +258,9 @@ impl From<domain::TrashedPost> for TrashItem {
             id: post.id,
             purge_at: post.purge_at(),
             title: post.title,
+            first_line: post.first_line,
+            category_path: post.category.map(CategoryPath::names).unwrap_or_default(),
+            published_on: post.published_on,
             deleted_at: post.deleted_at,
             deleted_by: post.deleted_by,
         }
@@ -264,6 +271,12 @@ impl From<domain::TrashedPost> for TrashItem {
 #[ts(export)]
 pub struct TrashList {
     pub items: Vec<TrashItem>,
+}
+
+#[derive(Debug, Serialize, TS)]
+#[ts(export)]
+pub struct TrashedBody {
+    pub html: String,
 }
 
 fn api_error(e: PostError) -> ApiError {
@@ -483,6 +496,18 @@ async fn trash(State(state): State<AppState>, owner: Owner) -> Result<Json<Trash
     Ok(Json(TrashList {
         items: posts.into_iter().map(TrashItem::from).collect(),
     }))
+}
+
+async fn read_trashed(
+    State(state): State<AppState>,
+    owner: Owner,
+    Path(id): Path<Uuid>,
+) -> Result<Json<TrashedBody>, ApiError> {
+    let document = usecases::read_trashed(&state.pool, owner.blog, id)
+        .await
+        .map_err(api_error)?;
+    let (body, _) = document.render(&[]);
+    Ok(Json(TrashedBody { html: body.html }))
 }
 
 async fn restore(

@@ -31,6 +31,16 @@ impl Document {
         )
     }
 
+    pub fn first_line(&self) -> String {
+        ir::texts(&self.0)
+            .iter()
+            .flat_map(|text| text.lines())
+            .map(str::trim)
+            .find(|line| !line.is_empty())
+            .map(|line| line.chars().take(SUMMARY_CHARS).collect())
+            .unwrap_or_default()
+    }
+
     pub fn render(&self, reserved_ids: &[&str]) -> (html::RenderedBody, u32) {
         (
             html::render(&self.0, reserved_ids),

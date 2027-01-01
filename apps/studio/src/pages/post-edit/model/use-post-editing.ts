@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next'
 import { categoriesKey, categoriesQuery, flattenCategories } from '@/entities/category'
 import { deletePost, postQuery, postsKey, publishPost, unpublishPost, updatePost } from '@/entities/post'
 import { useRemoveThenLeave, useSavingAutosave } from '@/features/autosave'
+import { useTrashNotice } from '@/features/undo-trash'
 import { versionConflict, type Post } from '@/shared/api'
 import { errorMessage } from '@/shared/lib/error-message'
 import { useNotice } from '@/shared/ui/notice'
@@ -23,6 +24,7 @@ export function usePostEditing(initialPost: Post, onLoad: (post: Post) => void) 
   const { t } = useTranslation()
   const queryClient = useQueryClient()
   const say = useNotice()
+  const { named, sayDeleted } = useTrashNotice()
   const [title, setTitle] = useState(initialPost.title)
   const [categoryId, setCategoryId] = useState(initialPost.category_id)
   const [cover, setCover] = useState(initialPost.cover)
@@ -120,7 +122,14 @@ export function usePostEditing(initialPost: Post, onLoad: (post: Post) => void) 
     queryKey: () => postQuery(initialPost.id).queryKey,
     listKey: [...postsKey, 'list'],
     to: '/posts',
+    onLeft: () => sayDeleted(t('trash.deleted', { what: named(draft.current.title) }), [initialPost.id]),
+    onError: (error) => say(error instanceof SaveFailed ? t('postEdit.delete.saveFailed') : errorMessage(error)),
   })
+
+  function startRemove() {
+    if (uploading) say(t('postEdit.delete.uploading'))
+    else remove.mutate()
+  }
 
   function changeCover(value: string | null) {
     setCover(value)
@@ -173,8 +182,9 @@ export function usePostEditing(initialPost: Post, onLoad: (post: Post) => void) 
     onLoad(theirs)
   }
 
-  const status =
-    autosave.status === 'idle'
+  const status = remove.isPending
+    ? t('postEdit.delete.deleting')
+    : autosave.status === 'idle'
       ? null
       : t(`postEdit.save.${autosave.waitingForNetwork ? 'offline' : autosave.status}`)
   const publishProblem = needCategory
@@ -184,11 +194,6 @@ export function usePostEditing(initialPost: Post, onLoad: (post: Post) => void) 
       : publish.error instanceof SaveFailed
         ? t('postEdit.publish.saveFailed')
         : errorMessage(publish.error)
-  const removeProblem = !remove.isError
-    ? null
-    : remove.error instanceof SaveFailed
-      ? t('postEdit.delete.saveFailed')
-      : errorMessage(remove.error)
   const unpublishProblem = unpublish.isError ? errorMessage(unpublish.error) : null
 
   useBlocker({
@@ -214,7 +219,7 @@ export function usePostEditing(initialPost: Post, onLoad: (post: Post) => void) 
     autosave,
     publish,
     unpublish,
-    remove,
+    removing: remove.isPending,
     serverPost,
     uploading,
     trackUpload,
@@ -226,8 +231,8 @@ export function usePostEditing(initialPost: Post, onLoad: (post: Post) => void) 
     overwrite,
     startPublish,
     startUnpublish,
+    startRemove,
     status,
-    removeProblem,
     problem: publishProblem ?? unpublishProblem,
     snapshot: () => draft.current,
   }
