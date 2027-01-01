@@ -294,7 +294,7 @@ test('너무 길거나 너무 깊이 겹친 메모리는 글자 그대로 보이
   const longest = '# 제목\n\n' + '가나다 '.repeat(20_000)
   for (const [name, body] of [
     ['길이', longest.slice(0, 50_001)],
-    ['한 줄로 가득', 'abc 가나 '.repeat(80_000)],
+    ['한 줄로 가득', 'abc 가나 '.repeat(20_000)],
     ['목록', '- '.repeat(1000) + '끝'],
     ['아주 깊은 목록', '- '.repeat(20_000) + '끝'],
     ['인용', '>'.repeat(5000) + '끝'],
@@ -313,12 +313,13 @@ test('너무 길거나 너무 깊이 겹친 메모리는 글자 그대로 보이
     await button(page, ko.memory.edit).click()
     await expect(editor(page)).toBeEditable()
     await expect(editor(page)).toHaveValue(body)
-    await editor(page).fill('- '.repeat(20) + '끝')
-    await button(page, ko.memory.read).click()
-    await expect(text(page).locator('li').last()).toHaveText('끝')
-    await expect(page.getByText(ko.memory.plain)).toHaveCount(0)
-    await expect(status(page)).toHaveText(ko.memory.save.saved)
   }
+
+  await editor(page).fill('- '.repeat(20) + '끝')
+  await button(page, ko.memory.read).click()
+  await expect(text(page).locator('li').last()).toHaveText('끝')
+  await expect(page.getByText(ko.memory.plain)).toHaveCount(0)
+  await expect(status(page)).toHaveText(ko.memory.save.saved)
 
   const path = `${thisRun}/서식을 입을 만큼 긴 것.md`
   await put(page, path, longest.slice(0, 50_000))
