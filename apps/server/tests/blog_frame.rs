@@ -76,6 +76,44 @@ async fn 어느_화면에서나_블로그_이름과_아티잔_링크는_사이�
     }
 }
 
+#[sqlx::test]
+async fn 공개_페이지는_로그인한_주인에게도_독자에게_나가는_것과_같다(
+    pool: PgPool,
+) {
+    let h = Harness::new(pool).await;
+    let owner = h.log_in().await;
+    let category = 카테고리(&h, &owner, "개발").await;
+    let post = 공개_글(&h, &owner, "공개한 제목", &category).await;
+    초안(&h, &owner, "나만 보는 글", &category).await;
+    let edited = 글을_저장한다(
+        &h,
+        &owner,
+        &post,
+        json!({ "title": "아직 내보내지 않은 제목", "body": 글자_본문(10), "category_id": category }),
+    )
+    .await;
+    assert_eq!(edited.status, StatusCode::OK, "{}", edited.text());
+
+    for path in [
+        "/",
+        "/posts",
+        "/posts?q=제목",
+        "/posts/1",
+        "/posts/2",
+        "/categories/1",
+        "/rss.xml",
+        "/sitemap.xml",
+    ] {
+        let reader = h.get(path).await;
+        let same = h.get(path).session(&owner).await;
+        assert_eq!(same.status, reader.status, "{path}");
+        assert_eq!(same.headers, reader.headers, "{path}");
+        assert_eq!(same.text(), reader.text(), "{path}");
+        assert!(!same.text().contains("나만 보는 글"), "{path}");
+        assert!(!same.text().contains("아직 내보내지 않은 제목"), "{path}");
+    }
+}
+
 fn 카테고리_표시(page: &Page) -> Vec<(String, String)> {
     let links = Selector::parse("nav[aria-label='카테고리'] a").unwrap();
     page.html

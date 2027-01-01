@@ -3,7 +3,7 @@ import { CODE_LANGUAGES, type CodeLanguage } from '../src/pages/post-edit/config
 import { ko } from '../src/shared/i18n/ko.ts'
 import { textContrast } from './contrast.ts'
 import { E2E } from './env.ts'
-import { pick, turnToReader } from './studio.ts'
+import { pick, seeAsReader } from './studio.ts'
 
 const headers = { 'X-Artisan': '1' }
 
@@ -144,7 +144,7 @@ test('글쓰기 화면과 독자 화면의 코드는 바탕과 4.5:1 이상이�
       expect(await textContrast(body.locator(text).first()), text).toBeGreaterThanOrEqual(4.5)
   }
   await expectReadable(editor)
-  const preview = (await turnToReader(page)).locator('article')
+  const preview = (await seeAsReader(page)).locator('article')
   await expect(preview.locator('.hl-keyword').first()).toBeVisible()
   await expectReadable(preview)
 })

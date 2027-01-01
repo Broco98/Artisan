@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 
-const SIDEBAR_MEMORY = 'artisan-sidebar'
+const SIDEBAR_MEMORY = 'artisan-workroom-sidebar'
 
 function remembered(): boolean {
   try {

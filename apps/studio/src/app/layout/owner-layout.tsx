@@ -8,7 +8,7 @@ import { postQuery } from '@/entities/post'
 import { SaveBeforeLogout } from '@/features/autosave'
 import { LogInAgainDialog } from '@/features/log-in'
 import { CategoryWindow } from '@/features/manage-categories'
-import { ReaderContext, ReaderFrames, useReading } from '@/features/see-as-reader'
+import { ReaderContext, ReaderView, useReading } from '@/features/see-as-reader'
 import { useMediaQuery } from '@/shared/lib/use-media-query'
 import { NoticeProvider } from '@/shared/ui/notice'
 import { StudioFrameContext } from '@/shared/ui/top-bar'
@@ -41,7 +41,6 @@ function OwnerFrame() {
   const holding = useCategoryOfOpenPost()
   const sessionEnded = useSessionEnded()
   const reading = useReading()
-  const { shown: asReader, onPhone } = reading.reader
   const wide = useMediaQuery('(min-width: 960px)')
   const [besideOpen, setBesideOpen] = useBeside()
   const [drawerOpen, setDrawerOpen] = useState(false)
@@ -71,17 +70,14 @@ function OwnerFrame() {
       ?.focus({ preventScroll: true })
   }
   function flipByKey() {
-    if (asReader && (onPhone || !wide)) reading.openMenu()
-    else if (wide) setBesideOpen(!besideOpen)
+    if (wide) setBesideOpen(!besideOpen)
     else showSidebar(!drawerOpen)
   }
-  const openMenu = useRef(reading.openMenu)
   const flipNow = useRef(flipByKey)
   const showSidebarNow = useRef(showSidebar)
   useEffect(() => {
     flipNow.current = flipByKey
     showSidebarNow.current = showSidebar
-    openMenu.current = reading.openMenu
   })
   useEffect(() => {
     const keyDown = (event: KeyboardEvent) => {
@@ -106,10 +102,10 @@ function OwnerFrame() {
   const frame = useMemo(
     () => ({
       menuBeside: wide,
-      openSidebar: () => (asReader ? openMenu.current() : showSidebarNow.current(true)),
+      openSidebar: () => showSidebarNow.current(true),
       openSearch: () => setSearching(true),
     }),
-    [wide, asReader],
+    [wide],
   )
   const atList = location.pathname === '/posts'
   const menu = {
@@ -124,6 +120,10 @@ function OwnerFrame() {
       setDrawerOpen(false)
       setEditingCategories(true)
     },
+    seeBlog: () => {
+      if (drawerOpen) showSidebar(false)
+      reading.reader.open('blog')
+    },
     logOut: () => logout.mutate(),
   }
   return (
@@ -131,31 +131,32 @@ function OwnerFrame() {
       <div
         className="shell"
         data-side={open ? 'open' : 'closed'}
-        data-reader={asReader ? (onPhone ? 'phone' : 'whole') : undefined}
         inert={logout.isPending}
       >
-        <ReaderFrames {...reading} />
-        {open && (
-          <div
-            className="side-holder"
-            onClick={(event) => {
-              if (event.target instanceof Element && event.target.closest('a')) setDrawerOpen(false)
-            }}
-          >
-            <Sidebar atList={atList} {...menu} />
+        <div className="workroom" inert={reading.shown}>
+          {open && (
+            <div
+              className="side-holder"
+              onClick={(event) => {
+                if (event.target instanceof Element && event.target.closest('a')) setDrawerOpen(false)
+              }}
+            >
+              <Sidebar atList={atList} {...menu} />
+            </div>
+          )}
+          {wide && !open && <Rail atList={atList} {...menu} />}
+          {drawerOpen && (
+            <button className="veil" tabIndex={-1} aria-label={t('admin.closeBackdrop')} onClick={() => showSidebar(false)} />
+          )}
+          <div className="main" inert={drawerOpen}>
+            <StudioFrameContext value={frame}>
+              <SaveBeforeLogout.Provider value={saveBeforeLogout}>
+                <Outlet />
+              </SaveBeforeLogout.Provider>
+            </StudioFrameContext>
           </div>
-        )}
-        {wide && !open && <Rail atList={atList} {...menu} />}
-        {drawerOpen && (
-          <button className="veil" tabIndex={-1} aria-label={t('admin.closeBackdrop')} onClick={() => showSidebar(false)} />
-        )}
-        <div className="main" inert={drawerOpen}>
-          <StudioFrameContext value={frame}>
-            <SaveBeforeLogout.Provider value={saveBeforeLogout}>
-              <Outlet />
-            </SaveBeforeLogout.Provider>
-          </StudioFrameContext>
         </div>
+        <ReaderView {...reading} />
         <LogInAgainDialog open={sessionEnded} />
         {searching && <PostSearch close={() => setSearching(false)} />}
         {editingCategories && <CategoryWindow close={() => setEditingCategories(false)} />}

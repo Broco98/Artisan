@@ -17,7 +17,7 @@ export function TrashPage() {
   const trash = useQuery(trashQuery)
   return (
     <>
-      <StudioBar forReader={false} />
+      <StudioBar />
       <main className="page flex flex-col gap-4">
         <h1 className="page-title">{t('trash.title')}</h1>
         {trash.isPending ? (

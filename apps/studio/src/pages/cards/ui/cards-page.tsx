@@ -60,7 +60,7 @@ export function CardsPage() {
 
   return (
     <>
-      <StudioBar forReader={false} />
+      <StudioBar />
       <main className="page flex flex-col gap-4">
         <header className="flex items-center justify-between gap-4">
           <h1 className="page-title">{t('cards.title')}</h1>

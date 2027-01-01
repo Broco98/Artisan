@@ -1,41 +1,42 @@
 import { createContext, useContext, useEffect } from 'react'
 
-export interface ReaderView {
+export interface ReaderPage {
   key: string
   path?: string
-  page?: string
-  place?: string
+  html?: string
+  address?: string
+  visited?: boolean
 }
 
-export type Sight = ReaderView | 'preparing' | null
+export type PostSight = ReaderPage | 'preparing' | 'unavailable'
+
+export type Asked = 'blog' | 'post'
 
 export interface Reader {
-  on: boolean
-  shown: boolean
-  sight: Sight
-  onPhone: boolean
-  turn: (on: boolean) => void
-  setOnPhone: (onPhone: boolean) => void
-  look: (sight: Sight) => void
+  asked: Asked | null
+  postSight: PostSight | null
+  wordsPlace: HTMLElement | null
+  open: (asked: Asked) => void
+  close: () => void
+  setPostSight: (sight: PostSight | null) => void
 }
 
 export const ReaderContext = createContext<Reader>({
-  on: false,
-  shown: false,
-  sight: null,
-  onPhone: false,
-  turn: () => {},
-  setOnPhone: () => {},
-  look: () => {},
+  asked: null,
+  postSight: null,
+  wordsPlace: null,
+  open: () => {},
+  close: () => {},
+  setPostSight: () => {},
 })
 
 export const useReader = () => useContext(ReaderContext)
 
-export const isView = (sight: Sight): sight is ReaderView => sight !== null && sight !== 'preparing'
+export const isPage = (sight: PostSight | null): sight is ReaderPage => typeof sight === 'object' && sight !== null
 
-export function useReaderView(sight: Sight) {
-  const { look } = useReader()
-  const key = isView(sight) ? sight.key : sight
-  useEffect(() => look(sight), [look, key])
-  useEffect(() => () => look(null), [look])
+export function usePostSight(sight: PostSight) {
+  const { setPostSight } = useReader()
+  const { key, address } = isPage(sight) ? sight : { key: sight }
+  useEffect(() => setPostSight(sight), [setPostSight, key, address])
+  useEffect(() => () => setPostSight(null), [setPostSight])
 }

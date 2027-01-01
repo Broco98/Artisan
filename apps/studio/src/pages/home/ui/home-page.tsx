@@ -3,7 +3,6 @@ import { ArrowUpRight, PencilLine } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { BlogMark, meQuery } from '@/entities/owner'
-import { useReaderView } from '@/features/see-as-reader'
 import type { BlogSettings } from '@/shared/api'
 import { errorMessage } from '@/shared/lib/error-message'
 import { Button } from '@/shared/ui/button'
@@ -19,7 +18,6 @@ export function HomePage() {
   const { data: me } = useQuery(meQuery)
   const blog = useQuery(blogQuery)
   const [editing, setEditing] = useState(false)
-  useReaderView({ key: 'home', path: '/' })
   useEffect(() => {
     window.scrollTo(0, 0)
   }, [])

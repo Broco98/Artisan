@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { expect, test, type Page } from '@playwright/test'
 import { ko } from '../src/shared/i18n/ko.ts'
 import { E2E } from './env.ts'
-import { lens, openPublishWindow, pickFromAccountMenu, publishFromWindow, publishPost, turnToReader } from './studio.ts'
+import { backToWorkroom, openPublishWindow, pickFromAccountMenu, publishFromWindow, publishPost, readerButton, readerView, seeAsReader } from './studio.ts'
 
 const headers = { 'X-Artisan': '1' }
 const publish = ko.postEdit.publish
@@ -192,12 +192,16 @@ test('본문 그림을 올리는 동안에는 독자 화면과 발행을 기다�
   const buffer = readFileSync(new URL('../../server/tests/fixtures/images/ownership.png', import.meta.url))
   await (await chooser).setFiles([{ name: 'photo.png', mimeType: 'image/png', buffer }])
   await expect(editor.getByText(ko.image.uploading)).toBeVisible()
-  await expect(lens(page, ko.reader.reader)).toBeDisabled()
+  await expect(readerButton(page)).toBeDisabled()
+  await page.keyboard.press('ControlOrMeta+.')
+  await expect(page).not.toHaveURL(/reader=/)
+  await expect(readerView(page)).toHaveCount(0)
   await expect(page.getByRole('button', { name: publish.private, exact: true })).toBeDisabled()
   upload.release()
   await expect(editor.locator('figure img')).toBeVisible()
   const src = await editor.locator('figure img').getAttribute('src')
-  await expect((await turnToReader(page)).locator('figure img')).toHaveAttribute('src', src!)
+  await expect((await seeAsReader(page)).locator('figure img')).toHaveAttribute('src', src!)
+  await backToWorkroom(page)
   await page.getByRole('banner').getByRole('button', { name: publish.private, exact: true }).click()
   await publishFromWindow(page, publish.private)
   await expect(page.getByText(ko.posts.access.public, { exact: true })).toBeVisible()

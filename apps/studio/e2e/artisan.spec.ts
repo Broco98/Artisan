@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { ko } from '../src/shared/i18n/ko.ts'
 import { E2E } from './env.ts'
-import { pickFromPostMenu, publishFromWindow, turnToReader } from './studio.ts'
+import { backToWorkroom, pickFromPostMenu, publishFromWindow, seeAsReader } from './studio.ts'
 
 test('카테고리를 끌어 옮긴 뒤 글을 쓰고 독자 화면으로 보고, 발행, 전역 검색으로 이어간다', async ({ page }) => {
   await page.setViewportSize({ width: 1380, height: 900 })
@@ -33,9 +33,10 @@ test('카테고리를 끌어 옮긴 뒤 글을 쓰고 독자 화면으로 보고
   await pickFromPostMenu(page, ko.postEdit.cover.add)
   await page.getByRole('button', { name: '바다', exact: true }).click()
   await expect(page.getByRole('button', { name: '표지 바꾸기' }).locator('img')).toHaveAttribute('src', '/covers/sea.svg')
-  await expect((await turnToReader(page)).locator('article')).toContainText('처음 쓰는 문장')
+  await expect((await seeAsReader(page)).locator('article')).toContainText('처음 쓰는 문장')
   await page.getByRole('button', { name: ko.reader.phone }).click()
   await expect.poll(async () => (await page.locator('.reader-frame').boundingBox())!.width).toBeLessThanOrEqual(400)
+  await backToWorkroom(page)
   await page.getByRole('banner').getByRole('button', { name: '발행', exact: true }).click()
   await expect(page.getByRole('dialog', { name: '발행', exact: true })).toContainText('‘공부 › 아키텍처’')
   const href = await publishFromWindow(page, '발행')
