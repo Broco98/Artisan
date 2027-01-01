@@ -2,6 +2,8 @@
 
 Run every check (fmt, clippy, tests, sqlx, typecheck, the no-comments and FSD lint, E2E, the server architecture test) with `scripts/check.sh`; never retype the commands. See `docs/agents/checks.md`.
 
+Disk: every worktree grows its own 5–20 GB Cargo `target/`. `scripts/check.sh` clears the `target/` of merged worktrees as it starts. Reuse `.claude/worktrees/docs` for docs-only and ops commits, and run `scripts/disk.sh clean <name>` when you abandon a worktree. See `docs/agents/disk.md`.
+
 Keep code, scripts and configuration free of comments. Express behavior through names and tests. Record implementation rationale in `docs/design/` and lasting decisions in `docs/adr/`. Start with `docs/design/README.md` and update the relevant notes when the reasoning changes.
 
 ## Agent skills

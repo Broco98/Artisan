@@ -11,6 +11,10 @@ export ARTISAN_DB_PORT DATABASE_URL
 all="fmt clippy test sqlx typecheck types public-css comments e2e arch"
 quick="fmt comments typecheck arch"
 
+disk_ready() {
+    [ "${GITHUB_ACTIONS:-}" = true ] || scripts/disk.sh ready
+}
+
 node_ready() {
     [ -d node_modules ] || pnpm install --frozen-lockfile
 }
@@ -92,6 +96,7 @@ run() {
 }
 
 [ $# -eq 0 ] && set -- all
+disk_ready
 for arg in "$@"; do
     case $arg in
     all) for name in $all; do run "$name"; done ;;
