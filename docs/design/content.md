@@ -182,7 +182,7 @@ CommonMark는 닫히지 않은 울타리 코드를 문서 끝까지로 읽는다
 1. 서버: `content/ir.rs`, `content/from_prosemirror.rs`(match 팔), `content/html.rs`, 그 모양 `packages/styles/post-body.css`(글쓰기 화면과 같이 쓴다)
 2. Markdown 모양: 짝이 있으면 Markdown으로, 없으면 태그로 정해 위 [적는 모양](#적는-모양) 표에 적고 `content/to_markdown.rs`에 더한다. 읽는 쪽(`content/from_markdown.rs`, 태그면 `from_markdown/tags.rs`)과 IR로 원본을 만드는 쪽(`content/to_prosemirror.rs`)도 함께 더한다. 무작위 왕복 테스트(`apps/server/tests/markdown_round_trip.rs`)의 `블록`에 넣어 다시 읽어 같은 IR이 되는지, 이웃한 블록과 붙어 뭉개지지 않는지 본다
 3. 테스트: `apps/server/tests/fixtures/all-blocks.json`, `apps/server/tests/public_pages.rs`의 `ALL_BLOCKS_HTML`, 손으로 적은 기대 Markdown `apps/server/tests/fixtures/all-blocks.md`
-4. 에디터: `apps/studio/src/pages/post-edit/ui/post-extensions.ts`, `/` 메뉴(`slash-command.tsx`의 `BLOCK_CHOICES`), 문구(`ko.postEdit.blocks`), 에디터에만 있는 모양(`editor.css`). 블록 모양은 1의 `post-body.css`가 두 화면에 같이 건다
+4. 에디터: `apps/studio/src/pages/post-edit/ui/post-extensions.ts`, `/` 메뉴(`blocks.ts`의 `BLOCKS`), 문구(`ko.postEdit.blocks`), 에디터에만 있는 모양(`editor.css`). 블록 모양은 1의 `post-body.css`가 두 화면에 같이 건다
 
 `e2e/blocks.spec.ts`가 `all-blocks.json`과, `all-blocks.md`를 올려 만든 글을 에디터로 열어 모양이 그대로인지 본다. 서버는 아는데 에디터가 모르는 노드나 속성이 있으면 그 테스트가 깨진다.
 
