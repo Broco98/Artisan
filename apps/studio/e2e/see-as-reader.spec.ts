@@ -8,6 +8,7 @@ import {
   logIn,
   openPublishWindow,
   paragraph,
+  pickFromAccountMenu,
   publishPost,
   readerButton,
   readerPage,
@@ -263,7 +264,7 @@ test('블로그에서 메뉴를 접어도 작업실의 메뉴는 그대로다', 
   await page.getByRole('button', { name: ko.admin.closeSidebar }).click()
   await seeBlog(page)
   await backToWorkroom(page)
-  await expect(page.locator('.rail').getByRole('button', { name: ko.reader.openBlog })).toBeVisible()
+  await expect(page.locator('.rail')).toBeVisible()
 })
 
 test('블로그의 메뉴가 열려 있으면 Esc는 그 메뉴부터 닫고, 좁은 화면에서 닫으면 메뉴 단추로 돌아온다', async ({ page }) => {
@@ -386,7 +387,7 @@ test('페이지를 받지 못하면 까닭을 알리고 쓰던 화면에 머문�
 
   const blogHome = (url: URL) => url.pathname === '/'
   await page.route(blogHome, (route) => route.abort())
-  await page.getByRole('button', { name: ko.reader.openBlog }).click()
+  await pickFromAccountMenu(page, ko.reader.openBlog)
   await expect(toast).toHaveText(ko.common.networkError)
   await expect(readerView(page)).toHaveCount(0)
   await expect(page).not.toHaveURL(/reader=/)

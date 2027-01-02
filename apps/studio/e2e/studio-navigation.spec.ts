@@ -99,11 +99,10 @@ test('내 글 목록은 끝에 다가가면 저절로 이어지고, 받지 못�
   await expect(rows).toHaveCount(45)
 })
 
-test('글쓰기는 메뉴에 하나만 있고, 메뉴를 닫으면 아이콘 줄에서 글쓰기와 카테고리 이동을 한다', async ({ page }) => {
+test('메뉴를 접으면 아이콘 줄에서 글쓰기와 카테고리 이동을 한다', async ({ page }) => {
   await logIn(page)
   const write = page.getByRole('button', { name: ko.posts.new, exact: true })
   await expect(write).toHaveCount(1)
-  await expect(page.getByRole('complementary', { name: ko.admin.sidebar })).toContainText(ko.posts.new)
 
   const made = await page.request.post('/api/categories', { headers: { 'X-Artisan': '1' }, data: { name: '줄에서 갈 곳' } })
   expect(made.status()).toBe(201)

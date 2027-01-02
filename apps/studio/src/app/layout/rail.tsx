@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
-import { Eye, Files, Folder, House, Inbox, PanelLeft, PenLine, Rows3, Search, Trash2, type LucideIcon } from 'lucide-react'
+import { Files, Folder, House, Inbox, PanelLeft, Rows3, Search, Trash2, type LucideIcon } from 'lucide-react'
 import { Popover } from 'radix-ui'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -42,18 +42,6 @@ export function Rail({ atList, category, holding, flip, openSearch, editCategori
       >
         <PanelLeft />
       </button>
-      <NewPost category={category} className="round write" label={t('posts.new')}>
-        <PenLine />
-      </NewPost>
-      <button
-        className="round"
-        aria-label={t('posts.search.title')}
-        onMouseDown={(event) => event.preventDefault()}
-        onClick={openSearch}
-      >
-        <Search />
-      </button>
-      <hr />
       <Link
         to="/home"
         search={(now) => ({ ...now, category: undefined })}
@@ -62,6 +50,16 @@ export function Rail({ atList, category, holding, flip, openSearch, editCategori
       >
         <House />
       </Link>
+      <button
+        className="round"
+        aria-label={t('posts.search.title')}
+        onMouseDown={(event) => event.preventDefault()}
+        onClick={openSearch}
+      >
+        <Search />
+      </button>
+      {shelf(undefined, t('posts.title'), Rows3)}
+      {shelf(UNCATEGORIZED, t('postEdit.category.none'), Inbox)}
       <Link
         to="/memory"
         search={(now) => ({ ...now, category: undefined })}
@@ -70,8 +68,6 @@ export function Rail({ atList, category, holding, flip, openSearch, editCategori
       >
         <Files />
       </Link>
-      {shelf(undefined, t('posts.title'), Rows3)}
-      {shelf(UNCATEGORIZED, t('postEdit.category.none'), Inbox)}
       <Popover.Root open={browsing} onOpenChange={setBrowsing}>
         <Popover.Trigger
           className="round"
@@ -104,23 +100,16 @@ export function Rail({ atList, category, holding, flip, openSearch, editCategori
           </Popover.Content>
         </Popover.Portal>
       </Popover.Root>
+      <NewPost category={category} look="icon" />
       <Link
         to="/trash"
         search={(now) => ({ ...now, category: undefined })}
-        className="round at-bottom"
+        className="round"
         aria-label={t('trash.title')}
       >
         <Trash2 />
       </Link>
-      <button
-        className="round"
-        aria-label={t('reader.openBlog')}
-        onMouseDown={(event) => event.preventDefault()}
-        onClick={seeBlog}
-      >
-        <Eye />
-      </button>
-      <AccountMenu small logOut={logOut} />
+      <AccountMenu small seeBlog={seeBlog} logOut={logOut} />
     </aside>
   )
 }
