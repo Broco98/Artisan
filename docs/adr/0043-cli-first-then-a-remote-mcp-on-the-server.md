@@ -4,6 +4,8 @@ status: accepted
 
 # 에이전트 길은 CLI가 먼저이고, MCP는 그 뒤에 서버의 원격 MCP로 둔다
 
+> 서버 실행 파일의 이름은 2026-12-31에 `artisan-server`로 바꿨다(#73). 아래의 "지금 `artisan`인 서버 실행 파일"은 그 전의 이야기다.
+
 [ADR 0001](0001-core-does-not-call-ai.md)은 기능을 MCP로 먼저 연다고 적었고, Ferry 시절의 MCP는 broco의 Mac에서 로컬 서버로 돌았다([ADR 0010](0010-claude-asks-artisan-on-my-mac-does-the-rest.md)). 지금 Artisan은 공개 HTTPS 주소를 가진 서버이고([ADR 0036](0036-one-server-with-compose-set-up-by-ansible.md)), [ADR 0038](0038-artisan-is-a-solo-creators-workroom.md)은 에이전트가 CLI로 작업실을 읽고 쓴다고 정하면서 MCP를 언제 어디에 둘지를 남겨 두었다.
 
 ## 결정

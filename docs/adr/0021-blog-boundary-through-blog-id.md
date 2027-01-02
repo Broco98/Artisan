@@ -4,6 +4,8 @@ status: accepted
 
 # 블로그 경계는 BlogId 타입과 두 판정으로 지킨다
 
+> [ADR 0026](0026-server-folders-by-feature-with-clean-layers.md)에서 서버를 기능별 폴더로 나누면서 `repositories` 계층이 없어졌다. 아래의 "`BlogId`는 `repositories` 밖에서 만들 수 없다"는 "각 기능의 `store.rs`에 있는 쿼리 결과로만 생긴다"로 읽는다.
+
 ADR 0017은 블로그 ID로 거르지 않은 쿼리를 막는 장치를 서버 뼈대를 만들 때 정하기로 미뤘다. 서버 뼈대는 저장소 계층과 타입으로 막는다.
 
 - 블로그의 데이터에 닿는 저장소 함수는 모두 `BlogId`를 받아 쿼리를 그 블로그로 거른다.

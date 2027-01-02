@@ -6,6 +6,8 @@ Disk: every worktree grows its own 5–20 GB Cargo `target/`. `scripts/check.sh`
 
 Keep code, scripts and configuration free of comments. Express behavior through names and tests. Record implementation rationale in `docs/design/` and lasting decisions in `docs/adr/`. Start with `docs/design/README.md` and update the relevant notes when the reasoning changes.
 
+Screens: put every element you add or keep on a screen, a prototype, or a screen proposal through the three questions, and table the answers per element in the PR. See `docs/agents/screen-elements.md`.
+
 ## Agent skills
 
 ### Issue tracker

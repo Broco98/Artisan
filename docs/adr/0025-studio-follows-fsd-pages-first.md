@@ -4,6 +4,8 @@ status: accepted
 
 # 관리 화면은 FSD를 따르고, 코드는 페이지 안에서 시작한다
 
+> 관리 화면의 첫 화면이던 `pages/menu`는 2026-12-21에 없앴다(b71abd0). 지금 관리 화면을 열면 글 목록(`pages/posts`)이 나온다. 첫 화면은 [ADR 0046](0046-workroom-and-blog-are-separate-places.md)에서 작업실 홈으로 정했다.
+
 관리 화면(`apps/studio/src`)은 Feature-Sliced Design(FSD) v2.1을 따른다. 레이어는 `app`, `pages`, `features`, `entities`, `shared`를 쓴다. `widgets`는 여러 페이지가 같이 쓰는 큰 화면 조각이 생기면 더한다. 코드는 먼저 그것을 쓰는 페이지 안에 두고, 두 페이지 이상이 같이 쓰게 되면 아래 레이어로 내린다. FSD v2.1이 권하는 "pages first"다. 슬라이스 이름은 GLOSSARY의 낱말을 따른다(post, card, category, owner).
 
 - 슬라이스는 아래 레이어만 import한다. 같은 레이어의 슬라이스끼리는 import하지 않는다.

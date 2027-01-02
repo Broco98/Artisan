@@ -2,14 +2,14 @@
 
 조사일: 2026-12-05. 질문: "무료 한글 글꼴, 깔끔하고 많이 사용하는 거 리서치해봐." Artisan 블로그의 고딕(본문·제목·UI), 명조(긴 본문), 고정폭(코드)에 무엇을 쓸까?
 
-> **결정 (2026-12-05, broco): 본문도 고딕(Pretendard).** 명조는 쓰지 않는다. 시안(prototypes/blog-design/merged.html)에서 같은 글을 고딕, 본명조(Noto Serif KR), 마루 부리로 견줘 본 뒤 골랐다. 코드는 §6.2 추천대로 JetBrains Mono에 한글은 대체 글꼴로 둔다. 그래서 저장소에 넣을 글꼴은 Pretendard와 JetBrains Mono 둘이다(약 3.2MB).
+> **결정 (2026-12-05, broco): 본문도 고딕(Pretendard).** 명조는 쓰지 않는다. 시안에서 같은 글을 고딕, 본명조(Noto Serif KR), 마루 부리로 견줘 본 뒤 골랐다. 코드는 §6.2 추천대로 JetBrains Mono에 한글은 대체 글꼴로 둔다. 그래서 저장소에 넣을 글꼴은 Pretendard와 JetBrains Mono 둘이다(약 3.2MB).
 
 ## Artisan의 지금 상황 (2026-12-05)
 
 - 공개 페이지는 Rust(axum) 서버가 HTML로 그린다. JavaScript 없이 보여야 한다. 관리 화면은 Vite/React/Tailwind다.
 - 저장소는 GitHub 공개(MIT)다. 글꼴 파일을 저장소에 넣어 블로그 서버가 직접 줄 수도 있고, CDN에서 받을 수도 있다.
 - 글은 한국어 기술 글이고 영어 단어, 인라인 코드, 코드 블록, 표가 섞인다.
-- 시안(prototypes/blog-design/merged.html)은 Pretendard 가변 다이나믹 서브셋(jsDelivr, v1.3.9)을 모든 곳에 쓰고, Noto Serif KR(Google Fonts)을 명조 본문 선택지로 둔다. 코드는 `ui-monospace, "SFMono-Regular", "JetBrains Mono", Menlo, Consolas, monospace`로 시스템 글꼴에 맡긴다.
+- 시안은 Pretendard 가변 다이나믹 서브셋(jsDelivr, v1.3.9)을 모든 곳에 쓰고, Noto Serif KR(Google Fonts)을 명조 본문 선택지로 둔다. 코드는 `ui-monospace, "SFMono-Regular", "JetBrains Mono", Menlo, Consolas, monospace`로 시스템 글꼴에 맡긴다.
 
 ## 조사 방법
 

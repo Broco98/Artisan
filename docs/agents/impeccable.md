@@ -4,7 +4,7 @@
 
 | | |
 | --- | --- |
-| 버전 | 스킬 4.13.22 (태그 `skill-v4.13.22`, 커밋 `0e1a11e3f501388468b5d9949534f95a45dbb554`), 엔진 0.1.57 |
+| 버전 | 스킬 4.13.24 (태그 `skill-v4.13.24`, 커밋 `3218a373c398ad857585bed1bf3c3ea86576fbc1`), 엔진 0.1.59 |
 | 원본 위치 | 그 커밋의 `.claude/skills/impeccable/`, 루트의 `LICENSE`와 `NOTICE.md` |
 | 라이선스 | Apache License 2.0. `LICENSE`와 `NOTICE.md`를 스킬 폴더에 함께 둔다 |
 
@@ -27,9 +27,9 @@
 
 ## 처음 쓸 때 일어나는 일
 
-- **엔진을 받는다.** 스킬은 시작할 때 `scripts/impeccable context`를 부른다. 엔진이 없으면 이 스크립트가 GitHub 릴리스에서 실행 파일을 받아 `scripts/engine-checksums.txt`의 SHA-256과 맞춰 본 뒤 `~/.impeccable/bin/`에 두고 실행한다. 엔진은 샌드박스 없이 돈다. 실행을 거절하면 스킬은 파일을 직접 읽어 이어 가지만 `live`, `detect`, 화면 찍기는 쓸 수 없다.
+- **엔진을 받는다.** 스킬은 시작할 때 `scripts/impeccable context`를 부른다. 엔진이 없으면 이 스크립트가 GitHub 릴리스에서 실행 파일을 받아 `scripts/engine-checksums.txt`의 SHA-256과 맞춰 본 뒤 `~/.impeccable/bin/<엔진 버전>/`에 두고 실행한다. 엔진은 버전마다 따로 두므로, 스킬을 갱신해 엔진 버전이 바뀌면 처음 쓸 때 다시 받는다. 엔진은 샌드박스 없이 돈다. 실행을 거절하면 스킬은 파일을 직접 읽어 이어 가지만 `live`, `detect`, 화면 찍기는 쓸 수 없다.
 - **`init`이 묻는다.** 누가 어떤 상황에서 무엇을 하려고 쓰는지, 무엇이 다른지, 앞으로도 지킬 제약과 자산이 무엇인지 묻고 `PRODUCT.md`를 쓴다. `document`는 화면의 비유, 분위기, 색의 이름처럼 코드에서 뽑을 수 없는 것을 묻고 `DESIGN.md`를 쓴다. 답은 주인이 정한다. 에이전트가 지어내서 만들지 않는다. 두 파일은 커밋하면 공개된다.
-- **바깥과 주고받는 것.** 하루 한 번 새 버전을 확인하고, 새 화면의 방향을 고를 때 impeccable.style에서 시안 목록을 받는다. 사용 기록은 물어봐서 허락했을 때만 보낸다. `impeccable login`으로 로그인하면 리뷰 결과와 `DESIGN.md`가 그 계정에 올라갈 수 있다. `IMPECCABLE_OFFLINE=1`은 버전 확인과 시안 요청을 끄고, `DO_NOT_TRACK=1`은 사용 기록을 끈다. `OPENAI_API_KEY`가 있으면 이미지를 만들 때 그 키를 쓸 수 있다.
+- **바깥과 주고받는 것.** 하루 한 번 새 버전을 확인하고, 새 화면의 방향을 고를 때 impeccable.style에서 시안 목록을 받는다. 사용 기록은 물어봐서 허락했을 때만 보낸다. `impeccable login`으로 로그인하면 리뷰 결과, 리뷰한 웹 화면의 전체 사진(localhost 포함), `DESIGN.md`가 그 계정에 올라갈 수 있다. 무엇을 올릴지는 계정의 Settings에서 정한 것도 이 컴퓨터에 적용된다. `IMPECCABLE_OFFLINE=1`은 버전 확인과 시안 요청을 끄고, `DO_NOT_TRACK=1`은 사용 기록을 끈다. `OPENAI_API_KEY`가 있으면 이미지를 만들 때 그 키를 쓸 수 있다.
 
 작업 파일은 `.impeccable/`에 생긴다. 무엇을 커밋할지는 처음 만들어질 때 원본 README의 "Project files and git"을 보고 정한다.
 
