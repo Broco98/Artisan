@@ -741,8 +741,8 @@ async fn 메모리는_독자의_어느_화면에도_주인의_글_목록과_검�
 
     for address in [
         "/",
-        "/posts",
-        "/posts?q=%EC%88%A8%EC%9D%80%EB%B3%B8%EB%AC%B8%ED%91%9C%EC%8B%9D",
+        "/about",
+        "/?q=%EC%88%A8%EC%9D%80%EB%B3%B8%EB%AC%B8%ED%91%9C%EC%8B%9D",
         "/categories/1",
         "/posts/1",
         "/rss.xml",

@@ -58,7 +58,7 @@ fn 본문(text: &str) -> Value {
 }
 
 async fn 찾은_글(h: &Harness, query: &str) -> Vec<String> {
-    let reply = h.get(&format!("/posts?{query}")).await;
+    let reply = h.get(&format!("/?{query}")).await;
     assert_eq!(reply.status, StatusCode::OK, "{query}");
     let page = reply.page();
     let titles = page.texts("main .post-item h2");
@@ -165,7 +165,7 @@ async fn 검색어의_기호는_글자_그대로_찾고_화면에_안전하게_�
     assert_eq!(찾은_글(&h, "q=%00할인%0A").await, ["할인"]);
 
     let page = h
-        .get("/posts?q=%22%3E%3Cscript%3Ealert(1)%3C/script%3E")
+        .get("/?q=%22%3E%3Cscript%3Ealert(1)%3C/script%3E")
         .await
         .page();
 
@@ -179,7 +179,7 @@ async fn 검색어의_기호는_글자_그대로_찾고_화면에_안전하게_�
 }
 
 #[sqlx::test]
-async fn 검색_결과의_정렬과_더_보기는_검색어를_이어_가고_지우기는_전체_글로_간다(
+async fn 검색_결과의_정렬과_더_보기는_검색어를_이어_가고_지우기는_홈으로_간다(
     pool: PgPool,
 ) {
     let h = Harness::new(pool).await;
@@ -199,12 +199,9 @@ async fn 검색_결과의_정렬과_더_보기는_검색어를_이어_가고_지
     공개_글(&h, &owner, "산책", 본문("날이 좋다"), &category).await;
     let word = "q=C%2B%2B+%26";
 
-    let first = h
-        .get(&format!("/posts?{word}&sort=old&view=card"))
-        .await
-        .page();
+    let first = h.get(&format!("/?{word}&sort=old&view=card")).await.page();
     let second = h
-        .get(&format!("/posts?{word}&page=2&sort=old&view=card"))
+        .get(&format!("/?{word}&page=2&sort=old&view=card"))
         .await
         .page();
 
@@ -220,39 +217,39 @@ async fn 검색_결과의_정렬과_더_보기는_검색어를_이어_가고_지
     );
     assert_eq!(
         first.attrs("a[data-more-link]", "href"),
-        [format!("/posts?{word}&page=2&sort=old&view=card")]
+        [format!("/?{word}&page=2&sort=old&view=card")]
     );
     assert_eq!(
         first.attrs("main a.sort", "href"),
-        [format!("/posts?{word}&view=card")]
+        [format!("/?{word}&view=card")]
     );
     assert_eq!(
         first.attrs("main .view-switch a", "href"),
         [
-            format!("/posts?{word}&sort=old"),
-            format!("/posts?{word}&sort=old&view=card")
+            format!("/?{word}&sort=old"),
+            format!("/?{word}&sort=old&view=card")
         ]
     );
     assert_eq!(
         first.attrs("main a.search-clear", "href"),
-        ["/posts?sort=old&view=card"]
+        ["/?sort=old&view=card"]
     );
     assert_eq!(second.texts("main .post-item h2"), ["글 21"]);
     assert_eq!(second.texts(".end-mark"), ["21편을 모두 봤어요"]);
     assert_eq!(
-        h.get(&format!("/posts?{word}&page=3")).await.status,
+        h.get(&format!("/?{word}&page=3")).await.status,
         StatusCode::NOT_FOUND
     );
 }
 
 #[sqlx::test]
-async fn 빈_검색어는_전체_글을_보이고_검색창은_공개_글이_있는_전체_글에만_있다(
+async fn 빈_검색어는_공개_글을_모두_보이고_검색창은_공개_글이_있는_홈에만_있다(
     pool: PgPool,
 ) {
     let h = Harness::new(pool).await;
     let owner = h.log_in().await;
     assert!(
-        h.get("/posts?q=없음")
+        h.get("/?q=없음")
             .await
             .page()
             .attrs("main form", "action")
@@ -261,11 +258,11 @@ async fn 빈_검색어는_전체_글을_보이고_검색창은_공개_글이_있
     let category = 카테고리(&h, &owner, "개발").await;
     공개_글(&h, &owner, "첫 글", 본문("하나"), &category).await;
 
-    for path in ["/posts", "/posts?q=", "/posts?q=+%20"] {
+    for path in ["/", "/?q=", "/?q=+%20"] {
         let page = h.get(path).await.page();
         assert_eq!(page.texts("h1"), ["전체 글"], "{path}");
         assert_eq!(page.texts("main .post-item h2"), ["첫 글"], "{path}");
-        assert_eq!(page.attrs("main form", "action"), ["/posts"], "{path}");
+        assert_eq!(page.attrs("main form", "action"), ["/"], "{path}");
         assert!(
             page.attrs("main a.search-clear", "href").is_empty(),
             "{path}"

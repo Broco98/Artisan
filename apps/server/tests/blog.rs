@@ -42,7 +42,7 @@ async fn 블로그를_하나_더_만들어도_로그인과_다시_띄우기는_�
     );
 }
 
-fn 홈_정보(name: &str) -> Value {
+fn 프로필_설정(name: &str) -> Value {
     json!({
         "name": name,
         "description": "오늘 배운 것\n처음부터 만들어 보며 배운다",
@@ -53,7 +53,7 @@ fn 홈_정보(name: &str) -> Value {
 }
 
 #[sqlx::test]
-async fn 관리_화면에서_고친_홈_정보는_서버를_다시_띄워도_남는다(
+async fn 관리_화면에서_고친_프로필_설정은_서버를_다시_띄워도_남는다(
     pool: PgPool,
 ) {
     let mut h = Harness::new(pool).await;
@@ -62,7 +62,7 @@ async fn 관리_화면에서_고친_홈_정보는_서버를_다시_띄워도_남
     let saved = h
         .put("/api/blog")
         .session(&owner)
-        .json(홈_정보("새 이름"))
+        .json(프로필_설정("새 이름"))
         .await;
     assert_eq!(saved.status, StatusCode::OK, "{}", saved.text());
     h.restart(Setup {
@@ -78,18 +78,18 @@ async fn 관리_화면에서_고친_홈_정보는_서버를_다시_띄워도_남
         StatusCode::OK,
         "같은 블로그라 세션이 그대로다"
     );
-    assert_eq!(reply.json(), 홈_정보("새 이름"));
-    let home = h.get("/").await.page();
-    assert_eq!(home.texts("main h1"), ["새 이름"]);
+    assert_eq!(reply.json(), 프로필_설정("새 이름"));
+    let profile = h.get("/about").await.page();
+    assert_eq!(profile.texts("main h1"), ["새 이름"]);
     assert_eq!(
-        home.texts("main h1 + p"),
+        profile.texts("main h1 + p"),
         ["오늘 배운 것\n처음부터 만들어 보며 배운다"]
     );
-    assert_eq!(home.texts("main .links a"), ["GitHub"]);
+    assert_eq!(profile.texts("main .links a"), ["GitHub"]);
 }
 
 #[sqlx::test]
-async fn 홈_정보는_앞뒤_공백과_빈_줄을_정리하고_소개의_줄바꿈은_남긴다(
+async fn 프로필_설정은_앞뒤_공백과_빈_줄을_정리하고_소개의_줄바꿈은_남긴다(
     pool: PgPool,
 ) {
     let h = Harness::new(pool).await;
@@ -120,7 +120,7 @@ async fn 홈_정보는_앞뒤_공백과_빈_줄을_정리하고_소개의_줄바
 }
 
 #[sqlx::test]
-async fn 저장할_수_없는_홈_정보는_validation이고_원래_값이_그대로다(
+async fn 저장할_수_없는_프로필_설정은_validation이고_원래_값이_그대로다(
     pool: PgPool,
 ) {
     let h = Harness::new(pool).await;
@@ -136,7 +136,7 @@ async fn 저장할_수_없는_홈_정보는_validation이고_원래_값이_그�
         ("github_url", "javascript:alert(1)".to_owned()),
         ("threads_url", "threads.net/@broco".to_owned()),
     ] {
-        let mut edit = 홈_정보("새 이름");
+        let mut edit = 프로필_설정("새 이름");
         edit[field] = json!(value);
         let reply = h.put("/api/blog").session(&owner).json(edit).await;
         assert_eq!(reply.status, StatusCode::BAD_REQUEST, "{field}: {value}");
@@ -147,10 +147,10 @@ async fn 저장할_수_없는_홈_정보는_validation이고_원래_값이_그�
 }
 
 #[sqlx::test]
-async fn 홈_정보는_길이_한도까지_저장한다(pool: PgPool) {
+async fn 프로필_설정은_길이_한도까지_저장한다(pool: PgPool) {
     let h = Harness::new(pool).await;
     let owner = h.log_in().await;
-    let mut edit = 홈_정보(&"가".repeat(60));
+    let mut edit = 프로필_설정(&"가".repeat(60));
     edit["description"] = json!("가".repeat(400));
 
     let reply = h.put("/api/blog").session(&owner).json(edit.clone()).await;
@@ -160,7 +160,7 @@ async fn 홈_정보는_길이_한도까지_저장한다(pool: PgPool) {
 }
 
 #[sqlx::test]
-async fn 홈_정보는_주인만_보고_자기_블로그_것만_고친다(pool: PgPool) {
+async fn 프로필_설정은_주인만_보고_자기_블로그_것만_고친다(pool: PgPool) {
     let h = Harness::new(pool).await;
     let owner = h.log_in().await;
     let other = h.another_blog().await;
@@ -169,28 +169,31 @@ async fn 홈_정보는_주인만_보고_자기_블로그_것만_고친다(pool: 
     let changed = h
         .put("/api/blog")
         .session(&other.owner)
-        .json(홈_정보("남의 새 이름"))
+        .json(프로필_설정("남의 새 이름"))
         .await;
     assert_eq!(changed.status, StatusCode::OK, "{}", changed.text());
 
     assert_eq!(h.get("/api/blog").session(&owner).await.json(), before);
     let category = 카테고리(&h, &owner, "개발").await;
     본문을_쓴_공개_글(&h, &owner, &category, 10).await;
-    let others = h.get("/api/blog/home").session(&other.owner).await.json();
+    let others = h
+        .get("/api/blog/profile")
+        .session(&other.owner)
+        .await
+        .json();
     let others = Page::parse(others["page"].as_str().unwrap().to_owned());
-    assert!(others.texts(".home-recent li a").is_empty());
     assert_eq!(others.texts(".blog-info dd")[0], "0편");
     for reply in [
         h.get("/api/blog").await,
-        h.put("/api/blog").json(홈_정보("손님")).await,
-        h.get("/api/blog/home").await,
+        h.put("/api/blog").json(프로필_설정("손님")).await,
+        h.get("/api/blog/profile").await,
     ] {
         assert_eq!(reply.status, StatusCode::UNAUTHORIZED, "{}", reply.text());
     }
 }
 
 #[sqlx::test]
-async fn 홈에서_저절로_채워지는_부분은_공개_홈과_같고_고치는_부분은_빠진다(
+async fn 프로필에서_저절로_채워지는_부분은_독자의_프로필과_같고_고치는_부분과_글은_빠진다(
     pool: PgPool,
 ) {
     let h = Harness::new(pool).await;
@@ -198,26 +201,22 @@ async fn 홈에서_저절로_채워지는_부분은_공개_홈과_같고_고치�
     let category = 카테고리(&h, &owner, "개발").await;
     본문을_쓴_공개_글(&h, &owner, &category, 10).await;
 
-    let reply = h.get("/api/blog/home").session(&owner).await;
+    let reply = h.get("/api/blog/profile").session(&owner).await;
 
     assert_eq!(reply.status, StatusCode::OK, "{}", reply.text());
     let sections = Page::parse(reply.json()["page"].as_str().unwrap().to_owned());
-    let home = h.get("/").await.page();
-    for part in [
-        ".blog-info dd",
-        ".record-summary",
-        ".home-recent li a",
-        "h2",
-    ] {
+    let profile = h.get("/about").await.page();
+    for part in [".blog-info dd", ".record-summary", "h2"] {
         assert!(!sections.texts(part).is_empty(), "{part}");
         assert_eq!(
             sections.texts(&format!("main {part}")),
-            home.texts(&format!("main {part}")),
+            profile.texts(&format!("main {part}")),
             "{part}"
         );
     }
     assert!(sections.texts("h1").is_empty());
     assert!(!sections.source.contains(BLOG_DESCRIPTION));
+    assert!(sections.attrs("a", "href").is_empty());
 }
 
 #[sqlx::test]

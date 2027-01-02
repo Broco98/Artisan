@@ -204,7 +204,7 @@ img.mark {
 
 .lines a {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) fit-content(10em) minmax(108px, auto);
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: baseline;
   gap: var(--space-4);
   min-height: var(--control);
@@ -225,14 +225,9 @@ img.mark {
   letter-spacing: -0.02em;
 }
 
-.lines .name,
 .lines time {
   color: var(--color-text-soft);
   font: var(--type-caption);
-}
-
-.lines time {
-  grid-column: 3;
   text-align: right;
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
@@ -637,16 +632,7 @@ html[data-sidebar="closed"] .places .name {
   }
 
   .lines a {
-    grid-template-columns: minmax(0, 1fr) auto;
     gap: 2px var(--space-3);
-  }
-
-  .lines b {
-    grid-column: 1 / -1;
-  }
-
-  .lines time {
-    grid-column: 2;
   }
 }
 

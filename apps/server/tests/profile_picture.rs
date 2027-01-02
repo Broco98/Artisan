@@ -26,7 +26,7 @@ async fn 프로필을_저장한다(h: &Harness, owner: &Session, picture: &Value
 }
 
 #[sqlx::test]
-async fn 프로필_사진은_홈과_모든_화면의_메뉴에_보이고_독자가_열_수_있다(
+async fn 프로필_사진은_프로필과_모든_화면의_메뉴에_보이고_독자가_열_수_있다(
     pool: PgPool,
 ) {
     let h = Harness::new(pool).await;
@@ -37,9 +37,9 @@ async fn 프로필_사진은_홈과_모든_화면의_메뉴에_보이고_독자�
 
     프로필을_저장한다(&h, &owner, &picture).await;
 
-    let home = h.get("/").await.page();
-    assert_eq!(home.attrs("main .mark", "src"), [address]);
-    for path in ["/", "/posts", "/posts/999"] {
+    let profile = h.get("/about").await.page();
+    assert_eq!(profile.attrs("main .mark", "src"), [address]);
+    for path in ["/", "/about", "/posts/999"] {
         let page = h.get(path).await.page();
         assert_eq!(page.attrs(".who .mark", "src"), [address], "{path}");
     }
@@ -61,9 +61,9 @@ async fn 프로필_사진을_없애면_이름의_첫_글자로_돌아가고_독�
 
     프로필을_저장한다(&h, &owner, &Value::Null).await;
 
-    let home = h.get("/").await.page();
-    assert_eq!(home.texts("main .mark"), ["사"]);
-    assert_eq!(home.texts(".who .mark"), ["사"]);
+    let profile = h.get("/about").await.page();
+    assert_eq!(profile.texts("main .mark"), ["사"]);
+    assert_eq!(profile.texts(".who .mark"), ["사"]);
     assert_eq!(
         h.get(picture.as_str().unwrap()).await.status,
         StatusCode::NOT_FOUND
@@ -126,10 +126,10 @@ async fn 링크_미리보기의_설명은_소개를_한_줄로_잇는다(pool: P
 
     프로필을_저장한다(&h, &owner, &Value::Null).await;
 
-    let home = h.get("/").await.page();
-    assert_eq!(home.texts("main .intro"), ["첫 줄\n둘째 줄"]);
+    let profile = h.get("/about").await.page();
+    assert_eq!(profile.texts("main .intro"), ["첫 줄\n둘째 줄"]);
     assert_eq!(
-        home.attrs("meta[name=description]", "content"),
+        profile.attrs("meta[name=description]", "content"),
         ["첫 줄 둘째 줄"]
     );
 }

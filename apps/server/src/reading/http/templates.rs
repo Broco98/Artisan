@@ -53,7 +53,7 @@ pub struct Frame {
     pub feed_address: String,
     pub link_preview: Option<LinkPreview>,
     pub at_home: bool,
-    pub at_all_posts: bool,
+    pub at_profile: bool,
     pub total_posts: i64,
     pub categories: Vec<CategoryNavItem>,
 }
@@ -86,40 +86,24 @@ pub struct RecentPost {
 }
 
 #[derive(Template)]
-#[template(path = "home.html")]
-pub struct HomePage<'a> {
+#[template(path = "profile.html")]
+pub struct ProfilePage<'a> {
     pub frame: Frame,
     pub blog_description: &'a str,
     pub github_url: Option<&'a WebAddress>,
     pub threads_url: Option<&'a WebAddress>,
-    pub sections: HomeSections,
+    pub sections: ProfileSections,
 }
 
 #[derive(Template)]
-#[template(path = "home_sections_page.html")]
-pub struct HomeSectionsPage {
-    pub sections: HomeSections,
+#[template(path = "profile_sections_page.html")]
+pub struct ProfileSectionsPage {
+    pub sections: ProfileSections,
 }
 
-pub struct HomeSections {
-    pub total_posts: i64,
+pub struct ProfileSections {
     pub blog_info: Vec<BlogInfoItem>,
     pub writing_record: WritingRecordView,
-    pub recent_posts: Vec<HomePost>,
-}
-
-impl HomeSections {
-    pub fn has_more_posts(&self) -> bool {
-        usize::try_from(self.total_posts).is_ok_and(|total| total > self.recent_posts.len())
-    }
-}
-
-pub struct HomePost {
-    pub number: i64,
-    pub title: String,
-    pub category_name: String,
-    pub published_on: NaiveDate,
-    pub published_on_text: String,
 }
 
 pub struct BlogInfoItem {
@@ -366,6 +350,7 @@ impl PostListView {
 #[derive(Template)]
 #[template(path = "posts.html")]
 pub struct PostListPage {
+    pub title: String,
     pub frame: Frame,
     pub list: PostListView,
 }
