@@ -13,7 +13,7 @@
 
 ## 영역별 문서
 
-- [modules.md](modules.md) — 글쓰기와 블로그의 8개 모듈, 의존 방향, 파일 구조와 검증 경로
+- [modules.md](modules.md): 의존 규칙을 지키는 검사, 서버에서 순환을 피하는 세 지점, 관리 화면에서 함께 쓰는 것(알림, 묻는 창, 고르는 목록, 색, 테마)
 - [development.md](development.md) — 로컬 실행, 서버 설정, DB와 빌드 설정, 생성물 관리
 - [api.md](api.md): 서버의 계층, 오류 응답, 추출기, 설정 읽기, 관리 화면이 API를 부르는 법
 - [content.md](content.md): 본문(ProseMirror JSON, IR, 본문 HTML), 블록 더하기
