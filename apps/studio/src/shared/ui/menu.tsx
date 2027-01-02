@@ -71,12 +71,13 @@ export function MenuRadios<Value extends string>({
 }: {
   chosen: Value
   choose: (value: Value) => void
-  choices: { value: Value; name: string; count: number }[]
+  choices: { value: Value; name: string; count: number; icon?: ReactNode }[]
 }) {
   return (
     <DropdownMenu.RadioGroup value={chosen}>
-      {choices.map(({ value, name, count }) => (
+      {choices.map(({ value, name, count, icon }) => (
         <DropdownMenu.RadioItem key={value} value={value} className={ITEM} onSelect={() => choose(value)}>
+          <span className="size-4">{icon}</span>
           {name}
           <span className="count">{count}</span>
           <span className="ml-auto grid size-[17px] place-items-center">

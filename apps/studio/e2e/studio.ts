@@ -52,6 +52,9 @@ export const accountButton = (page: Page) =>
 
 export const writeButton = (page: Page) => page.getByRole('button', { name: ko.posts.new, exact: true })
 
+export const accessIcon = (within: Locator, access: keyof typeof ko.posts.access) =>
+  within.getByRole('img', { name: ko.posts.access[access], exact: true })
+
 export const studioMenu = (page: Page) => page.getByRole('complementary', { name: ko.admin.sidebar })
 
 export async function openAccountMenu(page: Page) {

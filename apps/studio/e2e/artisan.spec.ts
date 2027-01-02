@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { ko } from '../src/shared/i18n/ko.ts'
 import { E2E } from './env.ts'
-import { backToWorkroom, pickFromPostMenu, publishFromWindow, seeAsReader } from './studio.ts'
+import { accessIcon, backToWorkroom, pickFromPostMenu, publishFromWindow, seeAsReader } from './studio.ts'
 
 test('카테고리를 끌어 옮긴 뒤 글을 쓰고 독자 화면으로 보고, 발행, 전역 검색으로 이어간다', async ({ page }) => {
   await page.setViewportSize({ width: 1380, height: 900 })
@@ -49,7 +49,8 @@ test('카테고리를 끌어 옮긴 뒤 글을 쓰고 독자 화면으로 보고
   await page.keyboard.press('Escape')
   await expect(title).toHaveValue('외부에 보이지 않는 변경')
   await page.getByRole('navigation', { name: ko.common.path }).getByRole('link', { name: '아키텍처' }).click()
-  await expect(page.getByRole('main').getByRole('link', { name: /외부에 보이지 않는 변경/ })).toContainText(ko.posts.access.changed)
+  const item = page.getByRole('main').getByRole('link', { name: /외부에 보이지 않는 변경/ })
+  await expect(accessIcon(item, 'changed')).toBeVisible()
   expect(await (await page.request.get(href)).text()).not.toContain('외부에 보이지 않는 변경')
 })
 

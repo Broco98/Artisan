@@ -1,19 +1,52 @@
+.access-icon {
+  position: relative;
+  display: block;
+  flex: none;
+  width: 16px;
+  height: 16px;
+  color: var(--color-accent);
+}
+
+.access-icon.private {
+  color: var(--color-text-soft);
+}
+
+.access-icon .lucide {
+  display: block;
+  width: 100%;
+  height: 100%;
+  color: inherit;
+}
+
+.access-icon .lucide-globe circle {
+  fill: currentColor;
+}
+
+.access-icon .lucide-globe path {
+  stroke: var(--color-on-accent);
+  stroke-width: 1.5;
+}
+
+.access-icon.changed .lucide {
+  mask: radial-gradient(circle at 14px 2px, transparent 4.5px, black 5px);
+}
+
+.access-icon .dot {
+  position: absolute;
+  top: -1px;
+  right: -1px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
 .access {
   display: inline-flex;
-  align-items: baseline;
+  align-items: center;
   flex: none;
   gap: 5px;
   color: var(--color-text-soft);
   font: var(--type-caption);
   white-space: nowrap;
-}
-
-.access .lucide {
-  align-self: center;
-  width: 14px;
-  height: 14px;
-}
-
-.access.changed {
-  color: var(--color-accent-text);
 }
