@@ -1,7 +1,7 @@
 .toast {
   position: fixed;
   z-index: 60;
-  bottom: var(--space-5);
+  bottom: calc(var(--space-5) + env(safe-area-inset-bottom));
   left: calc(50% + var(--side) / 2);
   display: flex;
   align-items: center;

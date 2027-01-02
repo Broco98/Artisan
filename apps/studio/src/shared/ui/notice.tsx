@@ -28,6 +28,17 @@ export function useClearNotice() {
   return useContext(NoticeContext).clear
 }
 
+function tellHeight(toast: HTMLElement | null) {
+  if (!toast) return
+  const room = document.documentElement.style
+  const observer = new ResizeObserver(() => room.setProperty('--notice', `${toast.offsetHeight}px`))
+  observer.observe(toast)
+  return () => {
+    observer.disconnect()
+    room.removeProperty('--notice')
+  }
+}
+
 export function NoticePlace() {
   const { moveInto } = useContext(NoticeContext)
   return <div ref={moveInto} className="notice-place" />
@@ -61,7 +72,7 @@ export function NoticeProvider({ children }: { children: ReactNode }) {
           onBlur={() => setHeld(false)}
         >
           {notice && (
-            <div className="toast">
+            <div ref={tellHeight} className="toast">
               <span>{notice.words}</span>
               {notice.undo && (
                 <button

@@ -70,7 +70,7 @@ export function PostsPage() {
   )
   return (
     <>
-      <StudioBar category={category} />
+      <StudioBar category={category} picking={picking.on} />
       <main className="page posts" data-picking={picking.on || undefined}>
         {selected && (
           <p className="posts-above">

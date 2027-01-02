@@ -141,7 +141,7 @@ function OwnerFrame() {
                 if (event.target instanceof Element && event.target.closest('a')) setDrawerOpen(false)
               }}
             >
-              <Sidebar atList={atList} {...menu} />
+              <Sidebar beside={wide} atList={atList} {...menu} />
             </div>
           )}
           {wide && !open && <Rail atList={atList} {...menu} />}

@@ -58,12 +58,12 @@ export const ko = {
     done: '정해 둔 비밀번호로 로그인해 주세요.',
   },
   admin: {
+    workroom: '작업실',
     sidebar: '사이드바',
     openSidebar: '사이드바 펼치기',
     closeSidebar: '사이드바 접기',
     closeBackdrop: '배경 닫기',
     account: '{{name}} 메뉴',
-    myBlog: '내 블로그 열기',
     settings: '설정',
     darkTheme: '다크 모드',
     lightTheme: '라이트 모드',

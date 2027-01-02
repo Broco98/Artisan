@@ -213,6 +213,12 @@
   font: var(--type-caption);
 }
 
+@media (max-width: 959px) {
+  .trash-doing {
+    padding-right: calc(var(--floating-write) + var(--space-3));
+  }
+}
+
 @media (hover: none) {
   .trash-restore {
     display: none;
@@ -224,6 +230,11 @@
 }
 
 @container (max-width: 720px) {
+  .trash-doing time {
+    flex-basis: 100%;
+    margin-left: 0;
+  }
+
   .trash-trouble {
     grid-template-columns: 16px 1fr;
   }
