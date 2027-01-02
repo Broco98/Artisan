@@ -27,7 +27,6 @@
 }
 
 .sentence {
-  position: relative;
   display: flex;
   align-items: center;
   flex: 0 1 auto;
@@ -369,12 +368,7 @@
     flex: 0 0 calc(100% - 6px);
     margin-left: 6px;
     padding: 0 var(--space-1);
-  }
-
-  .sentence::after {
-    position: absolute;
-    inset: -4px 0;
-    content: "";
+    outline-offset: -2px;
   }
 }
 
