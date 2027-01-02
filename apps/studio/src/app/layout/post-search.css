@@ -61,7 +61,8 @@
 
 .search-results button {
   display: grid;
-  grid-template-columns: minmax(0, 1fr);
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: var(--space-3);
   width: 100%;
   padding: 9px var(--space-3);
   border-radius: var(--radius);
@@ -74,6 +75,14 @@
 
 .search-results [aria-selected="true"] {
   background: var(--color-hover);
+}
+
+.search-results .access-icon {
+  align-self: center;
+}
+
+.search-results button > :not(.access-icon) {
+  grid-column: 2;
 }
 
 .search-results b,

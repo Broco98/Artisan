@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { ko } from '../src/shared/i18n/ko.ts'
-import { createCategory, createPost, logIn, paragraph } from './studio.ts'
+import { accessIcon, createCategory, createPost, logIn, paragraph } from './studio.ts'
 
 const headers = { 'X-Artisan': '1' }
 
@@ -53,7 +53,7 @@ test('여러 글을 골라 한 번에 발행하고, 모자란 글은 까닭과 �
   await expect(page).toHaveURL(/show=public/)
   const rows = page.getByRole('main').locator('.rows > li')
   await expect(rows).toHaveCount(2)
-  await expect(rows.first()).toContainText(ko.posts.access.public)
+  await expect(accessIcon(rows.first(), 'public')).toBeVisible()
   await page.getByRole('button', { name: ko.posts.pick.start, exact: true }).click()
   await page.getByRole('checkbox').first().check()
   await bar.getByRole('button', { name: ko.posts.decide.hide.button }).click()
@@ -77,7 +77,7 @@ test('고친 내용이 있는 글은 물어본 뒤에 비공개로 바꾸고, �
   })
 
   await page.goto(`/admin/posts?category=${category}`)
-  await expect(page.getByRole('main').locator('.rows > li')).toContainText(ko.posts.access.changed)
+  await expect(accessIcon(page.getByRole('main').locator('.rows > li'), 'changed')).toBeVisible()
   await page.getByRole('button', { name: ko.posts.pick.start, exact: true }).click()
   await page.getByRole('checkbox').check()
   await page.getByRole('toolbar').getByRole('button', { name: ko.posts.decide.hide.button }).click()

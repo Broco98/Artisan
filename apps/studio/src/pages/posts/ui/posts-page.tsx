@@ -4,7 +4,7 @@ import { ArrowDownWideNarrow, ArrowUpWideNarrow, FileText, LayoutGrid, List, Lis
 import { useLayoutEffect, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { categoriesQuery, flattenCategories } from '@/entities/category'
-import { PostAccess, accessOf, postsQuery } from '@/entities/post'
+import { AccessIcon, AccessSign, accessOf, postsQuery } from '@/entities/post'
 import type { PostSummary } from '@/shared/api'
 import { errorMessage } from '@/shared/lib/error-message'
 import { formatListDate } from '@/shared/lib/format'
@@ -103,7 +103,12 @@ export function PostsPage() {
                         replace: true,
                       })
                     }
-                    choices={SHOWN.map((value) => ({ value, name: t(`posts.show.${value}`), count: counts[value] }))}
+                    choices={SHOWN.map((value) => ({
+                      value,
+                      name: t(`posts.show.${value}`),
+                      count: counts[value],
+                      icon: value !== 'all' && <AccessSign access={value} />,
+                    }))}
                   />
                 </MenuContent>
               </Menu>
@@ -186,16 +191,15 @@ interface ItemProps {
 }
 
 function Row({ post, category, pick }: ItemProps) {
-  const access = accessOf(post)
   return (
     <li>
       {pick}
       <Link to="/posts/$postId" params={{ postId: post.id }} search={true}>
         <span className="what">
+          <AccessIcon access={accessOf(post)} />
           <h2>
             <Title title={post.title} />
           </h2>
-          {access !== 'private' && <PostAccess access={access} />}
           <span className="excerpt">{post.excerpt}</span>
         </span>
         {category && <span className="where">{category}</span>}
@@ -206,7 +210,6 @@ function Row({ post, category, pick }: ItemProps) {
 }
 
 function Card({ post, category, pick }: ItemProps) {
-  const access = accessOf(post)
   return (
     <li>
       {pick}
@@ -219,6 +222,9 @@ function Card({ post, category, pick }: ItemProps) {
           ) : (
             <FileText />
           )}
+          <span className="corner">
+            <AccessIcon access={accessOf(post)} />
+          </span>
         </span>
         <h2>
           <Title title={post.title} />
@@ -227,7 +233,6 @@ function Card({ post, category, pick }: ItemProps) {
           {category && <span className="name">{category}</span>}
           <time dateTime={post.created_at}>{formatListDate(post.created_at)}</time>
         </span>
-        {access !== 'private' && <PostAccess access={access} />}
       </Link>
     </li>
   )
