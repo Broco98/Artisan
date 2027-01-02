@@ -4,6 +4,8 @@ status: accepted
 
 # DB는 ORM 대신 sqlx로 다룬다
 
+> [ADR 0026](0026-server-folders-by-feature-with-clean-layers.md)에서 서버를 기능별 폴더로 나누면서 `repositories` 계층이 없어졌다. 아래의 "SQL은 `repositories` 계층 밖에 두지 않는다"는 "SQL은 각 기능의 `store.rs` 밖에 두지 않는다"로 읽는다.
+
 서버는 PostgreSQL을 sqlx로 다룬다. SQL을 직접 쓰고, 빌드할 때 쿼리를 실제 스키마에 대고 검사한다.
 
 "DB 의존성을 줄이려면 ORM이 낫지 않나"를 따져 봤다. 하지만 Artisan은 본문을 `jsonb`에 두고(ADR 0015) 블로그 ID를 막는 데 PostgreSQL의 행 수준 보안을 쓸 수 있어서(ADR 0017), 어느 라이브러리를 골라도 PostgreSQL에 묶인다. ORM은 DB 엔진 종속을 조금 줄이는 대신 그 ORM에 대한 종속을 늘린다. 그래서 DB 의존은 라이브러리가 아니라 구조로 줄인다. SQL은 서버의 `repositories` 계층 밖에 두지 않는다. 근거는 [Rust DB 접근 조사](../research/rust-db-access.md)에 있다.

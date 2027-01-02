@@ -4,6 +4,8 @@ status: accepted
 
 # 나르기는 게시 서비스에 맡기지 않고 Artisan이 직접 한다
 
+> [ADR 0038](0038-artisan-is-a-solo-creators-workroom.md)에서 LinkedIn이 Threads 다음의 도착지 후보로 돌아왔다. 아래의 "위의 LinkedIn 내용은 더 이상 해당하지 않는다"는 이제 맞지 않는다. 공식 API로만 나른다는 것은 그대로다.
+
 LinkedIn·Threads 게시는 Typefully MCP 커넥터로도 할 수 있다. 무료 플랜에서 월 10개까지 올릴 수 있고 토큰 관리도 대신 해 준다. 하지만 그렇게 하면 Artisan에 남는 일이 거의 없다. 나르기를 직접 만드는 것이 Artisan의 목적이라, Artisan이 도착지마다 연동을 직접 다루기로 했다. Typefully는 티스토리를 지원하지도 않는다.
 
 ## Consequences
