@@ -22,6 +22,10 @@ The five default triage labels, each named after its role. See `docs/agents/tria
 
 Single-context: one `GLOSSARY.md` and `docs/adr/` at the repo root. See `docs/agents/domain.md`.
 
+### Two agents
+
+`matt` works through Matt Pocock's skills and owns what it writes (code, branch, PR, docs); `poteto` works through pstack's `poteto-mode`, tries to break the change and only reports. See `docs/agents/matt-and-poteto.md`.
+
 ### Frontend design
 
 The `impeccable` skill in `.claude/skills/impeccable/`, vendored unmodified from upstream, for designing, reviewing and polishing screens. See `docs/agents/impeccable.md`.
