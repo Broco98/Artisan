@@ -184,7 +184,7 @@ test('독자 화면은 안에서 여러 번 옮겨 다녔어도 뒤로 가기 �
   const top = await settledScroll(page)
 
   const reader = await seeBlog(page)
-  await reader.getByRole('main').getByRole('link', { name: /뒤로 가기 전에 볼 글/ }).click()
+  await reader.locator('.post-item').getByRole('link', { name: /뒤로 가기 전에 볼 글/ }).click()
   await expect(reader.getByRole('heading', { level: 1, name: '뒤로 가기 전에 볼 글' })).toBeVisible()
   await reader.getByRole('navigation', { name: '차례' }).getByRole('link', { name: '둘' }).click()
   await reader.getByRole('link', { name: '프로필', exact: true }).click()
