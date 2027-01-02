@@ -1,15 +1,18 @@
 use axum::{
     Extension, Router,
-    extract::{DefaultBodyLimit, State},
+    extract::{DefaultBodyLimit, RawQuery, State},
     http::StatusCode,
     routing::get,
 };
 use chrono::{DateTime, Utc};
+use percent_encoding::percent_decode_str;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 use super::{
-    domain::{self, Drawer, FileBody, FilePath, FileRefusal, MAX_BODY_BYTES, PathPrefix},
+    domain::{
+        self, Drawer, FileBody, FilePath, FileRefusal, MAX_BODY_BYTES, PathPrefix, SearchText,
+    },
     usecases::{self, DrawerError},
 };
 use crate::{
@@ -36,6 +39,7 @@ fn drawer_router(address: &str, drawer: Drawer) -> Router<AppState> {
             &format!("{address}/{{*path}}"),
             get(read).put(save).post(move_to),
         )
+        .route(&format!("/search{address}"), get(search))
         .layer(DefaultBodyLimit::max(MAX_REQUEST_BYTES))
         .layer(Extension(drawer))
 }
@@ -88,6 +92,56 @@ pub struct DrawerFileList {
     pub files: Vec<DrawerFileSummary>,
 }
 
+#[derive(Debug, Serialize, TS)]
+#[ts(export)]
+pub struct DrawerSearchResult {
+    pub files: Vec<DrawerFileMatch>,
+}
+
+#[derive(Debug, Serialize, TS)]
+#[ts(export)]
+pub struct DrawerFileMatch {
+    pub path: String,
+    pub version: i64,
+    pub updated_at: DateTime<Utc>,
+    pub matched_line_count: usize,
+    pub matched_lines: Vec<MatchedLine>,
+}
+
+impl From<domain::FileMatch> for DrawerFileMatch {
+    fn from(found: domain::FileMatch) -> Self {
+        Self {
+            path: found.path,
+            version: found.version,
+            updated_at: found.updated_at,
+            matched_line_count: found.matched_line_count,
+            matched_lines: found
+                .matched_lines
+                .into_iter()
+                .map(MatchedLine::from)
+                .collect(),
+        }
+    }
+}
+
+#[derive(Debug, Serialize, TS)]
+#[ts(export)]
+pub struct MatchedLine {
+    pub number: usize,
+    pub text: String,
+    pub cut: bool,
+}
+
+impl From<domain::MatchedLine> for MatchedLine {
+    fn from(line: domain::MatchedLine) -> Self {
+        Self {
+            number: line.number,
+            text: line.text,
+            cut: line.cut,
+        }
+    }
+}
+
 #[derive(Debug, Deserialize, TS)]
 #[ts(export)]
 pub struct SaveDrawerFileRequest {
@@ -115,6 +169,10 @@ fn refused(refusal: FileRefusal) -> ApiError {
         FileRefusal::PathTaken => "그 경로가 이미 있다",
         FileRefusal::BodyTooLong => "본문은 1MiB까지다",
         FileRefusal::NulInBody => "본문에 널 글자(U+0000)를 쓸 수 없다",
+        FileRefusal::BlankSearchText => "찾을 글자는 비었거나 빈칸뿐일 수 없다",
+        FileRefusal::SearchTextTooLong => "찾을 글자는 255자까지다",
+        FileRefusal::LineBreakInSearchText => "찾을 글자에 줄바꿈을 쓸 수 없다",
+        FileRefusal::NulInSearchText => "찾을 글자에 널 글자(U+0000)를 쓸 수 없다",
     })
 }
 
@@ -123,7 +181,7 @@ fn api_error(e: DrawerError) -> ApiError {
         DrawerError::NotFound => ApiError::not_found(),
         DrawerError::Conflict(current) => ApiError::version_conflict(DrawerFile::from(*current)),
         DrawerError::Refused(refusal) => refused(refusal),
-        DrawerError::Storage(_) => ApiError::internal(e),
+        DrawerError::SearchStopped(_) | DrawerError::Storage(_) => ApiError::internal(e),
     }
 }
 
@@ -156,6 +214,38 @@ async fn list(
         .map_err(api_error)?;
     Ok(Json(DrawerFileList {
         files: files.into_iter().map(DrawerFileSummary::from).collect(),
+    }))
+}
+
+#[derive(Debug, Deserialize)]
+struct SearchParams {
+    q: String,
+    #[serde(default)]
+    prefix: String,
+}
+
+fn refuse_broken_utf8(RawQuery(query): RawQuery) -> Result<(), ApiError> {
+    percent_decode_str(&query.unwrap_or_default())
+        .decode_utf8()
+        .map(|_| ())
+        .map_err(|_| ApiError::validation("찾을 글자나 경로 머리가 UTF-8 글자가 아니다"))
+}
+
+async fn search(
+    State(state): State<AppState>,
+    Extension(drawer): Extension<Drawer>,
+    owner: Owner,
+    typed: RawQuery,
+    Query(params): Query<SearchParams>,
+) -> Result<Json<DrawerSearchResult>, ApiError> {
+    refuse_broken_utf8(typed)?;
+    let text = SearchText::parse(&params.q).map_err(refused)?;
+    let prefix = PathPrefix::parse(&params.prefix).map_err(refused)?;
+    let found = usecases::search(&state.pool, owner.blog, drawer, text, &prefix)
+        .await
+        .map_err(api_error)?;
+    Ok(Json(DrawerSearchResult {
+        files: found.into_iter().map(DrawerFileMatch::from).collect(),
     }))
 }
 

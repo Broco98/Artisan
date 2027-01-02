@@ -1,4 +1,5 @@
 use chrono::{DateTime, Utc};
+use futures_util::stream::BoxStream;
 use sqlx::PgExecutor;
 use uuid::Uuid;
 
@@ -44,6 +45,25 @@ pub async fn list(
     )
     .fetch_all(db)
     .await
+}
+
+pub fn bodies<'a>(
+    db: impl PgExecutor<'a> + 'a,
+    blog: BlogId,
+    drawer: domain::Drawer,
+    prefix: &PathPrefix,
+) -> BoxStream<'a, sqlx::Result<DrawerFile>> {
+    sqlx::query_as!(
+        DrawerFile,
+        r#"SELECT path, body, version, created_at, updated_at
+           FROM drawer_files
+           WHERE blog_id = $1 AND drawer = $2 AND starts_with(path, $3)
+           ORDER BY path"#,
+        blog.as_uuid(),
+        Drawer::from(drawer) as Drawer,
+        prefix.as_str(),
+    )
+    .fetch(db)
 }
 
 pub async fn of_path(
