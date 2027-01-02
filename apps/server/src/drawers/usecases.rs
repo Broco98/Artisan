@@ -1,8 +1,12 @@
+use std::sync::Arc;
+
+use futures_util::TryStreamExt;
 use sqlx::{PgConnection, PgPool};
 
 use super::{
     domain::{
-        self, Drawer, DrawerFile, DrawerFileSummary, FileBody, FilePath, FileRefusal, PathPrefix,
+        self, Drawer, DrawerFile, DrawerFileSummary, FileBody, FileMatch, FilePath, FileRefusal,
+        PathPrefix, SearchText,
     },
     store,
 };
@@ -16,6 +20,8 @@ pub enum DrawerError {
     Conflict(Box<DrawerFile>),
     #[error("받지 않는다: {0:?}")]
     Refused(FileRefusal),
+    #[error("본문에서 찾다가 멈췄다: {0}")]
+    SearchStopped(#[from] tokio::task::JoinError),
     #[error(transparent)]
     Storage(#[from] sqlx::Error),
 }
@@ -33,6 +39,23 @@ pub async fn list(
     prefix: &PathPrefix,
 ) -> Result<Vec<DrawerFileSummary>, DrawerError> {
     Ok(store::list(pool, blog, drawer, prefix).await?)
+}
+
+pub async fn search(
+    pool: &PgPool,
+    blog: BlogId,
+    drawer: Drawer,
+    text: SearchText,
+    prefix: &PathPrefix,
+) -> Result<Vec<FileMatch>, DrawerError> {
+    let text = Arc::new(text);
+    let mut files = store::bodies(pool, blog, drawer, prefix);
+    let mut found = Vec::new();
+    while let Some(file) = files.try_next().await? {
+        let text = Arc::clone(&text);
+        found.extend(tokio::task::spawn_blocking(move || text.find_in(file)).await?);
+    }
+    Ok(found)
 }
 
 pub async fn get(
