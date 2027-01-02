@@ -1,9 +1,9 @@
 import { expect, test, type Page } from '@playwright/test'
 import { ko } from '../src/shared/i18n/ko.ts'
-import { createCategory, createPost, logIn, paragraph, savedBlocks, type Doc } from './studio.ts'
+import { backToList, createCategory, createPost, logIn, paragraph, savedBlocks, statusSentence, type Doc } from './studio.ts'
 
 const headers = { 'X-Artisan': '1' }
-const access = ko.posts.access
+const { readersSee } = ko.postEdit
 const emptyLine: Doc = { type: 'paragraph' }
 const code: Doc = {
   type: 'codeBlock',
@@ -24,7 +24,6 @@ const table: Doc = {
 
 const postBody = (page: Page) => page.getByRole('textbox', { name: ko.postEdit.body })
 const lastLine = (page: Page) => postBody(page).locator(':scope > p').last()
-const accessShown = (page: Page, name: string) => page.locator('.sheet-facts').getByText(name, { exact: true })
 
 function countSaves(page: Page): () => number {
   let saves = 0
@@ -41,7 +40,7 @@ async function openPublished(page: Page, title: string, content: Doc[]): Promise
   const published = await page.request.post(`/api/posts/${id}/publish`, { headers, data: { version } })
   expect(published.status(), await published.text()).toBe(200)
   await page.goto(`/admin/posts/${id}`)
-  await expect(accessShown(page, access.public)).toBeVisible()
+  await expect(statusSentence(page)).toContainText(readersSee.public)
   return id
 }
 
@@ -57,10 +56,9 @@ for (const { name, block, inside } of [
 
     await postBody(page).getByText(inside).click()
     await expect(postBody(page).locator(':scope > p')).toHaveCount(2)
-    await expect(page.getByRole('status')).toHaveText('')
-    await expect(accessShown(page, access.public)).toBeVisible()
+    await expect(statusSentence(page)).toContainText(readersSee.public)
 
-    await page.getByRole('navigation', { name: ko.common.path }).getByRole('link').click()
+    await backToList(page).click()
     await expect(page).toHaveURL(/\/admin\/posts\?category=[0-9a-f-]{36}$/)
     expect(saves()).toBe(0)
     expect(await savedBlocks(page, id)).toEqual(content)
@@ -75,13 +73,13 @@ for (const { name, block, inside } of [
     await expect(postBody(page).locator(':scope > p')).toHaveCount(2)
     await lastLine(page).click()
     await page.keyboard.type('더')
-    await expect(accessShown(page, access.changed)).toBeVisible()
+    await expect(statusSentence(page)).toContainText(readersSee.changed)
     await expect.poll(() => savedBlocks(page, id)).toEqual([...content, paragraph('더')])
 
     await page.keyboard.press('Backspace')
     await expect(lastLine(page)).toHaveText('')
     await expect.poll(() => savedBlocks(page, id)).toEqual(content)
-    await expect(accessShown(page, access.public)).toBeVisible()
+    await expect(statusSentence(page)).toContainText(readersSee.public)
   })
 }
 
@@ -91,13 +89,13 @@ test('끝에 빈 줄을 둔 채 발행한 글은 썼다 지워도 빈 줄이 남
 
   await lastLine(page).click()
   await page.keyboard.type('더')
-  await expect(accessShown(page, access.changed)).toBeVisible()
+  await expect(statusSentence(page)).toContainText(readersSee.changed)
   await expect.poll(() => savedBlocks(page, id)).toEqual([paragraph('본문'), code, paragraph('더')])
 
   await page.keyboard.press('Backspace')
   await expect(lastLine(page)).toHaveText('')
   await expect.poll(() => savedBlocks(page, id)).toEqual(content)
-  await expect(accessShown(page, access.public)).toBeVisible()
+  await expect(statusSentence(page)).toContainText(readersSee.public)
 })
 
 test('링크 미리보기로 끝나는 메모는 커서만 두면 저장하지 않고, 그 아래에 쓴 것은 저장하고 지우면 처음 메모로 돌아온다', async ({ page }) => {

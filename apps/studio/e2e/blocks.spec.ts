@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { devices, expect, test, type Page } from '@playwright/test'
 import { ko } from '../src/shared/i18n/ko.ts'
 import { E2E } from './env.ts'
-import { openPublishWindow, pick, publishPost } from './studio.ts'
+import { openPublishWindow, pick, publishPost, statusSentence, waitForSave } from './studio.ts'
 
 const serverFixture = (name: string) => readFileSync(new URL(`../../server/tests/fixtures/${name}`, import.meta.url))
 
@@ -115,7 +115,7 @@ test('주인은 / 메뉴로 지원 블록을 모두 넣고 카테고리를 골�
 
   await pick(page.getByRole('combobox', { name: ko.postEdit.code.language }), 'rust')
 
-  await expect(page.getByRole('status')).toHaveText(ko.postEdit.save.saved)
+  await waitForSave(page)
   const saved = await savedBody(page, postId(page))
   const top = (saved.content ?? []).map((node) => node.type)
   expect(top).toEqual([
@@ -161,7 +161,7 @@ test('주인은 / 메뉴로 지원 블록을 모두 넣고 카테고리를 골�
   await page.getByRole('textbox', { name: ko.postEdit.titleLabel, exact: true }).fill('모든 블록이 든 글')
   await pick(page.getByRole('combobox', { name: ko.postEdit.category.label, exact: true }), '블록 발행')
   const url = new URL(await publishPost(page))
-  await expect(page.getByText(ko.posts.access.public, { exact: true })).toBeVisible()
+  await expect(statusSentence(page)).toContainText(ko.postEdit.readersSee.public)
   expect(url.origin).toBe(new URL(page.url()).origin)
   expect(url.pathname).toMatch(/^\/posts\/\d+$/)
 
@@ -185,12 +185,11 @@ test('주인은 / 메뉴로 지원 블록을 모두 넣고 카테고리를 골�
   }
 
   await page.getByRole('textbox', { name: ko.postEdit.titleLabel, exact: true }).fill('고친 제목')
-  const changed = page.getByText(ko.posts.access.changed, { exact: true })
-  await expect(changed).toBeVisible()
+  await expect(statusSentence(page)).toContainText(ko.postEdit.readersSee.changed)
   await readerPage.reload()
   await expect(readerPage.locator('h1')).toHaveText('모든 블록이 든 글')
   await publishPost(page, ko.postEdit.publish.changed)
-  await expect(changed).toBeHidden()
+  await expect(statusSentence(page)).toContainText(ko.postEdit.readersSee.public)
   await readerPage.reload()
   await expect(readerPage.locator('h1')).toHaveText('고친 제목')
   await reader.close()
@@ -208,7 +207,7 @@ test('에디터는 서버가 아는 모든 블록과 글자 서식을 알아서,
   await page.keyboard.type('x')
   await page.keyboard.press('Backspace')
 
-  await expect(page.getByRole('status')).toHaveText(ko.postEdit.save.saved)
+  await waitForSave(page)
   expect(await savedBody(page, id)).toEqual(allBlocks)
 })
 
@@ -233,7 +232,7 @@ test('모든 블록을 Markdown으로 올려 만든 글을 글쓰기 화면이 �
   await page.keyboard.type('x')
   await page.keyboard.press('Backspace')
 
-  await expect(page.getByRole('status')).toHaveText(ko.postEdit.save.saved)
+  await waitForSave(page)
   expect(await savedBody(page, id)).toEqual(allBlocks)
   const read = await page.request.get(`/api/posts/${id}/markdown`)
   expect(((await read.json()) as { markdown: string }).markdown).toBe(serverFixture('all-blocks.md').toString())
@@ -261,7 +260,7 @@ test('링크나 굵게가 겹친 코드 글자를 Markdown으로 올려도 글�
     await expect(body.getByText(text, { exact: true })).toHaveCount(0)
   }
 
-  await expect(page.getByRole('status')).toHaveText(ko.postEdit.save.saved)
+  await waitForSave(page)
   const texts = selfAndDescendants(await savedBody(page, id)).filter((n) => n.type === 'text')
   expect(texts.map((n) => [n.text?.replace('+', ''), (n.marks ?? []).map((mark) => mark.type)])).toEqual([
     ['serde', ['link', 'code']],
@@ -288,7 +287,7 @@ test('주인은 블록을 끌어 순서를 바꾸고, 바뀐 순서로 저장된
   await handle.dragTo(first, { targetPosition: { x: 4, y: 2 } })
 
   await expect(body.locator(':scope > p')).toHaveText(['셋', '하나', '둘'])
-  await expect(page.getByRole('status')).toHaveText(ko.postEdit.save.saved)
+  await waitForSave(page)
   const saved = await savedBody(page, id)
   expect((saved.content ?? []).map((n) => n.content?.[0]?.text)).toEqual(['셋', '하나', '둘'])
 })

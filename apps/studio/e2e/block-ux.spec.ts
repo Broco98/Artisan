@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { ko } from '../src/shared/i18n/ko.ts'
-import { createPost, logIn, paragraph, savedBlocks, type Doc } from './studio.ts'
+import { createPost, logIn, paragraph, savedBlocks, waitForSave, type Doc } from './studio.ts'
 
 test.use({ viewport: { width: 1400, height: 900 }, isMobile: false, hasTouch: false })
 
@@ -113,7 +113,7 @@ test('블록을 고른 채 자동 저장이 끝나도, 눌러서 이어 쓸 수 
   await line(page, '둘').click()
   await page.keyboard.type('!')
   await page.keyboard.press('Escape')
-  await expect(page.getByRole('status')).toHaveText(words.save.saved)
+  await waitForSave(page)
   await line(page, '하나').click()
   await page.keyboard.press('End')
   await page.keyboard.type(' 이어서')

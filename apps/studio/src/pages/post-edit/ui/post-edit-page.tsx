@@ -1,12 +1,10 @@
 import { useQuery } from '@tanstack/react-query'
-import { getRouteApi } from '@tanstack/react-router'
-import type { JSONContent } from '@tiptap/core'
-import { ArrowUpRight, Check, Ellipsis, ImagePlus, Link2, RefreshCw, Trash2 } from 'lucide-react'
+import { Link, getRouteApi } from '@tanstack/react-router'
+import { ArrowLeft, Ellipsis, ImagePlus, Trash2 } from 'lucide-react'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { categoriesQuery, categoryTrail } from '@/entities/category'
 import { meQuery } from '@/entities/owner'
-import { PostAccess, accessOf, postAddress, postQuery, type Access } from '@/entities/post'
+import { accessOf, postAddress, postQuery } from '@/entities/post'
 import { ConflictDialog, useReload } from '@/features/autosave'
 import { ReaderButton } from '@/features/see-as-reader'
 import type { Post } from '@/shared/api'
@@ -26,6 +24,7 @@ import './post-edit.css'
 import { PostEditor } from './post-editor'
 import { PublishWindow } from './publish-window'
 import { ReaderChoice } from './reader-choice'
+import { StatusSentence } from './status-sentence'
 import { TitleBox } from './title-box'
 
 const route = getRouteApi('/owner/posts/$postId')
@@ -66,25 +65,15 @@ export function PostEditPage() {
   return <PostForm key={post.data.id} post={post.data} />
 }
 
-function PostPath({ categoryId, title }: { categoryId: string | null; title: string }) {
+function BackToList({ categoryId }: { categoryId: string | null }) {
   const { t } = useTranslation()
-  const { data: tree } = useQuery(categoriesQuery)
-  const trail = categoryId === null ? [] : categoryTrail(tree?.categories ?? [], categoryId)
   return (
-    <PagePath here={title.trim() || t('posts.untitled')}>
-      {categoryId === null && <CategoryStep id="none" name={t('postEdit.category.none')} />}
-      {trail.map(({ id, name }) => (
-        <CategoryStep key={id} id={id} name={name} />
-      ))}
-    </PagePath>
-  )
-}
-
-function CategoryStep({ id, name }: { id: string; name: string }) {
-  return (
-    <PathLink to="/posts" search={(now) => ({ ...now, category: id })}>
-      {name}
-    </PathLink>
+    <div className="bar-start">
+      <Link to="/posts" search={(now) => ({ ...now, category: categoryId ?? 'none' })} className="back">
+        <ArrowLeft />
+        <span className="name">{t('postEdit.back')}</span>
+      </Link>
+    </div>
   )
 }
 
@@ -93,25 +82,19 @@ function PostForm({ post }: { post: Post }) {
   return <PostFields key={reload.key} initialPost={reload.value} onLoad={reload.load} />
 }
 
-type Window = 'cover' | 'publish' | 'public'
-
-function nothingWrittenYet({ title, body }: Post): boolean {
-  const blocks = (body as JSONContent).content ?? []
-  return title === '' && blocks.every((block) => block.type === 'paragraph' && !block.content?.length)
-}
+type Window = 'access' | 'cover' | 'publish' | 'public'
 
 function PostFields({ initialPost, onLoad }: { initialPost: Post; onLoad: (post: Post) => void }) {
   const { t } = useTranslation()
   const editing = usePostEditing(initialPost, onLoad)
-  const { serverPost, autosave, publish, unpublish, removing, categoryId, cover, title } = editing
+  const { serverPost, autosave, publish, unpublish, removing, blank, categoryId, cover, title } = editing
   const { data: me } = useQuery(meQuery)
   const address = serverPost.number && me ? postAddress(me.public_url, serverPost.number) : null
   const [opened, setOpened] = useState<Window | null>(null)
   const [snapshot, setSnapshot] = useState<Draft>(editing.snapshot)
   const say = useNotice()
-  const hasUnsaved = ['pending', 'saving', 'error'].includes(autosave.status)
+  const hasUnsaved = !['idle', 'saved'].includes(autosave.status)
   const access = accessOf({ ...serverPost, has_changes: serverPost.has_changes || hasUnsaved })
-  const saveFailed = !removing && (autosave.status === 'error' || autosave.status === 'conflict')
   const sight = useReaderSight(editing, access)
   function open(window: Window) {
     publish.reset()
@@ -134,27 +117,37 @@ function PostFields({ initialPost, onLoad }: { initialPost: Post; onLoad: (post:
   return (
     <>
       <TopBar always>
-        <PostPath categoryId={categoryId} title={title} />
+        <BackToList categoryId={categoryId} />
+        <StatusSentence
+          editing={editing}
+          access={access}
+          address={address}
+          copy={copy}
+          open={opened === 'access'}
+          setOpen={(next) => (next ? open('access') : setOpened(null))}
+        />
         <div className="bar-end">
-          <span
-            role="status"
-            className={'saving ' + (saveFailed ? 'failed' : '')}
-            title={autosave.status === 'error' ? t('postEdit.save.retryHelp') : undefined}
-          >
-            {!saveFailed && editing.status && (autosave.status === 'saved' && !removing ? <Check /> : <RefreshCw />)}
-            <span className="name">{editing.status}</span>
-          </span>
-          <ReaderButton />
-          <PublishButton
-            access={access}
-            disabled={removing || (editing.uploading && access === 'private')}
-            open={() => open('publish')}
-          />
+          {(access !== 'private' || !blank) && (
+            <>
+              <ReaderButton />
+              {access === 'public' ? (
+                <Button variant="secondary" onClick={() => void copy()}>
+                  {t('postEdit.publish.copy')}
+                </Button>
+              ) : (
+                <Button
+                  variant={access === 'changed' ? 'default' : 'secondary'}
+                  disabled={removing || (editing.uploading && access === 'private')}
+                  onClick={() => open('publish')}
+                >
+                  {t(`postEdit.publish.${access}`)}
+                </Button>
+              )}
+            </>
+          )}
           <PostMenu
-            address={access === 'private' ? null : address}
             hasCover={!!cover}
             removing={removing}
-            copy={copy}
             changeCover={() => open('cover')}
             remove={() => (serverPost.state === 'public' ? open('public') : editing.startRemove())}
           />
@@ -166,7 +159,6 @@ function PostFields({ initialPost, onLoad }: { initialPost: Post; onLoad: (post:
           <div className="sheet-facts">
             <CategoryPick value={categoryId} onChange={editing.changeCategory} />
             <time dateTime={initialPost.created_at}>{formatDate(initialPost.created_at)}</time>
-            <PostAccess access={access} />
           </div>
           {!cover && (
             <button className="add-cover" onClick={() => open('cover')}>
@@ -175,7 +167,7 @@ function PostFields({ initialPost, onLoad }: { initialPost: Post; onLoad: (post:
             </button>
           )}
         </div>
-        <TitleBox value={title} onChange={editing.changeTitle} autoFocus={nothingWrittenYet(initialPost)} />
+        <TitleBox value={title} onChange={editing.changeTitle} autoFocus={blank} />
         {cover && (
           <button className="cover" aria-label={t('postEdit.cover.change')} onClick={() => open('cover')}>
             <img alt="" src={cover} />
@@ -199,8 +191,6 @@ function PostFields({ initialPost, onLoad }: { initialPost: Post; onLoad: (post:
           editing={editing}
           access={access}
           body={snapshot.body}
-          address={address}
-          copy={copy}
           published={() => {
             setOpened(null)
             sight.showPublished()
@@ -227,27 +217,14 @@ function PostFields({ initialPost, onLoad }: { initialPost: Post; onLoad: (post:
   )
 }
 
-function PublishButton({ access, disabled, open }: { access: Access; disabled?: boolean; open: () => void }) {
-  const { t } = useTranslation()
-  return (
-    <Button variant={access === 'changed' ? 'default' : 'secondary'} disabled={disabled} onClick={open}>
-      {t(`postEdit.publish.${access}`)}
-    </Button>
-  )
-}
-
 function PostMenu({
-  address,
   hasCover,
   removing,
-  copy,
   changeCover,
   remove,
 }: {
-  address: string | null
   hasCover: boolean
   removing: boolean
-  copy: () => Promise<void>
   changeCover: () => void
   remove: () => void
 }) {
@@ -265,20 +242,6 @@ function PostMenu({
           next.current = null
         }}
       >
-        {address && (
-          <>
-            <MenuItem asChild>
-              <a href={address} target="_blank" rel="noopener">
-                <ArrowUpRight />
-                {t('postEdit.publish.view')}
-              </a>
-            </MenuItem>
-            <MenuItem onSelect={() => void copy()}>
-              <Link2 />
-              {t('postEdit.publish.copy')}
-            </MenuItem>
-          </>
-        )}
         <MenuItem onSelect={() => (next.current = changeCover)}>
           <ImagePlus />
           {hasCover ? t('postEdit.cover.change') : t('postEdit.cover.add')}

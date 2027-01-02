@@ -13,6 +13,11 @@ import { useNotice } from '@/shared/ui/notice'
 
 class SaveFailed extends Error {}
 
+function isBlank({ title, body, cover }: Pick<Draft, 'title' | 'body' | 'cover'>): boolean {
+  const blocks = body.content ?? []
+  return title === '' && !cover && blocks.every((block) => block.type === 'paragraph' && !block.content?.length)
+}
+
 export interface Draft {
   cover: string | null
   title: string
@@ -34,6 +39,7 @@ export function usePostEditing(initialPost: Post, onLoad: (post: Post) => void) 
     body: initialPost.body as JSONContent,
     categoryId: initialPost.category_id,
   })
+  const [blank, setBlank] = useState(() => isBlank(draft.current))
   const version = useRef(initialPost.version)
   const [serverPost, setServerPost] = useState(initialPost)
   const [uploads, setUploads] = useState(0)
@@ -98,6 +104,7 @@ export function usePostEditing(initialPost: Post, onLoad: (post: Post) => void) 
     },
     onSuccess: (saved) => {
       if (saved.version !== version.current) {
+        setServerPost((post) => ({ ...post, state: saved.state }))
         autosave.reportConflict(saved, draft.current)
         return
       }
@@ -131,28 +138,30 @@ export function usePostEditing(initialPost: Post, onLoad: (post: Post) => void) 
     else remove.mutate()
   }
 
-  function changeCover(value: string | null) {
-    setCover(value)
-    draft.current = { ...draft.current, cover: value }
+  function change(part: Partial<Draft>) {
+    draft.current = { ...draft.current, ...part }
+    setBlank(isBlank(draft.current))
     autosave.change(draft.current)
   }
 
-  function changeTitle(value: string) {
-    setTitle(value)
-    draft.current = { ...draft.current, title: value }
-    autosave.change(draft.current)
+  function changeCover(cover: string | null) {
+    setCover(cover)
+    change({ cover })
+  }
+
+  function changeTitle(title: string) {
+    setTitle(title)
+    change({ title })
   }
 
   function changeCategory(id: string | null) {
     setCategoryId(id)
     if (id !== null) setNeedCategory(false)
-    draft.current = { ...draft.current, categoryId: id }
-    autosave.change(draft.current)
+    change({ categoryId: id })
   }
 
   function changeBody(body: JSONContent) {
-    draft.current = { ...draft.current, body }
-    autosave.change(draft.current)
+    change({ body })
   }
 
   async function overwrite(theirs: Post) {
@@ -182,11 +191,18 @@ export function usePostEditing(initialPost: Post, onLoad: (post: Post) => void) 
     onLoad(theirs)
   }
 
-  const status = remove.isPending
+  const trouble = remove.isPending
+    ? null
+    : autosave.waitingForNetwork
+      ? t('postEdit.save.offline')
+      : autosave.status === 'error' || autosave.status === 'conflict'
+        ? t(`postEdit.save.${autosave.status}`)
+        : null
+  const working = remove.isPending
     ? t('postEdit.delete.deleting')
-    : autosave.status === 'idle'
-      ? null
-      : t(`postEdit.save.${autosave.waitingForNetwork ? 'offline' : autosave.status}`)
+    : autosave.status === 'pending' || autosave.status === 'saving'
+      ? t('postEdit.save.saving')
+      : null
   const publishProblem = needCategory
     ? t('postEdit.publish.needCategory')
     : !publish.isError
@@ -232,8 +248,11 @@ export function usePostEditing(initialPost: Post, onLoad: (post: Post) => void) 
     startPublish,
     startUnpublish,
     startRemove,
-    status,
-    problem: publishProblem ?? unpublishProblem,
+    blank,
+    trouble,
+    working,
+    publishProblem,
+    unpublishProblem,
     snapshot: () => draft.current,
   }
 }

@@ -10,7 +10,6 @@ export function StudioDialog({
   className = 'sheet-on-phone',
   head,
   hideHead = false,
-  titleRef,
   startAt,
   keepOpenOnEscape,
 }: {
@@ -20,13 +19,11 @@ export function StudioDialog({
   className?: string
   head?: ReactNode
   hideHead?: boolean
-  titleRef?: RefObject<HTMLHeadingElement | null>
   startAt?: RefObject<HTMLElement | null>
   keepOpenOnEscape?: (target: Element) => boolean
 }) {
   const [restoreFocus] = useState(rememberFocus)
   const heading = useRef<HTMLHeadingElement>(null)
-  const ref = titleRef ?? heading
   return (
     <Dialog
       open
@@ -41,7 +38,7 @@ export function StudioDialog({
           className={'window ' + className}
           onOpenAutoFocus={(event) => {
             event.preventDefault()
-            ;(startAt?.current ?? ref.current)?.focus()
+            ;(startAt?.current ?? heading.current)?.focus()
           }}
           onEscapeKeyDown={(event) => {
             if (event.target instanceof Element && keepOpenOnEscape?.(event.target)) event.preventDefault()
@@ -55,7 +52,7 @@ export function StudioDialog({
             <DialogTitle className="sr-only">{title}</DialogTitle>
           ) : (
             <div className="window-head">
-              <DialogTitle ref={ref} tabIndex={-1}>
+              <DialogTitle ref={heading} tabIndex={-1}>
                 {title}
               </DialogTitle>
               {head}

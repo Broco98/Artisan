@@ -1,7 +1,7 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Locator, type Page } from '@playwright/test'
 import { ko } from '../src/shared/i18n/ko.ts'
 import { E2E } from './env.ts'
-import { makePrivate, openPublishWindow, pickFromPostMenu, publishPost } from './studio.ts'
+import { makePrivate, pickFromPostMenu, publishPost, statusSentence, statusWindow } from './studio.ts'
 
 async function logIn(page: Page) {
   await page.goto('/admin/login')
@@ -41,8 +41,7 @@ test('주인은 공개 글을 비공개로 바꿨다가 같은 글 주소로 다
   await logIn(page)
   const post = await publishedPost(page, '숨겼다 지울 글')
   await page.goto(`/admin/posts/${post.id}`)
-  const access = (name: string) => page.getByText(name, { exact: true })
-  await expect(access(ko.posts.access.public)).toBeVisible()
+  await expect(statusSentence(page)).toContainText(ko.posts.access.public)
 
   await pickFromPostMenu(page, ko.postEdit.delete.button)
   const refusal = page.getByRole('alertdialog')
@@ -53,19 +52,18 @@ test('주인은 공개 글을 비공개로 바꿨다가 같은 글 주소로 다
   expect(await readerStatus(page, post.number)).toBe(200)
 
   await makePrivate(page)
-  await expect(access(ko.posts.access.private)).toBeVisible()
+  await expect(statusSentence(page)).toContainText(ko.posts.access.private)
   await page.getByRole('button', { name: ko.postEdit.menu, exact: true }).click()
   await expect(page.getByRole('menuitem', { name: ko.postEdit.delete.button })).toBeVisible()
-  await expect(page.getByRole('menuitem', { name: ko.postEdit.publish.view })).toHaveCount(0)
   await page.keyboard.press('Escape')
   expect(await readerStatus(page, post.number)).toBe(404)
 
   expect(new URL(await publishPost(page)).pathname).toBe(`/posts/${post.number}`)
-  await expect(access(ko.posts.access.public)).toBeVisible()
+  await expect(statusSentence(page)).toContainText(ko.posts.access.public)
   expect(await readerStatus(page, post.number)).toBe(200)
 
   await makePrivate(page)
-  await expect(access(ko.posts.access.private)).toBeVisible()
+  await expect(statusSentence(page)).toContainText(ko.posts.access.private)
   await pickFromPostMenu(page, ko.postEdit.delete.button)
   await expect(page).toHaveURL(/\/admin\/posts$/)
   await expect(page.getByRole('alertdialog')).toHaveCount(0)
@@ -75,7 +73,7 @@ test('주인은 공개 글을 비공개로 바꿨다가 같은 글 주소로 다
   expect(await readerStatus(page, post.number)).toBe(404)
 })
 
-test('관리 화면과 블로그 주소가 달라도 발행본 링크와 복사한 주소는 공개 블로그를 가리킨다', async ({
+test('관리 화면과 블로그 주소가 달라도 글 주소와 복사한 주소는 공개 블로그를 가리킨다', async ({
   page,
   context,
 }) => {
@@ -89,15 +87,14 @@ test('관리 화면과 블로그 주소가 달라도 발행본 링크와 복사�
   })
   await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: new URL(page.url()).origin })
   await page.goto(`/admin/posts/${post.id}`)
-  await page.getByRole('button', { name: ko.postEdit.menu, exact: true }).click()
-  await expect(page.getByRole('menuitem', { name: ko.postEdit.publish.view })).toHaveAttribute('href', address)
-  await page.getByRole('menuitem', { name: ko.postEdit.publish.copy }).click()
-  await expect(page.getByText(ko.postEdit.publish.copied)).toBeVisible()
-  await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(address)
-  await page.evaluate(() => navigator.clipboard.writeText(''))
-  const window = await openPublishWindow(page, ko.postEdit.publish.public)
-  await expect(window.getByRole('link', { name: address, exact: true })).toHaveAttribute('href', address)
-  await window.getByRole('button', { name: ko.postEdit.publish.copy, exact: true }).click()
-  await expect(page.getByText(ko.postEdit.publish.copied)).toBeVisible()
-  await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(address)
+  const copyFrom = async (place: Locator) => {
+    await page.evaluate(() => navigator.clipboard.writeText(''))
+    await place.getByRole('button', { name: ko.postEdit.publish.copy, exact: true }).click()
+    await expect(page.getByText(ko.postEdit.publish.copied)).toBeVisible()
+    await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(address)
+  }
+  await copyFrom(page.getByRole('banner'))
+  await statusSentence(page).click()
+  await expect(statusWindow(page).getByRole('link', { name: address, exact: true })).toHaveAttribute('href', address)
+  await copyFrom(statusWindow(page))
 })

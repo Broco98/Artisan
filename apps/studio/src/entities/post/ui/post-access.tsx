@@ -27,16 +27,6 @@ export function AccessIcon({ access }: { access: Access }) {
   )
 }
 
-export function PostAccess({ access }: { access: Access }) {
-  const { t } = useTranslation()
-  return (
-    <span className="access">
-      <AccessSign access={access} />
-      <span className="name">{t(`posts.access.${access}`)}</span>
-    </span>
-  )
-}
-
 function Drawing({ access }: { access: Access }) {
   if (access === 'private') return <LockKeyhole />
   return (

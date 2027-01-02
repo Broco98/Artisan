@@ -15,6 +15,7 @@ import {
   readerView,
   seeAsReader,
   seeBlog,
+  statusSentence,
   type Doc,
 } from './studio.ts'
 
@@ -309,7 +310,7 @@ test('막대는 블로그 위에 따로 있고, 어느 너비와 바탕에서도
   await logIn(page)
   const { id } = await publicPost(page, '막대를 재는 글', [paragraph('본문')])
   await titleOf(page).fill('막대를 재는 고친 글')
-  await expect(page.getByText(ko.postEdit.save.saved)).toBeAttached()
+  await expect(statusSentence(page)).toContainText(ko.postEdit.readersSee.changed)
   const draft = await createPost(page, '막대를 재는 나만 보는 글', [paragraph('본문')])
   for (const colorScheme of ['light', 'dark'] as const) {
     await page.emulateMedia({ colorScheme })

@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { devices, expect, test, type Page } from '@playwright/test'
 import { ko } from '../src/shared/i18n/ko.ts'
 import { E2E } from './env.ts'
-import { pickFromPostMenu, publishPost } from './studio.ts'
+import { pickFromPostMenu, publishPost, waitForSave } from './studio.ts'
 import { hasExif, photoWithLocation } from './photo.ts'
 
 const png = readFileSync(new URL('../../server/tests/fixtures/images/ownership.png', import.meta.url))
@@ -101,7 +101,7 @@ test('주인은 / 메뉴로 사진을 골라 글에 넣고 캡션을 달아 발�
   await caption.fill('해 질 녘 <바다> & "하늘"')
   await caption.press('Enter')
   await page.keyboard.type('사진 아래 문단')
-  await expect(page.getByRole('status')).toHaveText(ko.postEdit.save.saved)
+  await waitForSave(page)
 
   const body = await savedBody(page, id)
   expect(outline(body)).toEqual(['바다에 다녀왔다', expect.stringMatching(/^그림:(webp|jpg)$/), '사진 아래 문단'])
@@ -187,7 +187,7 @@ test('끌어다 놓은 사진은 놓은 문단 뒤에, 붙여 넣은 사진은 �
   await pasteAtCursor(page, [{ name: 'moving.gif', type: 'image/gif', bytes: gif }])
   await expect(figuresOnScreen(page)).toHaveCount(2)
 
-  await expect(page.getByRole('status')).toHaveText(ko.postEdit.save.saved)
+  await waitForSave(page)
   expect(outline(await savedBody(page, id))).toEqual(['첫 문단', '그림:webp', '둘째 문단', '그림:gif', '셋째 문단'])
 
   await editorBody(page).getByText('셋째 문단', { exact: true }).click()
@@ -196,7 +196,7 @@ test('끌어다 놓은 사진은 놓은 문단 뒤에, 붙여 넣은 사진은 �
   const snapshotOfCopiedText = { name: 'image.png', type: 'image/png', bytes: png }
   await pasteAtCursor(page, [snapshotOfCopiedText], '<p>복사한 글</p>')
   await expect(editorBody(page)).toContainText('복사한 글')
-  await expect(page.getByRole('status')).toHaveText(ko.postEdit.save.saved)
+  await waitForSave(page)
   expect(outline(await savedBody(page, id))).toEqual([
     '첫 문단',
     '그림:webp',

@@ -1,30 +1,81 @@
+.bar-start,
 .bar-end {
   display: flex;
   align-items: center;
-  justify-content: flex-end;
   flex: 1 1 0;
   gap: var(--space-1);
-  min-width: 0;
+  min-width: max-content;
 }
 
-.saving {
+.bar-end {
+  justify-content: flex-end;
+}
+
+.back {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--control);
+  padding: 0 var(--space-3);
+  border-radius: var(--radius);
+  color: var(--color-text-soft);
+}
+
+.back:hover {
+  background: var(--color-hover);
+  color: var(--color-text);
+}
+
+.sentence {
+  position: relative;
+  display: flex;
+  align-items: center;
   flex: 0 1 auto;
+  gap: var(--space-2);
   min-width: 0;
-  margin: 0 var(--space-2);
-  overflow: hidden;
+  min-height: var(--control-small);
+  padding: 0 var(--space-3);
+  border-radius: var(--radius);
   color: var(--color-text-soft);
   font: var(--type-caption);
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
-.saving .lucide {
-  display: none;
+.sentence:is(:hover, [data-state="open"]) {
+  background: var(--color-hover);
 }
 
-.saving.failed {
+.sentence b {
+  color: var(--color-text);
+  font-weight: 620;
+}
+
+.trouble {
   color: var(--color-danger);
   font-weight: 600;
+}
+
+.sentence-window {
+  z-index: 12;
+  display: grid;
+  gap: var(--space-3);
+  width: min(340px, calc(100vw - 16px));
+  padding: var(--space-4);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-large);
+  outline: 0;
+  background: var(--color-page);
+  box-shadow: var(--shadow-float);
+  font: var(--type-caption);
+}
+
+.sentence-window b {
+  display: block;
+  font-weight: 620;
+}
+
+.sentence-window > button {
+  justify-self: start;
+  margin: 0 0 calc(var(--space-2) * -1) calc(var(--space-3) * -1);
 }
 
 .sheet {
@@ -208,10 +259,6 @@
   background: var(--color-surface);
 }
 
-.window-head + .address {
-  margin-top: var(--space-4);
-}
-
 .address .name {
   flex: 1;
   min-width: 0;
@@ -294,13 +341,6 @@
     display: none;
   }
 
-  .sheet-facts .access .name {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    clip-path: inset(50%);
-  }
-
   .title {
     font-size: 28px;
   }
@@ -310,58 +350,45 @@
   }
 }
 
-@container (max-width: 480px) {
-  .bar:has(.bar-end) .path {
-    flex: 0 0 var(--control);
+@container (max-width: 760px) {
+  .bar:has(.sentence),
+  .artisan-editor {
+    --bar: 92px;
   }
 
-  .bar:has(.bar-end) .path a {
+  .bar:has(.sentence) {
+    flex-wrap: wrap;
+    align-content: flex-start;
+    row-gap: 6px;
+    height: var(--bar);
+    padding-top: 6px;
+  }
+
+  .sentence {
+    order: 1;
+    flex: 0 0 calc(100% - 6px);
+    margin-left: 6px;
+    padding: 0 var(--space-1);
+  }
+
+  .sentence::after {
+    position: absolute;
+    inset: -4px 0;
+    content: "";
+  }
+}
+
+@container (max-width: 359px) {
+  .back {
     justify-content: center;
     width: var(--control);
     padding: 0;
   }
 
-  .bar:has(.bar-end) .path .name {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-  }
-
-  .saving:not(.failed) {
-    margin: 0 var(--space-1);
-  }
-
-  .saving:not(.failed) .name {
+  .back .name {
     position: absolute;
     width: 1px;
     height: 1px;
     clip-path: inset(50%);
-  }
-
-  .saving:not(.failed) .lucide {
-    display: block;
-    width: 16px;
-    height: 16px;
-  }
-
-  .saving.failed {
-    position: absolute;
-    top: 100%;
-    right: 0;
-    left: 0;
-    margin: 0;
-    padding: var(--space-2) var(--space-4);
-    background: var(--color-danger-soft);
-    white-space: normal;
-  }
-
-  .bar:has(.saving.failed) ~ .artisan-editor .page {
-    margin-top: calc(1.5em + var(--space-4));
-  }
-
-  .saving.failed[title]::after {
-    content: ". " attr(title);
   }
 }

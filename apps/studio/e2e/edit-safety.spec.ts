@@ -2,7 +2,20 @@ import { readFileSync } from 'node:fs'
 import { expect, test, type Page } from '@playwright/test'
 import { ko } from '../src/shared/i18n/ko.ts'
 import { E2E } from './env.ts'
-import { backToWorkroom, openPublishWindow, pickFromAccountMenu, publishFromWindow, publishPost, readerButton, readerView, seeAsReader } from './studio.ts'
+import {
+  backToList,
+  backToWorkroom,
+  openPublishWindow,
+  pickFromAccountMenu,
+  publishFromWindow,
+  publishPost,
+  readerButton,
+  readerView,
+  seeAsReader,
+  statusSentence,
+  statusWindow,
+  waitForSave,
+} from './studio.ts'
 
 const headers = { 'X-Artisan': '1' }
 const publish = ko.postEdit.publish
@@ -68,7 +81,7 @@ test('로그아웃은 마지막 저장이 실패하면 입력을 보존하고 �
   })
   await titleBox(page).fill('세션을 닫기 전의 마지막 문장')
   await pickFromAccountMenu(page, ko.admin.logout)
-  await expect(page.getByRole('status')).toHaveText(ko.postEdit.save.error)
+  await expect(statusSentence(page)).toContainText(ko.postEdit.save.error)
   await expect(titleBox(page)).toHaveValue('세션을 닫기 전의 마지막 문장')
   expect(order).toEqual([])
   const retry = page.waitForRequest((request) => request.method() === 'PUT')
@@ -94,8 +107,8 @@ test('저장에 실패하면 더 쓰지 않아도 다시 시도해 저장한다'
     return route.abort()
   })
   await titleBox(page).fill('다시 시도해 저장한 제목')
-  await expect(page.getByRole('status')).toHaveText(ko.postEdit.save.error)
-  await expect(page.getByRole('status')).toHaveText(ko.postEdit.save.saved, { timeout: 10_000 })
+  await expect(statusSentence(page)).toContainText(ko.postEdit.save.error)
+  await expect(statusSentence(page)).toContainText(ko.postEdit.save.saved, { timeout: 10_000 })
   const post = await page.request.get(`/api/posts/${id}`)
   expect(await post.json()).toMatchObject({ title: '다시 시도해 저장한 제목' })
 })
@@ -106,18 +119,18 @@ test('인터넷이 끊기면 끊겼다고 알리고 글에 머물게 하며, 이
   const { id } = await preparePost(page, category)
   await page.goto(`/admin/posts/${id}`)
   await expect(titleBox(page)).toHaveValue(category)
-  const saving = page.locator('.saving')
+  const saving = statusSentence(page)
 
   await context.setOffline(true)
   await titleBox(page).fill('끊긴 동안 쓴 제목')
-  await expect(saving).toHaveText(ko.postEdit.save.offline)
-  await page.getByRole('banner').getByRole('link', { name: category, exact: true }).click()
+  await expect(saving).toContainText(ko.postEdit.save.offline)
+  await backToList(page).click()
   await expect(page.getByText(ko.postEdit.save.stay, { exact: true })).toBeVisible()
   await expect(page).toHaveURL(new RegExp(`/admin/posts/${id}$`))
-  await expect(saving).toHaveText(ko.postEdit.save.offline)
+  await expect(saving).toContainText(ko.postEdit.save.offline)
 
   await context.setOffline(false)
-  await expect(saving).toHaveText(ko.postEdit.save.saved)
+  await expect(saving).toContainText(ko.postEdit.save.saved)
   const post = await page.request.get(`/api/posts/${id}`)
   expect(await post.json()).toMatchObject({ title: '끊긴 동안 쓴 제목' })
 })
@@ -135,15 +148,17 @@ test('비공개 전환 시 다른 기기의 수정본을 발견하면 발행 전
     data: { version, title, category_id: categoryId, body: text('두 번째 기기의 개인 기록') },
   })
   expect(external.status()).toBe(200)
-  const manage = await openPublishWindow(page, publish.public)
-  await manage.getByRole('button', { name: publish.unpublish }).click()
+  await statusSentence(page).click()
+  await statusWindow(page).getByRole('button', { name: publish.unpublish }).click()
   const conflict = page.getByRole('alertdialog', { name: ko.conflict.title })
   await expect(conflict).toBeVisible()
+  await expect(page.locator('.sentence')).toHaveText(`${ko.posts.access.private} · ${ko.postEdit.save.conflict}`)
+  await expect(page.getByRole('status')).toHaveText(`${ko.posts.access.private}. ${ko.postEdit.save.conflict}`)
   expect((await page.request.get(`/posts/${number}`)).status()).toBe(404)
   await conflict.getByRole('button', { name: ko.conflict.overwrite }).click()
-  await expect(page.getByRole('status')).toHaveText(ko.postEdit.save.saved)
+  await waitForSave(page)
   await publishPost(page)
-  await expect(page.getByText(ko.posts.access.public, { exact: true })).toBeVisible()
+  await expect(statusSentence(page)).toContainText(ko.postEdit.readersSee.public)
   const reader = await page.request.get(`/posts/${number}`)
   const html = await reader.text()
   expect(html).toContain('처음 본문')
@@ -204,7 +219,7 @@ test('본문 그림을 올리는 동안에는 독자 화면과 발행을 기다�
   await backToWorkroom(page)
   await page.getByRole('banner').getByRole('button', { name: publish.private, exact: true }).click()
   await publishFromWindow(page, publish.private)
-  await expect(page.getByText(ko.posts.access.public, { exact: true })).toBeVisible()
+  await expect(statusSentence(page)).toContainText(ko.postEdit.readersSee.public)
   const post = await page.request.get(`/api/posts/${id}`)
   const { number } = (await post.json()) as { number: number }
   const reader = await page.request.get(`/posts/${number}`)

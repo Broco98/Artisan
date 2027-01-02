@@ -60,10 +60,12 @@ apps/studio/src/
 │   └── post-edit/
 │       ├── model/
 │       │   ├── use-post-editing.ts
-│       │   └── use-reader-sight.ts
+│       │   ├── use-reader-sight.ts
+│       │   └── use-spoken.ts
 │       └── ui/
 │           ├── post-edit-page.tsx
 │           ├── post-editor.tsx
+│           ├── status-sentence.tsx
 │           ├── toolbar.tsx
 │           ├── blocks.ts
 │           ├── slash-command.tsx

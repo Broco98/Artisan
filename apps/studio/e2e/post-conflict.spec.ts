@@ -1,7 +1,7 @@
 import { expect, test, type Browser, type Page } from '@playwright/test'
 import { ko } from '../src/shared/i18n/ko.ts'
 import { E2E } from './env.ts'
-import { openPublishWindow, publishPost } from './studio.ts'
+import { openPublishWindow, publishPost, statusSentence, waitForSave } from './studio.ts'
 
 const headers = { 'X-Artisan': '1' }
 const LONGER_THAN_AUTOSAVE_DELAY = 1500
@@ -89,7 +89,7 @@ async function conflictOnComputer(phone: Page, browser: Browser, baseURL: string
 
   await titleBox(phone).fill(`${name} (휴대폰)`)
   await typeAtBodyEnd(phone, ' 휴대폰에서')
-  await expect(phone.getByRole('status')).toHaveText(ko.postEdit.save.saved)
+  await waitForSave(phone)
 
   await typeAtBodyEnd(computer, ' 컴퓨터에서')
   await expect(conflictDialog(computer)).toBeVisible()
@@ -113,7 +113,7 @@ test('두 기기에서 같은 글을 고치면 나중에 저장하는 쪽은 고
   await conflictDialog(computer).getByRole('button', { name: ko.conflict.overwrite }).click()
 
   await expect(conflictDialog(computer)).toBeHidden()
-  await expect(computer.getByRole('status')).toHaveText(ko.postEdit.save.saved)
+  await waitForSave(computer)
   const post = await savedPost(phone, id)
   expect(post.title).toBe('덮어쓸 글')
   expect(nonEmptyParagraphs(post)).toEqual(['처음 본문 컴퓨터에서'])
@@ -135,7 +135,7 @@ test('충돌 창에서 다른 기기 내용을 불러오면 제목과 본문이 
   expect(nonEmptyParagraphs(await savedPost(phone, id))).toEqual(['처음 본문 휴대폰에서'])
 
   await typeAtBodyEnd(computer, ', 컴퓨터가 이었다')
-  await expect(computer.getByRole('status')).toHaveText(ko.postEdit.save.saved)
+  await waitForSave(computer)
   await expect(conflictDialog(computer)).toBeHidden()
   const post = await savedPost(phone, id)
   expect(post.title).toBe('불러올 글 (휴대폰)')
@@ -154,7 +154,7 @@ test('다른 기기가 고친 뒤에 이 기기에서 고친 것 없이 발행�
   await openPost(phone, id)
   await openPost(computer, id)
   await typeAtBodyEnd(phone, ' 휴대폰에서')
-  await expect(phone.getByRole('status')).toHaveText(ko.postEdit.save.saved)
+  await waitForSave(phone)
 
   const publishWindow = await openPublishWindow(computer, ko.postEdit.publish.private)
   await publishWindow.getByRole('button', { name: ko.postEdit.publish.private, exact: true }).click()
@@ -165,7 +165,7 @@ test('다른 기기가 고친 뒤에 이 기기에서 고친 것 없이 발행�
   await conflictDialog(computer).getByRole('button', { name: ko.conflict.load }).click()
   await expect(body(computer)).toHaveText('처음 본문 휴대폰에서')
   await publishPost(computer)
-  await expect(computer.getByText(ko.posts.access.public, { exact: true })).toBeVisible()
+  await expect(statusSentence(computer)).toContainText(ko.postEdit.readersSee.public)
   const post = await savedPost(phone, id)
   expect(post.state).toBe('public')
   const reader = await phone.request.get(`/posts/${post.number}`)
@@ -189,7 +189,7 @@ test('다른 기기에서 글의 카테고리를 지운 뒤 이 기기 내용으
   await conflictDialog(page).getByRole('button', { name: ko.conflict.overwrite }).click()
 
   await expect(conflictDialog(page)).toBeHidden()
-  await expect(page.getByRole('status')).toHaveText(ko.postEdit.save.saved)
+  await waitForSave(page)
   await expect(categorySelect(page)).toHaveText(ko.postEdit.category.none)
   const post = await savedPost(page, id)
   expect(post.category_id).toBeNull()
