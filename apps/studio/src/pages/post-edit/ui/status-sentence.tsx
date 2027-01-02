@@ -6,6 +6,8 @@ import { Button } from '@/shared/ui/button'
 import type { usePostEditing } from '../model/use-post-editing'
 import { useSpoken } from '../model/use-spoken'
 
+const DOUBLE_PRESS_MS = 500
+
 export function StatusSentence({
   editing,
   access,
@@ -25,9 +27,10 @@ export function StatusSentence({
   const { autosave, blank, trouble, working, unpublish, unpublishProblem } = editing
   const meaningId = useId()
   const content = useRef<HTMLDivElement>(null)
+  const settledPrivate = access === 'private' && !unpublish.isPending
   useEffect(() => {
-    if (unpublish.isSuccess) content.current?.focus()
-  }, [unpublish.isSuccess])
+    if (settledPrivate) content.current?.focus()
+  }, [settledPrivate])
 
   const seen = t(access === 'private' ? 'posts.access.private' : 'posts.access.public')
   const readersSee = access === 'private' ? null : t(`postEdit.readersSee.${access}`)
@@ -35,7 +38,7 @@ export function StatusSentence({
   const spoken = useSpoken({
     state: readersSee ? `${seen} · ${readersSee}` : seen,
     trouble,
-    saved: autosave.status === 'saved',
+    savedCount: autosave.savedCount,
   })
 
   return (
@@ -67,6 +70,9 @@ export function StatusSentence({
             aria-label={t('postEdit.access')}
             aria-describedby={meaningId}
             className="sentence-window"
+            onInteractOutside={(event) => {
+              if (Date.now() - unpublish.submittedAt < DOUBLE_PRESS_MS) event.preventDefault()
+            }}
             onOpenAutoFocus={(event) => {
               event.preventDefault()
               content.current?.focus()

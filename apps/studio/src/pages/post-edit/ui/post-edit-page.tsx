@@ -102,9 +102,10 @@ function PostFields({ initialPost, onLoad }: { initialPost: Post; onLoad: (post:
     setSnapshot(editing.snapshot())
     setOpened(window)
   }
+  const unpublishUnread = opened === 'access' && (unpublish.isPending || unpublish.isError)
   useEffect(() => {
-    if (autosave.conflict) setOpened(null)
-  }, [autosave.conflict])
+    if (autosave.conflict && !unpublishUnread) setOpened(null)
+  }, [autosave.conflict, unpublishUnread])
   async function copy() {
     if (!address) return
     try {
@@ -205,7 +206,7 @@ function PostFields({ initialPost, onLoad }: { initialPost: Post; onLoad: (post:
         />
       )}
       <ConflictDialog
-        open={!unpublish.isPending && !!autosave.conflict}
+        open={!!autosave.conflict && !unpublishUnread}
         onOverwrite={() => {
           if (autosave.conflict) void editing.overwrite(autosave.conflict)
         }}

@@ -352,7 +352,7 @@
 @container (max-width: 760px) {
   .bar:has(.sentence),
   .artisan-editor {
-    --bar: 92px;
+    --bar: calc(48px + max(44px, 2.75rem));
   }
 
   .bar:has(.sentence) {

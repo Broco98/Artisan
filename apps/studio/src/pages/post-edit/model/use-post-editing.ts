@@ -7,11 +7,15 @@ import { categoriesKey, categoriesQuery, flattenCategories } from '@/entities/ca
 import { deletePost, postQuery, postsKey, publishPost, unpublishPost, updatePost } from '@/entities/post'
 import { useRemoveThenLeave, useSavingAutosave } from '@/features/autosave'
 import { useTrashNotice } from '@/features/undo-trash'
-import { versionConflict, type Post } from '@/shared/api'
+import { ApiError, versionConflict, type Post } from '@/shared/api'
 import { errorMessage } from '@/shared/lib/error-message'
 import { useNotice } from '@/shared/ui/notice'
 
 class SaveFailed extends Error {}
+
+function isAlreadyPrivate(unpublishError: unknown): boolean {
+  return unpublishError instanceof ApiError && unpublishError.code === 'validation'
+}
 
 function isBlank({ title, body, cover }: Pick<Draft, 'title' | 'body' | 'cover'>): boolean {
   const blocks = body.content ?? []
@@ -76,15 +80,18 @@ export function usePostEditing(initialPost: Post, onLoad: (post: Post) => void) 
 
   const [needCategory, setNeedCategory] = useState(false)
   const publish = useMutation({
-    mutationFn: async () => {
-      if (!(await autosave.flush())) throw new SaveFailed()
-      return publishPost(initialPost.id, { version: version.current })
-    },
-    onSuccess: received,
-    onError: (error) => {
-      const theirs = versionConflict<Post>(error)
-      if (theirs) autosave.reportConflict(theirs, draft.current)
-    },
+    networkMode: 'always',
+    mutationFn: () =>
+      autosave.flushThen(async (saved) => {
+        if (!saved) throw new SaveFailed()
+        try {
+          received(await publishPost(initialPost.id, { version: version.current }))
+        } catch (error) {
+          const theirs = versionConflict<Post>(error)
+          if (theirs) autosave.reportConflict(theirs, draft.current)
+          throw error
+        }
+      }),
   })
 
   function startPublish(published: () => void) {
@@ -97,22 +104,26 @@ export function usePostEditing(initialPost: Post, onLoad: (post: Post) => void) 
     publish.mutate(undefined, { onSuccess: published })
   }
 
+  const unpublishing = useRef(false)
   const unpublish = useMutation({
-    mutationFn: async () => {
-      await autosave.flush()
-      return unpublishPost(initialPost.id)
+    networkMode: 'always',
+    mutationFn: () =>
+      autosave.flushThen(async () => {
+        const hidden = await unpublishPost(initialPost.id)
+        if (hidden.version === version.current) received(hidden)
+        else autosave.reportConflict(hidden, draft.current)
+      }),
+    onError: (error) => {
+      if (isAlreadyPrivate(error)) setServerPost((post) => ({ ...post, state: 'private' }))
     },
-    onSuccess: (saved) => {
-      if (saved.version !== version.current) {
-        setServerPost((post) => ({ ...post, state: saved.state }))
-        autosave.reportConflict(saved, draft.current)
-        return
-      }
-      received(saved)
+    onSettled: () => {
+      unpublishing.current = false
     },
   })
 
   function startUnpublish() {
+    if (unpublishing.current) return
+    unpublishing.current = true
     publish.reset()
     setNeedCategory(false)
     unpublish.mutate()
@@ -236,7 +247,9 @@ export function usePostEditing(initialPost: Post, onLoad: (post: Post) => void) 
     publish,
     unpublish,
     removing: remove.isPending,
-    serverPost,
+    serverPost: autosave.conflict
+      ? { ...serverPost, state: autosave.conflict.state, number: autosave.conflict.number }
+      : serverPost,
     uploading,
     trackUpload,
     changeTitle,
