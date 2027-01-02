@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import { ko } from '../src/shared/i18n/ko.ts'
 import { E2E } from './env.ts'
-import { accessIcon, pickFromPostMenu } from './studio.ts'
+import { accessIcon, backToList, pickFromPostMenu, waitForSave } from './studio.ts'
 
 async function logIn(page: Page) {
   await page.goto('/admin/login')
@@ -33,7 +33,7 @@ test('글쓰기를 누르면 커서가 새 글의 제목에 놓여 바로 쓰고
   await expect(page).toHaveURL(address)
   await expect(title).toHaveValue('누르지 않고 쓴 제목')
   await expect(body).toHaveText('누르지 않고 쓴 첫 줄')
-  await expect(page.getByRole('status')).toHaveText(ko.postEdit.save.saved)
+  await waitForSave(page)
 
   await page.reload()
   await expect(title).toHaveValue('누르지 않고 쓴 제목')
@@ -59,7 +59,7 @@ test('주인은 새 글을 쓰고, 자동 저장을 기다리지 않고 탭을 �
   await page.keyboard.type('보통 글 ')
   await page.getByRole('button', { name: ko.postEdit.toolbar.bold }).click()
   await page.keyboard.type('굵은 글')
-  await expect(page.getByRole('status')).toHaveText(ko.postEdit.save.saved)
+  await waitForSave(page)
 
   await page.getByRole('button', { name: ko.postEdit.toolbar.bold }).click()
   await page.keyboard.type(' 끝')
@@ -78,7 +78,7 @@ test('주인은 새 글을 쓰고, 자동 저장을 기다리지 않고 탭을 �
   await expect(reopenedBody.locator('p strong')).toHaveText('굵은 글')
   await expect(reopenedBody.locator('p').first()).toHaveText('보통 글 굵은 글 끝')
 
-  await reopened.getByRole('navigation', { name: ko.common.path }).getByRole('link').click()
+  await backToList(reopened).click()
   const item = reopened.getByRole('link', { name: /E2E 첫 글/ })
   await expect(accessIcon(item, 'private')).toBeVisible()
 })
@@ -88,7 +88,7 @@ test('주인은 초안을 묻지 않고 지운다', async ({ page }) => {
   await page.goto('/admin/posts')
   await page.getByRole('button', { name: ko.posts.new, exact: true }).click()
   await page.getByRole('textbox', { name: ko.postEdit.titleLabel, exact: true }).fill('지울 초안')
-  await expect(page.getByRole('status')).toHaveText(ko.postEdit.save.saved)
+  await waitForSave(page)
 
   await pickFromPostMenu(page, ko.postEdit.delete.button)
   await expect(page).toHaveURL(/\/admin\/posts$/)

@@ -9,6 +9,7 @@ import {
   paragraph,
   pickFromPostMenu,
   savedBlocks,
+  statusSentence,
   type Doc,
 } from './studio.ts'
 
@@ -152,7 +153,6 @@ function gate() {
 
 const titleBox = (page: Page) => page.getByRole('textbox', { name: ko.postEdit.titleLabel, exact: true })
 const bodyBox = (page: Page) => page.getByRole('textbox', { name: ko.postEdit.body })
-const saveStatus = (page: Page) => page.getByRole('banner').getByRole('status')
 
 async function openFromList(page: Page, id: string, title: string) {
   await page.goto('/admin/posts')
@@ -182,8 +182,7 @@ test('지우기 전의 저장을 기다리는 동안 뒤로 가도 글에 머물
   const saving = page.waitForRequest((request) => request.method() === 'PUT')
   await deleteOpenPost(page)
   await saving
-  await expect(saveStatus(page)).toHaveText(ko.postEdit.delete.deleting)
-  await expect(saveStatus(page).locator('svg')).toBeVisible()
+  await expect(statusSentence(page)).toContainText(ko.postEdit.delete.deleting)
 
   await page.evaluate(() => history.back())
   await page.waitForTimeout(300)
@@ -213,8 +212,7 @@ test('서버가 지웠다고 답하기 전에는 뒤로 가도 글에 머물고,
   await page.evaluate(() => history.back())
   await page.waitForTimeout(300)
   await expect(page).toHaveURL(new RegExp(`/admin/posts/${id}$`))
-  await expect(saveStatus(page)).toHaveText(ko.postEdit.delete.deleting)
-  await expect(saveStatus(page).locator('svg')).toBeVisible()
+  await expect(statusSentence(page)).toContainText(ko.postEdit.delete.deleting)
   deletion.release()
 
   await expect(page).toHaveURL(/\/admin\/posts$/)

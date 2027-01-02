@@ -309,6 +309,17 @@ export const ko = {
       remove: '표지 없애기',
     },
     menu: '더 보기',
+    back: '글 목록',
+    access: '공개 상태',
+    readersSee: {
+      public: '독자가 보는 글과 같아요',
+      changed: '고친 내용은 아직 독자에게 안 보여요',
+    },
+    meaning: {
+      private: '나만 볼 수 있어요. 발행하면 독자도 볼 수 있어요.',
+      public: '누구나 이 주소에서 글을 볼 수 있어요.',
+      changed: '독자는 마지막으로 발행한 글을 봐요. 다시 발행하면 고친 내용도 보여요.',
+    },
     addBelow: '아래에 블록 더하기',
     cover: {
       add: '표지 추가',
@@ -330,11 +341,9 @@ export const ko = {
       create: '‘{{name}}’ 만들기',
     },
     save: {
-      pending: '저장하는 중…',
       saving: '저장하는 중…',
       saved: '저장됨',
-      error: '저장하지 못했어요',
-      retryHelp: '곧 다시 시도해요.',
+      error: '저장하지 못했어요. 곧 다시 시도해요',
       offline: '인터넷이 끊겼어요. 연결되면 저장해요',
       stay: '저장하지 못해 이 글에 머물러요',
       conflict: '다른 기기에서 고쳐 저장을 멈췄어요',
@@ -439,7 +448,6 @@ export const ko = {
     },
     publish: {
       private: '발행',
-      public: '발행 관리',
       changed: '다시 발행',
       view: '블로그에서 보기',
       copy: '링크 복사',

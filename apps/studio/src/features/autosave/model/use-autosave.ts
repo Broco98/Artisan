@@ -28,9 +28,11 @@ export interface AutosaveOptions<Value> {
 export interface Autosave<Value, Theirs = unknown> {
   status: AutosaveStatus
   waitingForNetwork: boolean
+  savedCount: number
   conflict: Theirs | null
   change: (value: Value) => void
   flush: (how?: { keepalive: boolean }) => Promise<boolean>
+  flushThen: <Result>(request: (saved: boolean) => Promise<Result>) => Promise<Result>
   discard: () => void
   overwrite: () => Promise<boolean>
   takeTheirs: () => void
@@ -44,10 +46,11 @@ export function useAutosave<Value, Theirs = unknown>({
 }: AutosaveOptions<Value>): Autosave<Value, Theirs> {
   const saveBeforeLogout = useContext(SaveBeforeLogout)
   const [status, setStatus] = useState<AutosaveStatus>('idle')
+  const [savedCount, setSavedCount] = useState(0)
   const [conflict, setConflict] = useState<Theirs | null>(null)
   const pausedByConflict = useRef(false)
   const unsaved = useRef<{ value: Value } | null>(null)
-  const saveInFlight = useRef<Promise<void> | null>(null)
+  const requestInFlight = useRef<Promise<void> | null>(null)
   const idleTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   const failuresInARow = useRef(0)
   const saveRef = useRef(save)
@@ -57,7 +60,7 @@ export function useAutosave<Value, Theirs = unknown>({
 
   const flush = useCallback(async ({ keepalive } = { keepalive: false }): Promise<boolean> => {
     clearTimeout(idleTimer.current)
-    while (saveInFlight.current) await saveInFlight.current
+    while (requestInFlight.current) await requestInFlight.current
     if (pausedByConflict.current) return false
     const next = unsaved.current
     if (!next) return true
@@ -69,6 +72,7 @@ export function useAutosave<Value, Theirs = unknown>({
         await saveRef.current(next.value, { keepalive })
         saved = true
         failuresInARow.current = 0
+        setSavedCount((count) => count + 1)
         setStatus(unsaved.current ? 'pending' : 'saved')
       } catch (error) {
         const editedWhileSaving = unsaved.current !== null
@@ -84,13 +88,29 @@ export function useAutosave<Value, Theirs = unknown>({
           setStatus('conflict')
         }
       } finally {
-        saveInFlight.current = null
+        requestInFlight.current = null
       }
     })()
-    saveInFlight.current = run
+    requestInFlight.current = run
     await run
     return saved
   }, [])
+
+  const flushThen = useCallback(
+    async <Result,>(request: (saved: boolean) => Promise<Result>): Promise<Result> => {
+      let saved = await flush()
+      while (requestInFlight.current) saved = await flush()
+      let release = () => {}
+      requestInFlight.current = new Promise((resolve) => (release = resolve))
+      try {
+        return await request(saved)
+      } finally {
+        requestInFlight.current = null
+        release()
+      }
+    },
+    [flush],
+  )
 
   useLayoutEffect(() => {
     if (!saveBeforeLogout) return
@@ -106,6 +126,11 @@ export function useAutosave<Value, Theirs = unknown>({
   }, [flush, sessionEnded])
 
   const online = useOnline()
+  const [wasOnline, setWasOnline] = useState(online)
+  if (online !== wasOnline) {
+    setWasOnline(online)
+    if (online && status === 'error') setStatus('pending')
+  }
   useEffect(() => {
     if (online) void flush()
   }, [flush, online])
@@ -131,6 +156,7 @@ export function useAutosave<Value, Theirs = unknown>({
   const discard = useCallback(() => {
     clearTimeout(idleTimer.current)
     unsaved.current = null
+    setStatus('idle')
   }, [])
 
   const overwrite = useCallback(() => {
@@ -168,5 +194,17 @@ export function useAutosave<Value, Theirs = unknown>({
   }, [flush])
 
   const waitingForNetwork = !online && UNSAVED.includes(status)
-  return { status, waitingForNetwork, conflict, change, flush, discard, overwrite, takeTheirs, reportConflict }
+  return {
+    status,
+    waitingForNetwork,
+    savedCount,
+    conflict,
+    change,
+    flush,
+    flushThen,
+    discard,
+    overwrite,
+    takeTheirs,
+    reportConflict,
+  }
 }

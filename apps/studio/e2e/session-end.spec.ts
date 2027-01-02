@@ -1,7 +1,7 @@
 import { expect, test, type Browser, type Page } from '@playwright/test'
 import { ko } from '../src/shared/i18n/ko.ts'
 import { E2E } from './env.ts'
-import { openAccountMenu } from './studio.ts'
+import { openAccountMenu, statusSentence, waitForSave } from './studio.ts'
 
 const headers = { 'X-Artisan': '1' }
 const titleBox = (page: Page) => page.getByRole('textbox', { name: ko.postEdit.titleLabel, exact: true })
@@ -44,7 +44,7 @@ test('글을 쓰다 로그인이 끝나면 그 자리에서 다시 로그인해 
   await bodyBox(page).click()
   await page.keyboard.type('앞뒤')
   await page.keyboard.press('ArrowLeft')
-  await expect(page.getByRole('status')).toHaveText(ko.postEdit.save.saved)
+  await waitForSave(page)
   await logOutEverywhereFromAnotherDevice(browser, baseURL)
 
   await page.keyboard.type('가운데')
@@ -57,7 +57,7 @@ test('글을 쓰다 로그인이 끝나면 그 자리에서 다시 로그인해 
   await expect(dialog(page).getByRole('alert')).toHaveText(ko.login.wrongPassword)
 
   await logInAgain(page)
-  await expect(page.getByRole('status')).toHaveText(ko.postEdit.save.saved)
+  await waitForSave(page)
   await expect(bodyBox(page)).toBeFocused()
   await page.keyboard.type('!')
   await expect(bodyBox(page)).toHaveText('앞가운데!뒤')
@@ -75,14 +75,14 @@ test('로그인이 끝난 채 네트워크가 끊겼다 이어져도 쓰던 글�
   })
   await context.setOffline(true)
   await titleBox(page).fill('잠든 노트북에서 쓰던 제목')
-  await expect(page.getByRole('status')).toHaveText(ko.postEdit.save.offline)
+  await expect(statusSentence(page)).toContainText(ko.postEdit.save.offline)
   await context.setOffline(false)
 
   await expect(dialog(page)).toBeVisible()
   expect(reloads, '다시 불러오다 실패하면 편집 화면이 오류 화면으로 바뀐다').toEqual([])
   await logInAgain(page)
   await expect(titleBox(page)).toHaveValue('잠든 노트북에서 쓰던 제목')
-  await expect(page.getByRole('status')).toHaveText(ko.postEdit.save.saved)
+  await waitForSave(page)
   const post = await page.request.get(`/api/posts/${id}`)
   expect(await post.json()).toMatchObject({ title: '잠든 노트북에서 쓰던 제목' })
 })
@@ -104,7 +104,7 @@ test('다른 탭에서 다시 로그인하면 돌아온 탭의 창이 닫히고 
 
   await expect(dialog(page)).toBeHidden()
   await expect(titleBox(page)).toHaveValue('두 탭에서 쓰던 제목')
-  await expect(page.getByRole('status')).toHaveText(ko.postEdit.save.saved)
+  await waitForSave(page)
 })
 
 test('새 카드를 적다 로그인이 끝나도 다시 로그인하면 카드가 저장된다', async ({ page, browser, baseURL }) => {

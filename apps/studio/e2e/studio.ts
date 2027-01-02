@@ -36,6 +36,20 @@ export async function createPost(page: Page, title: string, content: Doc[], cate
   return id
 }
 
+export async function editPost(page: Page, id: string, changes: { title?: string; cover?: string }) {
+  const post = (await (await page.request.get(`/api/posts/${id}`)).json()) as Record<string, unknown>
+  const { version, title, body, category_id, cover } = post
+  const data = { version, title, body, category_id, cover, ...changes }
+  const saved = await page.request.put(`/api/posts/${id}`, { headers, data })
+  expect(saved.status(), await saved.text()).toBe(200)
+}
+
+export async function publishAsSaved(page: Page, id: string) {
+  const { version } = (await (await page.request.get(`/api/posts/${id}`)).json()) as { version: number }
+  const published = await page.request.post(`/api/posts/${id}/publish`, { headers, data: { version } })
+  expect(published.status(), await published.text()).toBe(200)
+}
+
 export async function savedBlocks(page: Page, id: string): Promise<Doc[]> {
   const reply = await page.request.get(`/api/posts/${id}`)
   return ((await reply.json()) as { body: Doc }).body.content ?? []
@@ -74,6 +88,22 @@ export async function pickFromPostMenu(page: Page, name: string) {
   await page.getByRole('button', { name: ko.postEdit.menu, exact: true }).click()
   await page.getByRole('menuitem', { name, exact: true }).click()
 }
+
+export const statusSentence = (page: Page) =>
+  page.getByRole('banner').getByRole('button', { name: /^(나만 보기|공개)( · |$)/ })
+
+const SETTLED_IN_PRIVATE = /^나만 보기( · 저장됨)?$/
+const UNTIL_EDIT_IS_NOTICED = 200
+
+export async function waitForSave(page: Page) {
+  await page.waitForTimeout(UNTIL_EDIT_IS_NOTICED)
+  await expect(statusSentence(page)).toHaveText(SETTLED_IN_PRIVATE)
+}
+
+export const backToList = (page: Page) =>
+  page.getByRole('banner').getByRole('link', { name: ko.postEdit.back, exact: true })
+
+export const statusWindow = (page: Page) => page.getByRole('dialog', { name: ko.postEdit.access, exact: true })
 
 export async function openPublishWindow(page: Page, name: string): Promise<Locator> {
   await page.getByRole('banner').getByRole('button', { name, exact: true }).click()
@@ -123,10 +153,10 @@ export async function publishPost(page: Page, name: string = publish.private): P
 }
 
 export async function makePrivate(page: Page) {
-  const window = await openPublishWindow(page, publish.public)
-  await window.getByRole('button', { name: publish.unpublish, exact: true }).click()
-  const result = page.getByRole('dialog', { name: publish.unpublished, exact: true })
-  await expect(result).toContainText(publish.unpublishedHelp)
-  await result.locator('.window-foot').getByRole('button', { name: ko.common.done, exact: true }).click()
-  await expect(result).toBeHidden()
+  await statusSentence(page).click()
+  await statusWindow(page).getByRole('button', { name: publish.unpublish, exact: true }).click()
+  await expect(statusWindow(page)).toContainText(publish.unpublished)
+  await expect(statusWindow(page)).toContainText(publish.unpublishedHelp)
+  await page.keyboard.press('Escape')
+  await expect(statusWindow(page)).toHaveCount(0)
 }

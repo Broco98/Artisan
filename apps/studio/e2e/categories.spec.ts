@@ -1,7 +1,7 @@
 import { devices, expect, test, type Page } from '@playwright/test'
 import { ko } from '../src/shared/i18n/ko.ts'
 import { E2E } from './env.ts'
-import { createCategory, createPost, paragraph, pick } from './studio.ts'
+import { backToList, createCategory, createPost, paragraph, pick, waitForSave } from './studio.ts'
 
 async function logIn(page: Page) {
   await page.goto('/admin/login')
@@ -307,17 +307,17 @@ test('글의 카테고리를 지정하거나 미분류로 돌릴 수 있다', as
   await expect(category).toHaveText(ko.postEdit.category.none)
 
   await pick(category, '일상 › 여행')
-  await expect(page.getByRole('status')).toHaveText(ko.postEdit.save.saved)
+  await waitForSave(page)
   await page.reload()
   await expect(category).toHaveText('일상 › 여행')
 
   await pick(category, ko.postEdit.category.none)
-  await expect(page.getByRole('status')).toHaveText(ko.postEdit.save.saved)
+  await waitForSave(page)
   await page.reload()
   await expect(category).toHaveText(ko.postEdit.category.none)
 })
 
-test('글 목록의 카테고리 줄로 오가고, 글 화면의 경로는 그 글의 카테고리 목록으로 간다', async ({ page }) => {
+test('글 목록의 카테고리 줄로 오가고, 글 화면의 글 목록은 그 글의 카테고리 목록으로 간다', async ({ page }) => {
   await logIn(page)
   const parent = await createCategory(page, '경로 위')
   const child = await createCategory(page, '경로 아래', parent)
@@ -330,8 +330,6 @@ test('글 목록의 카테고리 줄로 오가고, 글 화면의 경로는 그 �
 
   await page.setViewportSize({ width: 1280, height: 900 })
   await page.goto(`/admin/posts/${id}`)
-  const path = page.getByRole('navigation', { name: ko.common.path })
-  await expect(path.getByRole('listitem')).toHaveText(['경로 위', '경로 아래', '경로가 있는 글'])
-  await path.getByRole('link', { name: '경로 위' }).click()
-  await expect(page).toHaveURL(new RegExp(`category=${parent}`))
+  await backToList(page).click()
+  await expect(page).toHaveURL(new RegExp(`category=${child}`))
 })

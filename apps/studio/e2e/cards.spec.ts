@@ -154,3 +154,24 @@ test('주인은 카드를 열어 제목, 태그, 메모를 고치고, 확인을 
   await expect(page.getByRole('link', { name: /고친 카드/ })).toHaveCount(0)
   expect((await page.request.get(`/api/cards/${id}`)).status()).toBe(404)
 })
+
+test('끊긴 채 지우지 못한 카드는 인터넷이 이어져도 저장하는 중이라고 하지 않는다', async ({ page, context }) => {
+  await logIn(page)
+  const created = await page.request.post('/api/cards', {
+    headers: { 'X-Artisan': '1' },
+    data: { title: '지우지 못할 카드', tags: [], memo: { type: 'doc', content: [paragraph('메모')] } },
+  })
+  const { id } = (await created.json()) as { id: string }
+  await page.goto(`/admin/cards/${id}`)
+  await expect(title(page)).toHaveValue('지우지 못할 카드')
+  await context.setOffline(true)
+  const failed = page.waitForEvent('requestfailed')
+  await title(page).fill('끊긴 채 고친 카드')
+  await failed
+  await page.getByRole('button', { name: ko.cardEdit.delete.button }).click()
+  await page.getByRole('alertdialog').getByRole('button', { name: ko.cardEdit.delete.confirm }).click()
+  await expect(page.getByRole('alert')).toHaveText(ko.common.networkError)
+  await context.setOffline(false)
+  await page.waitForTimeout(LONGER_THAN_AUTOSAVE_DELAY)
+  await expect(page.getByRole('status')).toHaveText('')
+})

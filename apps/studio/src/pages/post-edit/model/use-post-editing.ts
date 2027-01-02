@@ -7,11 +7,20 @@ import { categoriesKey, categoriesQuery, flattenCategories } from '@/entities/ca
 import { deletePost, postQuery, postsKey, publishPost, unpublishPost, updatePost } from '@/entities/post'
 import { useRemoveThenLeave, useSavingAutosave } from '@/features/autosave'
 import { useTrashNotice } from '@/features/undo-trash'
-import { versionConflict, type Post } from '@/shared/api'
+import { ApiError, versionConflict, type Post } from '@/shared/api'
 import { errorMessage } from '@/shared/lib/error-message'
 import { useNotice } from '@/shared/ui/notice'
 
 class SaveFailed extends Error {}
+
+function isAlreadyPrivate(unpublishError: unknown): boolean {
+  return unpublishError instanceof ApiError && unpublishError.code === 'validation'
+}
+
+function isBlank({ title, body, cover }: Pick<Draft, 'title' | 'body' | 'cover'>): boolean {
+  const blocks = body.content ?? []
+  return title === '' && !cover && blocks.every((block) => block.type === 'paragraph' && !block.content?.length)
+}
 
 export interface Draft {
   cover: string | null
@@ -34,6 +43,7 @@ export function usePostEditing(initialPost: Post, onLoad: (post: Post) => void) 
     body: initialPost.body as JSONContent,
     categoryId: initialPost.category_id,
   })
+  const [blank, setBlank] = useState(() => isBlank(draft.current))
   const version = useRef(initialPost.version)
   const [serverPost, setServerPost] = useState(initialPost)
   const [uploads, setUploads] = useState(0)
@@ -70,15 +80,18 @@ export function usePostEditing(initialPost: Post, onLoad: (post: Post) => void) 
 
   const [needCategory, setNeedCategory] = useState(false)
   const publish = useMutation({
-    mutationFn: async () => {
-      if (!(await autosave.flush())) throw new SaveFailed()
-      return publishPost(initialPost.id, { version: version.current })
-    },
-    onSuccess: received,
-    onError: (error) => {
-      const theirs = versionConflict<Post>(error)
-      if (theirs) autosave.reportConflict(theirs, draft.current)
-    },
+    networkMode: 'always',
+    mutationFn: () =>
+      autosave.flushThen(async (saved) => {
+        if (!saved) throw new SaveFailed()
+        try {
+          received(await publishPost(initialPost.id, { version: version.current }))
+        } catch (error) {
+          const theirs = versionConflict<Post>(error)
+          if (theirs) autosave.reportConflict(theirs, draft.current)
+          throw error
+        }
+      }),
   })
 
   function startPublish(published: () => void) {
@@ -91,21 +104,28 @@ export function usePostEditing(initialPost: Post, onLoad: (post: Post) => void) 
     publish.mutate(undefined, { onSuccess: published })
   }
 
+  const unpublishing = useRef(false)
   const unpublish = useMutation({
-    mutationFn: async () => {
-      await autosave.flush()
-      return unpublishPost(initialPost.id)
+    networkMode: 'always',
+    mutationFn: () =>
+      autosave.flushThen(async () => {
+        const hidden = await unpublishPost(initialPost.id)
+        if (hidden.version === version.current) received(hidden)
+        else autosave.reportConflict(hidden, draft.current)
+      }),
+    onError: (error) => {
+      if (!isAlreadyPrivate(error)) return
+      setServerPost((post) => ({ ...post, state: 'private' }))
+      if (autosave.conflict) autosave.reportConflict({ ...autosave.conflict, state: 'private' }, draft.current)
     },
-    onSuccess: (saved) => {
-      if (saved.version !== version.current) {
-        autosave.reportConflict(saved, draft.current)
-        return
-      }
-      received(saved)
+    onSettled: () => {
+      unpublishing.current = false
     },
   })
 
   function startUnpublish() {
+    if (unpublishing.current) return
+    unpublishing.current = true
     publish.reset()
     setNeedCategory(false)
     unpublish.mutate()
@@ -131,28 +151,30 @@ export function usePostEditing(initialPost: Post, onLoad: (post: Post) => void) 
     else remove.mutate()
   }
 
-  function changeCover(value: string | null) {
-    setCover(value)
-    draft.current = { ...draft.current, cover: value }
+  function change(part: Partial<Draft>) {
+    draft.current = { ...draft.current, ...part }
+    setBlank(isBlank(draft.current))
     autosave.change(draft.current)
   }
 
-  function changeTitle(value: string) {
-    setTitle(value)
-    draft.current = { ...draft.current, title: value }
-    autosave.change(draft.current)
+  function changeCover(cover: string | null) {
+    setCover(cover)
+    change({ cover })
+  }
+
+  function changeTitle(title: string) {
+    setTitle(title)
+    change({ title })
   }
 
   function changeCategory(id: string | null) {
     setCategoryId(id)
     if (id !== null) setNeedCategory(false)
-    draft.current = { ...draft.current, categoryId: id }
-    autosave.change(draft.current)
+    change({ categoryId: id })
   }
 
   function changeBody(body: JSONContent) {
-    draft.current = { ...draft.current, body }
-    autosave.change(draft.current)
+    change({ body })
   }
 
   async function overwrite(theirs: Post) {
@@ -182,11 +204,18 @@ export function usePostEditing(initialPost: Post, onLoad: (post: Post) => void) 
     onLoad(theirs)
   }
 
-  const status = remove.isPending
+  const trouble = remove.isPending
+    ? null
+    : autosave.waitingForNetwork
+      ? t('postEdit.save.offline')
+      : autosave.status === 'error' || autosave.status === 'conflict'
+        ? t(`postEdit.save.${autosave.status}`)
+        : null
+  const working = remove.isPending
     ? t('postEdit.delete.deleting')
-    : autosave.status === 'idle'
-      ? null
-      : t(`postEdit.save.${autosave.waitingForNetwork ? 'offline' : autosave.status}`)
+    : autosave.status === 'pending' || autosave.status === 'saving'
+      ? t('postEdit.save.saving')
+      : null
   const publishProblem = needCategory
     ? t('postEdit.publish.needCategory')
     : !publish.isError
@@ -220,7 +249,9 @@ export function usePostEditing(initialPost: Post, onLoad: (post: Post) => void) 
     publish,
     unpublish,
     removing: remove.isPending,
-    serverPost,
+    serverPost: autosave.conflict
+      ? { ...serverPost, state: autosave.conflict.state, number: autosave.conflict.number }
+      : serverPost,
     uploading,
     trackUpload,
     changeTitle,
@@ -232,8 +263,11 @@ export function usePostEditing(initialPost: Post, onLoad: (post: Post) => void) 
     startPublish,
     startUnpublish,
     startRemove,
-    status,
-    problem: publishProblem ?? unpublishProblem,
+    blank,
+    trouble,
+    working,
+    publishProblem,
+    unpublishProblem,
     snapshot: () => draft.current,
   }
 }

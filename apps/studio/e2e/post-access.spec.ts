@@ -1,9 +1,17 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { ko } from '../src/shared/i18n/ko.ts'
 import { drawnContrast } from './contrast.ts'
-import { accessIcon, createCategory, createPost, logIn, paragraph } from './studio.ts'
+import {
+  accessIcon,
+  createCategory,
+  createPost,
+  editPost,
+  logIn,
+  paragraph,
+  publishAsSaved,
+  statusSentence,
+} from './studio.ts'
 
-const headers = { 'X-Artisan': '1' }
 const ICON_CONTRAST = 3
 const STATES = ['private', 'public', 'changed'] as const
 const LONG_TITLE = '휴대폰에서 두 줄이 넘도록 길게 적은 제목도 아이콘 때문에 줄어들어 읽지 못하게 되지 않는다'
@@ -11,25 +19,11 @@ const LONG_TITLE = '휴대폰에서 두 줄이 넘도록 길게 적은 제목도
 type State = (typeof STATES)[number]
 type Posts = Record<State, { id: string; title: string }>
 
-async function savePost(page: Page, id: string, changes: { title?: string; cover?: string }) {
-  const post = (await (await page.request.get(`/api/posts/${id}`)).json()) as Record<string, unknown>
-  const { version, title, body, category_id, cover } = post
-  const data = { version, title, body, category_id, cover, ...changes }
-  const saved = await page.request.put(`/api/posts/${id}`, { headers, data })
-  expect(saved.status(), await saved.text()).toBe(200)
-}
-
-async function publish(page: Page, id: string) {
-  const { version } = (await (await page.request.get(`/api/posts/${id}`)).json()) as { version: number }
-  const published = await page.request.post(`/api/posts/${id}/publish`, { headers, data: { version } })
-  expect(published.status(), await published.text()).toBe(200)
-}
-
 async function postInEveryState(page: Page, name: string, cover?: string): Promise<{ category: string; posts: Posts }> {
   const category = await createCategory(page, name)
   const write = async (title: string) => {
     const id = await createPost(page, title, [paragraph(`${name}의 첫 문단이 카드의 칸을 채운다. `.repeat(8))], category)
-    if (cover) await savePost(page, id, { cover })
+    if (cover) await editPost(page, id, { cover })
     return { id, title }
   }
   const posts = {
@@ -37,10 +31,10 @@ async function postInEveryState(page: Page, name: string, cover?: string): Promi
     public: await write(`${name} 발행한 글`),
     changed: await write(`${name} 고치기 전`),
   }
-  await publish(page, posts.public.id)
-  await publish(page, posts.changed.id)
+  await publishAsSaved(page, posts.public.id)
+  await publishAsSaved(page, posts.changed.id)
   posts.changed.title = `${name} 고치는 글`
-  await savePost(page, posts.changed.id, { title: posts.changed.title })
+  await editPost(page, posts.changed.id, { title: posts.changed.title })
   return { category, posts }
 }
 
@@ -91,7 +85,7 @@ test('리스트의 아이콘은 제목 길이와 상관없이 줄의 맨 앞 같
   await logIn(page)
   const { category, posts } = await postInEveryState(page, '같은 자리')
   posts.private.title = LONG_TITLE
-  await savePost(page, posts.private.id, { title: LONG_TITLE })
+  await editPost(page, posts.private.id, { title: LONG_TITLE })
   for (const width of [320, 390, 1440]) {
     await page.setViewportSize({ width, height: 900 })
     await page.goto(`/admin/posts?category=${category}`)
@@ -134,7 +128,7 @@ test('390px에서 제목은 아이콘을 뺀 줄의 너비를 모두 쓴다', as
   expect(await title.evaluate((element) => element.scrollHeight - element.clientHeight)).toBeLessThanOrEqual(1)
 })
 
-test('필터 메뉴와 글쓰기 화면의 글 머리도 글 목록과 같은 아이콘을 쓰고, 글자는 그대로 읽는다', async ({ page }) => {
+test('필터 메뉴와 글쓰기 화면의 문장도 글 목록과 같은 아이콘을 쓰고, 글자는 그대로 읽는다', async ({ page }) => {
   await logIn(page)
   const { category, posts } = await postInEveryState(page, '같은 그림')
   await page.goto(`/admin/posts?category=${category}`)
@@ -150,10 +144,10 @@ test('필터 메뉴와 글쓰기 화면의 글 머리도 글 목록과 같은 �
 
   for (const state of STATES) {
     await page.goto(`/admin/posts/${posts[state].id}`)
-    const facts = page.locator('.sheet-facts')
-    await expect(facts.getByText(ko.posts.access[state], { exact: true }), state).toBeAttached()
-    await expect(facts.getByRole('img'), state).toHaveCount(0)
-    expect(await drawingOf(facts.locator('.access-icon')), state).toBe(drawings[state])
+    const sentence = statusSentence(page)
+    await expect(sentence, state).toContainText(ko.posts.access[state === 'private' ? 'private' : 'public'])
+    await expect(sentence.getByRole('img'), state).toHaveCount(0)
+    expect(await drawingOf(sentence.locator('.access-icon')), state).toBe(drawings[state])
   }
 })
 
