@@ -1,7 +1,7 @@
 {% extends "layout.html" %}
 {% import "icons.html" as icons %}
 {% block html_attributes %} data-post-view="{{ list.view_name() }}"{% endblock %}
-{% block title %}{% if let Some(text) = list.searched_text() %}{{ text }} · {% endif %}{{ list.name }} · {{ frame.blog_name }}{% endblock %}
+{% block title %}{{ title }}{% endblock %}
 {% block content %}
 {% if let Some(above) = list.above %}<p class="path"><a class="name" href="{{ above.href }}" data-list-link>{{ above.name }}</a></p>{% endif %}
 <div class="list-head">

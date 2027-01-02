@@ -32,7 +32,7 @@ export function HomePage() {
           </div>
           <div className="home-actions">
             <Button variant="ghost" size="sm" asChild>
-              <a href={me?.public_url} target="_blank" rel="noopener">
+              <a href={me && `${me.public_url}/about`} target="_blank" rel="noopener">
                 <ArrowUpRight />
                 {t('postEdit.publish.view')}
               </a>

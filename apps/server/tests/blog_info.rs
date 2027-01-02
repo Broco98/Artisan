@@ -19,8 +19,8 @@ fn 정보(pairs: [(&str, &str); 6]) -> Vec<(String, String)> {
         .collect()
 }
 
-async fn 홈의_정보(h: &Harness, name: &str) -> String {
-    블로그_정보(&h.get("/").await.page())
+async fn 프로필의_정보(h: &Harness, name: &str) -> String {
+    블로그_정보(&h.get("/about").await.page())
         .into_iter()
         .find(|(n, _)| n == name)
         .map(|(_, value)| value)
@@ -62,12 +62,12 @@ async fn 고쳐서_다시_발행한다(
 }
 
 #[sqlx::test]
-async fn 공개_글이_없는_블로그의_홈도_나오고_첫_글은_비고_나머지는_0이다(
+async fn 공개_글이_없는_블로그의_프로필도_나오고_첫_글은_비고_나머지는_0이다(
     pool: PgPool,
 ) {
     let h = Harness::new(pool).await;
 
-    let reply = h.get("/").await;
+    let reply = h.get("/about").await;
 
     assert_eq!(reply.status, StatusCode::OK);
     assert_eq!(
@@ -98,8 +98,8 @@ async fn 발행한_글과_다_읽는_데는_지금_공개_중인_글만_세고_�
     let draft = 새_초안(&h, &owner).await;
     고친다(&h, &owner, &draft, 30_000).await;
 
-    assert_eq!(홈의_정보(&h, "발행한 글").await, "3편");
-    assert_eq!(홈의_정보(&h, "다 읽는 데").await, "6분");
+    assert_eq!(프로필의_정보(&h, "발행한 글").await, "3편");
+    assert_eq!(프로필의_정보(&h, "다 읽는 데").await, "6분");
 }
 
 #[sqlx::test]
@@ -112,11 +112,11 @@ async fn 다_읽는_데가_1시간을_넘으면_시간과_분으로_쓰고_딱_�
     본문을_쓴_공개_글(&h, &owner, &category, 25_000).await;
     본문을_쓴_공개_글(&h, &owner, &category, 5_000).await;
 
-    assert_eq!(홈의_정보(&h, "다 읽는 데").await, "1시간");
+    assert_eq!(프로필의_정보(&h, "다 읽는 데").await, "1시간");
 
     본문을_쓴_공개_글(&h, &owner, &category, 3_500).await;
 
-    assert_eq!(홈의_정보(&h, "다 읽는 데").await, "1시간 7분");
+    assert_eq!(프로필의_정보(&h, "다 읽는 데").await, "1시간 7분");
 }
 
 #[sqlx::test]
@@ -132,11 +132,11 @@ async fn 첫_글은_공개_글의_가장_이른_발행일이고_올해가_아니
     이날_발행한다(&h, &owner, &category, "2026-08-01T10:00:00+09:00").await;
     h.clock.set(CLOCK_START);
 
-    assert_eq!(홈의_정보(&h, "첫 글").await, "2025년 3월 2일");
+    assert_eq!(프로필의_정보(&h, "첫 글").await, "2025년 3월 2일");
 
     숨긴다(&h, &owner, &last_year).await;
 
-    assert_eq!(홈의_정보(&h, "첫 글").await, "8월 1일");
+    assert_eq!(프로필의_정보(&h, "첫 글").await, "8월 1일");
 }
 
 #[sqlx::test]
@@ -162,7 +162,7 @@ async fn 글_쓴_날은_오늘까지_지난_365일_가운데_글쓰기_기록이
     고친다(&h, &owner, &draft, 30_000).await;
     h.clock.set(CLOCK_START);
 
-    assert_eq!(홈의_정보(&h, "글 쓴 날 (1년)").await, "3일");
+    assert_eq!(프로필의_정보(&h, "글 쓴 날 (1년)").await, "3일");
 }
 
 async fn 연속_발행을_준비한다(h: &Harness, owner: &Session, category: &str) {
@@ -200,8 +200,8 @@ async fn 이번_주에_발행했으면_지금_연속_발행은_이번_주까지_
     이날_발행한다(&h, &owner, &category, "2026-11-30T00:30:00+09:00").await;
     h.clock.set(CLOCK_START);
 
-    assert_eq!(홈의_정보(&h, "지금 연속 발행").await, "4주");
-    assert_eq!(홈의_정보(&h, "최장 연속 발행").await, "5주");
+    assert_eq!(프로필의_정보(&h, "지금 연속 발행").await, "4주");
+    assert_eq!(프로필의_정보(&h, "최장 연속 발행").await, "5주");
 }
 
 #[sqlx::test]
@@ -214,8 +214,8 @@ async fn 이번_주에_아직_발행하지_않았으면_지금_연속_발행은_
     연속_발행을_준비한다(&h, &owner, &category).await;
     h.clock.set(CLOCK_START);
 
-    assert_eq!(홈의_정보(&h, "지금 연속 발행").await, "3주");
-    assert_eq!(홈의_정보(&h, "최장 연속 발행").await, "5주");
+    assert_eq!(프로필의_정보(&h, "지금 연속 발행").await, "3주");
+    assert_eq!(프로필의_정보(&h, "최장 연속 발행").await, "5주");
 }
 
 #[sqlx::test]
@@ -226,8 +226,8 @@ async fn 지난주에도_발행하지_않았으면_지금_연속_발행은_0주�
     이날_발행한다(&h, &owner, &category, "2026-11-22T10:00:00+09:00").await;
     h.clock.set(CLOCK_START);
 
-    assert_eq!(홈의_정보(&h, "지금 연속 발행").await, "0주");
-    assert_eq!(홈의_정보(&h, "최장 연속 발행").await, "1주");
+    assert_eq!(프로필의_정보(&h, "지금 연속 발행").await, "0주");
+    assert_eq!(프로필의_정보(&h, "최장 연속 발행").await, "1주");
 }
 
 #[sqlx::test]
@@ -255,9 +255,9 @@ async fn 요청한_블로그의_글과_기록만_세고_주인이_로그인해�
         ("최장 연속 발행", "1주"),
         ("지금 연속 발행", "1주"),
     ]);
-    assert_eq!(블로그_정보(&h.get("/").await.page()), expected);
+    assert_eq!(블로그_정보(&h.get("/about").await.page()), expected);
     assert_eq!(
-        블로그_정보(&h.get("/").session(&owner).await.page()),
+        블로그_정보(&h.get("/about").session(&owner).await.page()),
         expected
     );
 }

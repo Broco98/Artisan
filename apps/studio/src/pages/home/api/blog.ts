@@ -1,14 +1,14 @@
 import { queryOptions } from '@tanstack/react-query'
-import { api, type BlogSettings, type HomePreview } from '@/shared/api'
+import { api, type BlogSettings, type ProfilePreview } from '@/shared/api'
 
 export const blogQuery = queryOptions({
   queryKey: ['blog'],
   queryFn: () => api<BlogSettings>('GET', '/api/blog'),
 })
 
-export const homePreviewQuery = queryOptions({
-  queryKey: ['blog-home'],
-  queryFn: () => api<HomePreview>('GET', '/api/blog/home'),
+export const profilePreviewQuery = queryOptions({
+  queryKey: ['blog-profile'],
+  queryFn: () => api<ProfilePreview>('GET', '/api/blog/profile'),
 })
 
 export function updateBlog(settings: BlogSettings): Promise<BlogSettings> {

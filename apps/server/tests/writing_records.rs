@@ -54,7 +54,7 @@ fn 기록_칸(page: &Page) -> Vec<(String, String)> {
 
 async fn 그날(h: &Harness, day: &str) -> (String, String) {
     let prefix = format!("{day} · ");
-    기록_칸(&h.get("/").await.page())
+    기록_칸(&h.get("/about").await.page())
         .into_iter()
         .find_map(|(title, class)| {
             title
@@ -73,7 +73,7 @@ fn 한_줄로(text: &str) -> String {
 }
 
 async fn 요약_줄(h: &Harness) -> String {
-    let page = h.get("/").await.page();
+    let page = h.get("/about").await.page();
     한_줄로(&page.texts("main .record-summary").concat())
 }
 
@@ -346,7 +346,7 @@ async fn 휴지통에서_꺼내_그대로_다시_발행하면_남아_있던_발�
 }
 
 #[sqlx::test]
-async fn 홈에는_요청한_블로그의_글쓰기_기록만_보인다(pool: PgPool) {
+async fn 프로필에는_요청한_블로그의_글쓰기_기록만_보인다(pool: PgPool) {
     let h = Harness::new(pool).await;
     let owner = h.log_in().await;
     let other = h.another_blog().await;
@@ -433,7 +433,7 @@ async fn 오늘까지_53주를_일요일부터_한_열에_한_주씩_그리고_�
 ) {
     let h = Harness::new(pool).await;
 
-    let page = h.get("/").await.page();
+    let page = h.get("/about").await.page();
 
     assert_eq!(page.attrs("main .record", "style"), ["--weeks: 53"]);
     let cells = 기록_칸(&page);
@@ -453,7 +453,7 @@ async fn 오늘까지_53주를_일요일부터_한_열에_한_주씩_그리고_�
     );
 
     h.clock.set("2026-12-06T10:00:00+09:00");
-    let page = h.get("/").await.page();
+    let page = h.get("/about").await.page();
 
     assert_eq!(page.attrs("main .record", "style"), ["--weeks: 53"]);
     let cells = 기록_칸(&page);
@@ -468,7 +468,7 @@ async fn 맨_끝_주가_새_달이어도_달_이름이_들어갈_3열이_남지_
     let h = Harness::new(pool).await;
     h.clock.set("2026-12-06T10:00:00+09:00");
 
-    let page = h.get("/").await.page();
+    let page = h.get("/about").await.page();
 
     assert_eq!(
         page.texts("main .record-months span"),
@@ -520,7 +520,7 @@ async fn 공개_글과_기록이_없으면_모든_칸이_기록_없음이고_범
 ) {
     let h = Harness::new(pool).await;
 
-    let page = h.get("/").await.page();
+    let page = h.get("/about").await.page();
 
     let cells = 기록_칸(&page);
     assert!(
@@ -565,7 +565,7 @@ async fn 주간은_한_주에_발행한_글을_누적은_그때까지의_모든_
     }
     h.clock.set(CLOCK_START);
 
-    let page = h.get("/").await.page();
+    let page = h.get("/about").await.page();
 
     let last_three = |view: &str| -> Vec<(String, String)> {
         let titles = page.attrs(&format!("{} > i", 보기(view)), "title");

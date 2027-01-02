@@ -2,12 +2,12 @@ use askama::Template;
 use axum::{
     Router,
     extract::{
-        Path, Query, Request, State,
+        Path, Query, RawQuery, Request, State,
         rejection::{PathRejection, QueryRejection},
     },
     http::{StatusCode, header},
     middleware::Next,
-    response::{Html, IntoResponse, Response},
+    response::{Html, IntoResponse, Redirect, Response},
     routing::{get, post as post_method},
 };
 use serde::{Deserialize, Serialize};
@@ -35,15 +35,16 @@ use crate::{
 };
 use templates::{
     CategoryChoice, CategoryLink, CategoryNavItem, Contents, DateText, Feed, FeedPost, Frame,
-    HomePage, HomePost, HomeSections, HomeSectionsPage, LinkPreview, ListLink, NotFoundPage,
-    OtherPosts, PostItem, PostLink, PostListPage, PostListView, PostPage, RecentPost, SearchBox,
-    ServerErrorPage, Sitemap, SitemapPage, WritingRecordView,
+    LinkPreview, ListLink, NotFoundPage, OtherPosts, PostItem, PostLink, PostListPage,
+    PostListView, PostPage, ProfilePage, ProfileSections, ProfileSectionsPage, RecentPost,
+    SearchBox, ServerErrorPage, Sitemap, SitemapPage, WritingRecordView,
 };
 
 pub fn router() -> Router<AppState> {
     Router::new()
         .route("/", get(home))
-        .route("/posts", get(all_posts))
+        .route("/about", get(profile))
+        .route("/posts", get(old_list_address))
         .route("/posts/{number}", get(post))
         .route("/categories/{number}", get(category))
         .route("/rss.xml", get(feed))
@@ -58,7 +59,7 @@ pub fn router() -> Router<AppState> {
 pub fn owner_router() -> Router<AppState> {
     Router::new()
         .route("/posts/{id}/preview", post_method(preview))
-        .route("/blog/home", get(home_preview))
+        .route("/blog/profile", get(profile_preview))
 }
 
 const CACHE_FOR_A_YEAR: &str = "public, max-age=31536000, immutable";
@@ -224,10 +225,18 @@ impl<'a> ListScope<'a> {
         }
     }
 
+    fn title(&self, blog_name: &str) -> String {
+        match self {
+            Self::All => blog_name.to_owned(),
+            Self::Category(category) => format!("{} · {blog_name}", category.name),
+            Self::Search { text, .. } => format!("{text} · 검색 결과 · {blog_name}"),
+        }
+    }
+
     fn base(&self) -> String {
         match self {
             Self::Category(category) => category_href(category),
-            Self::All | Self::Search { .. } => ALL_POSTS.to_owned(),
+            Self::All | Self::Search { .. } => HOME.to_owned(),
         }
     }
 
@@ -241,7 +250,7 @@ impl<'a> ListScope<'a> {
 }
 
 const HOME: &str = "/";
-const ALL_POSTS: &str = "/posts";
+const PROFILE: &str = "/about";
 const FEED: &str = "/rss.xml";
 const SITEMAP: &str = "/sitemap.xml";
 
@@ -254,7 +263,7 @@ fn share_image(state: &AppState, cover: Option<&str>) -> Option<String> {
 }
 
 fn post_href(number: i64) -> String {
-    format!("{ALL_POSTS}/{number}")
+    format!("/posts/{number}")
 }
 
 fn category_href(category: &ReaderCategory) -> String {
@@ -263,21 +272,20 @@ fn category_href(category: &ReaderCategory) -> String {
 
 fn list_link_preview(
     state: &AppState,
+    profile: &BlogProfile,
     scope: &ListScope<'_>,
-    categories: &[ReaderCategory],
     params: &ListParams,
 ) -> Option<LinkPreview> {
-    let total = scope.total(categories);
-    let description = match scope {
+    let (title, description) = match scope {
         ListScope::Search { .. } => return None,
-        ListScope::All if total == 0 => String::new(),
-        ListScope::All => format!("공개한 글 {total}편을 모아 둔 곳이에요."),
-        ListScope::Category(category) => {
+        ListScope::All => (profile.name.clone(), profile.description_in_one_line()),
+        ListScope::Category(category) => (
+            category.name.clone(),
             format!(
-                "{} 카테고리의 글 {total}편을 모아 둔 곳이에요.",
-                category.name
-            )
-        }
+                "{} 카테고리의 글 {}편을 모아 둔 곳이에요.",
+                category.name, category.post_count
+            ),
+        ),
     };
     let page = match params.order {
         Order::Newest => params.page,
@@ -286,7 +294,7 @@ fn list_link_preview(
     let href = list_href(&scope.base(), None, page, Order::Newest, false);
     Some(LinkPreview {
         address: public_address(state, &href),
-        title: scope.name().to_owned(),
+        title,
         description,
         image: None,
         published_on: None,
@@ -340,12 +348,12 @@ fn search_box(
         return None;
     }
     Some(SearchBox {
-        action: ALL_POSTS,
+        action: HOME,
         text: scope.search().unwrap_or_default().to_owned(),
         max_chars: MAX_SEARCH_CHARS,
         clear_href: scope
             .search()
-            .map(|_| list_href(ALL_POSTS, None, 1, params.order, params.as_cards)),
+            .map(|_| list_href(HOME, None, 1, params.order, params.as_cards)),
     })
 }
 
@@ -357,7 +365,7 @@ fn list_above(
     let path = domain::category_path(categories, scope.category()?.number);
     let (name, base) = match path.split_last()?.1.last() {
         Some(parent) => (parent.name.clone(), category_href(parent)),
-        None => ("전체 글".to_owned(), ALL_POSTS.to_owned()),
+        None => ("전체 글".to_owned(), HOME.to_owned()),
     };
     Some(ListLink {
         name,
@@ -400,7 +408,7 @@ fn category_choices(
         None => choice(
             "전체",
             domain::total_posts(categories),
-            ALL_POSTS,
+            HOME,
             current.is_none(),
         ),
     };
@@ -426,7 +434,7 @@ fn flipped(order: Order) -> Order {
 #[derive(Clone, Copy)]
 enum Place {
     Home,
-    AllPosts,
+    Profile,
     Category { number: i64 },
     Post { category_number: Option<i64> },
     NotFound,
@@ -462,7 +470,7 @@ fn named_frame(
         feed_address: public_address(state, FEED),
         link_preview,
         at_home: matches!(place, Place::Home),
-        at_all_posts: matches!(place, Place::AllPosts),
+        at_profile: matches!(place, Place::Profile),
         total_posts: domain::total_posts(categories),
         categories: category_nav(categories, place),
     }
@@ -472,7 +480,7 @@ fn category_nav(categories: &[ReaderCategory], place: Place) -> Vec<CategoryNavI
     let (current, holding_current_post) = match place {
         Place::Category { number } => (Some(number), None),
         Place::Post { category_number } => (None, category_number),
-        Place::Home | Place::AllPosts | Place::NotFound => (None, None),
+        Place::Home | Place::Profile | Place::NotFound => (None, None),
     };
     let open: Vec<i64> = current
         .or(holding_current_post)
@@ -506,20 +514,20 @@ fn category_nav_items(
         .collect()
 }
 
-async fn home(State(state): State<AppState>, RequestBlog(blog): RequestBlog) -> Response {
+async fn profile(State(state): State<AppState>, RequestBlog(blog): RequestBlog) -> Response {
     let page = async {
         let profile = blog::profile(&state.pool, blog).await?;
         let categories = usecases::categories(&state.pool, blog).await?;
-        Ok(HomePage {
-            sections: home_sections(&state, blog, &categories).await?,
+        Ok(ProfilePage {
+            sections: profile_sections(&state, blog).await?,
             frame: named_frame(
                 &state,
                 &profile,
                 &categories,
-                Place::Home,
+                Place::Profile,
                 Some(LinkPreview {
-                    address: public_address(&state, HOME),
-                    title: profile.name.clone(),
+                    address: public_address(&state, PROFILE),
+                    title: "프로필".to_owned(),
                     description: profile.description_in_one_line(),
                     image: None,
                     published_on: None,
@@ -535,56 +543,45 @@ async fn home(State(state): State<AppState>, RequestBlog(blog): RequestBlog) -> 
     respond(&state, blog, page).await
 }
 
-async fn home_sections(
-    state: &AppState,
-    blog: BlogId,
-    categories: &[ReaderCategory],
-) -> Result<HomeSections, PageError> {
+async fn profile_sections(state: &AppState, blog: BlogId) -> Result<ProfileSections, PageError> {
     let today = state.clock.today();
     let (info, record) = usecases::blog_info_and_writing_record(&state.pool, blog, today).await?;
-    let recent_posts = usecases::home_posts(&state.pool, blog)
-        .await?
-        .into_iter()
-        .map(|post| HomePost {
-            number: post.number,
-            title: templates::post_title(&post.title).to_owned(),
-            category_name: post.category_name,
-            published_on: post.published_on,
-            published_on_text: templates::list_date(post.published_on, today),
-        })
-        .collect();
-    Ok(HomeSections {
-        total_posts: domain::total_posts(categories),
+    Ok(ProfileSections {
         blog_info: templates::blog_info_items(&info, today),
         writing_record: WritingRecordView::new(&record, today),
-        recent_posts,
     })
 }
 
 #[derive(Serialize, TS)]
 #[ts(export)]
-pub struct HomePreview {
+pub struct ProfilePreview {
     pub page: String,
 }
 
-async fn home_preview(
+async fn profile_preview(
     State(state): State<AppState>,
     owner: Owner,
 ) -> Result<impl IntoResponse, ApiError> {
     let page = async {
-        let categories = usecases::categories(&state.pool, owner.blog).await?;
-        let sections = home_sections(&state, owner.blog, &categories).await?;
-        Ok::<_, PageError>(HomeSectionsPage { sections }.render()?)
+        let sections = profile_sections(&state, owner.blog).await?;
+        Ok::<_, PageError>(ProfileSectionsPage { sections }.render()?)
     }
     .await
-    .map_err(|_| ApiError::new(ErrorCode::Internal, "홈을 그리지 못했다"))?;
+    .map_err(|_| ApiError::new(ErrorCode::Internal, "프로필을 그리지 못했다"))?;
     Ok((
         [(header::CACHE_CONTROL, "private, no-store")],
-        Json(HomePreview { page }),
+        Json(ProfilePreview { page }),
     ))
 }
 
-async fn all_posts(
+async fn old_list_address(RawQuery(query): RawQuery) -> Redirect {
+    match query {
+        Some(query) => Redirect::permanent(&format!("{HOME}?{query}")),
+        None => Redirect::permanent(HOME),
+    }
+}
+
+async fn home(
     State(state): State<AppState>,
     RequestBlog(blog): RequestBlog,
     query: Result<Query<ListQuery>, QueryRejection>,
@@ -592,6 +589,7 @@ async fn all_posts(
     let page = async {
         let params = list_params(query).ok_or(PageError::NotFound)?;
         let range = PageRange::new(params.page, params.loaded);
+        let profile = blog::profile(&state.pool, blog).await?;
         let categories = usecases::categories(&state.pool, blog).await?;
         let (scope, found) = match &params.search {
             Some(words) => {
@@ -612,14 +610,14 @@ async fn all_posts(
             return Err(PageError::NotFound);
         }
         Ok(PostListPage {
-            frame: frame(
+            title: scope.title(&profile.name),
+            frame: named_frame(
                 &state,
-                blog,
+                &profile,
                 &categories,
-                Place::AllPosts,
-                list_link_preview(&state, &scope, &categories, &params),
-            )
-            .await?,
+                Place::Home,
+                list_link_preview(&state, &profile, &scope, &params),
+            ),
             list: list_view(
                 &scope,
                 &categories,
@@ -802,16 +800,17 @@ async fn category(
         if found.cards.is_empty() {
             return Err(PageError::NotFound);
         }
+        let profile = blog::profile(&state.pool, blog).await?;
         let scope = ListScope::Category(category);
         Ok(PostListPage {
-            frame: frame(
+            title: scope.title(&profile.name),
+            frame: named_frame(
                 &state,
-                blog,
+                &profile,
                 &categories,
                 Place::Category { number },
-                list_link_preview(&state, &scope, &categories, &params),
-            )
-            .await?,
+                list_link_preview(&state, &profile, &scope, &params),
+            ),
             list: list_view(
                 &scope,
                 &categories,
@@ -950,7 +949,7 @@ async fn sitemap(State(state): State<AppState>, RequestBlog(blog): RequestBlog) 
             address: public_address(&state, path),
             changed_on,
         };
-        let pages = [HOME, ALL_POSTS]
+        let pages = [HOME, PROFILE]
             .into_iter()
             .map(|path| page(path, None))
             .chain(

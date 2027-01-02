@@ -176,7 +176,7 @@ async fn 기본_표지는_모두_메신저가_읽는_jpeg로_알린다(pool: PgP
 }
 
 #[sqlx::test]
-async fn 홈과_전체_글과_카테고리의_머리에는_그_화면의_소개와_주소가_있다(
+async fn 홈과_프로필과_카테고리의_머리에는_그_화면의_소개와_주소가_있다(
     pool: PgPool,
 ) {
     let h = 주소가_정해진_블로그(pool).await;
@@ -188,12 +188,8 @@ async fn 홈과_전체_글과_카테고리의_머리에는_그_화면의_소개�
 
     let expected = [
         ("/", "/", BLOG_NAME, BLOG_DESCRIPTION),
-        (
-            "/posts",
-            "/posts",
-            "전체 글",
-            "공개한 글 2편을 모아 둔 곳이에요.",
-        ),
+        ("/?sort=old&view=card", "/", BLOG_NAME, BLOG_DESCRIPTION),
+        ("/about", "/about", "프로필", BLOG_DESCRIPTION),
         (
             "/categories/1",
             "/categories/1",
@@ -222,7 +218,30 @@ async fn 홈과_전체_글과_카테고리의_머리에는_그_화면의_소개�
 }
 
 #[sqlx::test]
-async fn 블로그_소개가_비었으면_홈에_설명이_없고_공개_주소_끝의_빗금은_겹치지_않는다(
+async fn 홈의_문서_제목은_블로그_이름이고_다른_화면은_무엇인지를_그_앞에_적는다(
+    pool: PgPool,
+) {
+    let h = 주소가_정해진_블로그(pool).await;
+    let owner = h.log_in().await;
+    let dev = 카테고리(&h, &owner, "개발").await;
+    공개_글(&h, &owner, &dev, json!({})).await;
+
+    for (path, title) in [
+        ("/", BLOG_NAME.to_owned()),
+        ("/about", format!("프로필 · {BLOG_NAME}")),
+        ("/categories/1", format!("개발 · {BLOG_NAME}")),
+        ("/?q=rust", format!("rust · 검색 결과 · {BLOG_NAME}")),
+    ] {
+        assert_eq!(
+            페이지(&h, path).await.texts("head title"),
+            [title],
+            "{path}"
+        );
+    }
+}
+
+#[sqlx::test]
+async fn 블로그_소개가_비었으면_홈과_프로필에_설명이_없고_공개_주소_끝의_빗금은_겹치지_않는다(
     pool: PgPool,
 ) {
     let h = Harness::with(
@@ -235,14 +254,11 @@ async fn 블로그_소개가_비었으면_홈에_설명이_없고_공개_주소_
     )
     .await;
 
-    let page = 페이지(&h, "/").await;
-
-    assert_eq!(대표_주소(&page), [format!("{ADDRESS}/")]);
-    assert!(메타(&page, "description").is_empty());
-    assert_eq!(
-        대표_주소(&페이지(&h, "/posts").await),
-        [format!("{ADDRESS}/posts")]
-    );
+    for path in ["/", "/about"] {
+        let page = 페이지(&h, path).await;
+        assert_eq!(대표_주소(&page), [format!("{ADDRESS}{path}")]);
+        assert!(메타(&page, "description").is_empty(), "{path}");
+    }
 }
 
 #[sqlx::test]
@@ -257,9 +273,9 @@ async fn 이어지는_묶음의_대표_주소는_첫_묶음이_아니라_그_묶
     }
 
     for (path, canonical) in [
-        ("/posts?page=2&view=card", "/posts?page=2"),
-        ("/posts?page=2&sort=old", "/posts"),
-        ("/posts?loaded=2", "/posts"),
+        ("/?page=2&view=card", "/?page=2"),
+        ("/?page=2&sort=old", "/"),
+        ("/?loaded=2", "/"),
         ("/categories/1?page=2", "/categories/1?page=2"),
     ] {
         let page = 페이지(&h, path).await;
@@ -276,7 +292,7 @@ async fn 검색_결과와_없는_페이지는_검색_엔진에_올리지_않고_
     let category = 카테고리(&h, &owner, "개발").await;
     공개_글(&h, &owner, &category, json!({ "title": "백업" })).await;
 
-    for path in ["/posts?q=백업", "/posts/9", "/없는-곳"] {
+    for path in ["/?q=백업", "/posts/9", "/없는-곳"] {
         let encoded = path
             .replace("백업", "%EB%B0%B1%EC%97%85")
             .replace("없는-곳", "%EC%97%86%EB%8A%94-%EA%B3%B3");
@@ -294,7 +310,7 @@ async fn 모든_공개_페이지가_피드의_주소를_알린다(pool: PgPool) 
     let category = 카테고리(&h, &owner, "개발").await;
     공개_글(&h, &owner, &category, json!({})).await;
 
-    for path in ["/", "/posts", "/categories/1", "/posts/1"] {
+    for path in ["/", "/about", "/categories/1", "/posts/1"] {
         let page = 페이지(&h, path).await;
         let feed = "head link[rel='alternate'][type='application/rss+xml']";
         assert_eq!(page.attrs(feed, "href"), [format!("{ADDRESS}/rss.xml")]);
@@ -417,12 +433,12 @@ async fn 공개_글이_없어도_피드와_사이트맵은_올바른_문서다(p
     assert!(피드_글들(&feed.text(), "title").is_empty());
     assert_eq!(
         아래_글자들(&sitemap.text(), "loc"),
-        [format!("{ADDRESS}/"), format!("{ADDRESS}/posts")]
+        [format!("{ADDRESS}/"), format!("{ADDRESS}/about")]
     );
 }
 
 #[sqlx::test]
-async fn 사이트맵에는_홈과_전체_글과_공개_글이_있는_카테고리와_공개_글이_모두_있다(
+async fn 사이트맵에는_홈과_프로필과_공개_글이_있는_카테고리와_공개_글이_모두_있다(
     pool: PgPool,
 ) {
     let h = 주소가_정해진_블로그(pool).await;
@@ -447,7 +463,7 @@ async fn 사이트맵에는_홈과_전체_글과_공개_글이_있는_카테고�
         아래_글자들(&sitemap, "loc"),
         [
             "/",
-            "/posts",
+            "/about",
             "/categories/1",
             "/categories/2",
             "/posts/2",
@@ -516,8 +532,8 @@ async fn 나만_보는_글과_발행하지_않은_수정은_머리와_피드와_
     for session in [None, Some(&owner)] {
         for (path, status) in [
             ("/", StatusCode::OK),
-            ("/posts", StatusCode::OK),
-            ("/posts?view=card", StatusCode::OK),
+            ("/about", StatusCode::OK),
+            ("/?view=card", StatusCode::OK),
             ("/categories/1", StatusCode::OK),
             ("/categories/2", StatusCode::NOT_FOUND),
             ("/posts/1", StatusCode::OK),
@@ -548,7 +564,7 @@ async fn 나만_보는_글과_발행하지_않은_수정은_머리와_피드와_
     let sitemap = h.get("/sitemap.xml").await.text();
     assert_eq!(
         아래_글자들(&sitemap, "loc"),
-        ["/", "/posts", "/categories/1", "/posts/1"].map(|path| format!("{ADDRESS}{path}"))
+        ["/", "/about", "/categories/1", "/posts/1"].map(|path| format!("{ADDRESS}{path}"))
     );
     assert_eq!(아래_글자들(&sitemap, "lastmod"), ["2026-12-04"]);
 }

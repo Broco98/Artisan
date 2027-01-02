@@ -32,15 +32,3 @@
   margin-inline: auto;
   text-align: left;
 }
-
-.not-found-recent .lines a {
-  grid-template-columns: minmax(0, 1fr) auto;
-}
-
-.not-found-recent .lines time {
-  grid-column: 2;
-}
-
-.not-found-recent .lines b {
-  grid-column: 1;
-}

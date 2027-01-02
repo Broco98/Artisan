@@ -89,6 +89,39 @@ test('자바스크립트를 끈 휴대폰에서도 메뉴 단추로 사이드바
   await noScript.close()
 })
 
+test('자바스크립트를 끈 390px 휴대폰에서도 메뉴로 홈과 프로필을 오가고, 어느 쪽도 옆으로 넘치지 않는다', async ({
+  page,
+  browser,
+  baseURL,
+}) => {
+  await shelfWithPost(page, '스크립트 없이 프로필로')
+  const noScript = await browser.newContext({
+    ...devices['Pixel 7'],
+    baseURL,
+    javaScriptEnabled: false,
+    viewport: { width: 390, height: 844 },
+  })
+  const reader = await noScript.newPage()
+  const places = reader.getByRole('navigation', { name: '블로그' })
+  const overflow = () =>
+    reader.locator('html').evaluate((root) => root.scrollWidth - root.clientWidth)
+  await reader.goto('/')
+  await expect(reader.locator('main .post-item').first()).toBeVisible()
+  expect(await overflow()).toBe(0)
+
+  await reader.getByRole('button', { name: '메뉴' }).click()
+  await places.getByRole('link', { name: '프로필' }).click()
+  await expect(reader).toHaveURL('/about')
+  await expect(reader.getByRole('heading', { level: 1 })).toHaveText(E2E.blogName)
+  await expect(reader.getByRole('region', { name: '글쓰기 기록' })).toBeVisible()
+  expect(await overflow()).toBe(0)
+
+  await reader.getByRole('button', { name: '메뉴' }).click()
+  await places.getByRole('link', { name: '전체 글' }).click()
+  await expect(reader).toHaveURL('/')
+  await noScript.close()
+})
+
 test('넓은 화면에서 사이드바를 접으면 다른 화면으로 가도 접힌 채이고, 단축키로 다시 편다', async ({
   page,
   browser,
@@ -161,7 +194,7 @@ test('휴대폰에서 메뉴를 열면 초점이 메뉴로 가고 뒤쪽은 막�
   await expect(menu).toBeFocused()
 })
 
-test('사이드바를 접으면 아이콘 줄이 남아 홈과 전체 글, 카테고리로 간다', async ({ page, browser, baseURL }) => {
+test('사이드바를 접으면 아이콘 줄이 남아 전체 글과 프로필, 카테고리로 간다', async ({ page, browser, baseURL }) => {
   const shelf = await shelfWithPost(page, '아이콘 줄')
   const wide = await browser.newContext({ baseURL, viewport: { width: 1280, height: 800 } })
   const reader = await wide.newPage()
@@ -192,9 +225,9 @@ test('사이드바를 접으면 아이콘 줄이 남아 홈과 전체 글, 카�
   await expect(categories).toBeHidden()
 
   await places.getByRole('link', { name: '전체 글' }).click()
-  await expect(reader).toHaveURL('/posts')
-  await places.getByRole('link', { name: '홈' }).click()
   await expect(reader).toHaveURL('/')
+  await places.getByRole('link', { name: '프로필' }).click()
+  await expect(reader).toHaveURL('/about')
   await wide.close()
 })
 

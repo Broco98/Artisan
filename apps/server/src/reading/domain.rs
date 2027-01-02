@@ -17,7 +17,6 @@ use crate::{
 pub const PAGE_SIZE: u32 = 20;
 pub const MAX_LOADED_PAGES: u32 = 20;
 pub const RECENT_POSTS: i64 = 3;
-pub const HOME_POSTS: i64 = 5;
 pub const OTHER_POSTS_IN_CATEGORY: i64 = 4;
 
 pub struct PublishedSummary {

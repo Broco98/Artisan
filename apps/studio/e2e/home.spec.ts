@@ -64,7 +64,7 @@ test('프로필은 창에서 고쳐 저장해야 블로그에 보이고, 고치�
     await expect(dialog).toHaveCount(0)
     await expect(profile.getByRole('heading')).toHaveText('고친 작업실')
 
-    await page.goto('/')
+    await page.goto('/about')
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('고친 작업실')
     await expect(page.getByText('오늘 배운 것을 오늘 적어요')).toBeVisible()
     await expect(page.getByRole('main').getByRole('link', { name: 'GitHub' })).toHaveAttribute(
@@ -93,7 +93,7 @@ test('프로필 사진은 가운데를 네모나게 잘라 올리고, 블로그�
     await page.getByRole('button', { name: ko.admin.openSidebar }).click()
     await expect(page.getByRole('complementary').locator('.side-foot img.mark')).toBeVisible()
 
-    await page.goto('/')
+    await page.goto('/about')
     const picture = page.getByRole('main').locator('img.mark')
     await expect(picture).toBeVisible()
     expect(await picture.evaluate((img: HTMLImageElement) => [img.naturalWidth, img.naturalHeight])).toEqual([512, 512])
@@ -102,21 +102,25 @@ test('프로필 사진은 가운데를 네모나게 잘라 올리고, 블로그�
     await dialog.getByRole('button', { name: ko.home.picture.remove }).click()
     await dialog.getByRole('button', { name: ko.home.save }).click()
     await expect(dialog).toHaveCount(0)
-    await page.goto('/')
+    await page.goto('/about')
     await expect(page.getByRole('main').locator('span.mark')).toBeVisible()
   })
 })
 
-test('홈의 아래쪽은 발행한 글로 저절로 채워지고 잘리지 않는다', async ({ page }) => {
+test('프로필을 고치는 화면은 독자의 프로필처럼 숫자와 기록을 보이고, 글은 비추지 않으며 잘리지 않는다', async ({ page }) => {
   await logIn(page)
-  const id = await createPost(page, '홈에 나올 글', [paragraph('본문')], await createCategory(page, '홈에 나올 곳'))
+  const id = await createPost(page, '비추지 않을 글', [paragraph('본문')], await createCategory(page, '비추지 않을 곳'))
   await page.goto(`/admin/posts/${id}`)
   await publishPost(page)
+  await page.goto('/about')
+  const numbers = await page.getByRole('main').locator('.blog-info dd').allInnerTexts()
   await page.goto('/admin/home')
   const frame = page.getByTitle(ko.home.automaticParts)
-  const recent = frame.contentFrame().getByRole('link', { name: /홈에 나올 글/ })
-  await expect(recent).toBeVisible()
-  await expect(frame.contentFrame().getByRole('heading', { level: 1 })).toHaveCount(0)
+  const mirrored = frame.contentFrame()
+  await expect(mirrored.locator('.blog-info dd')).toHaveText(numbers)
+  await expect(mirrored.getByRole('heading')).toHaveText(['글쓰기 기록'])
+  await expect(mirrored.getByText('비추지 않을 글')).toHaveCount(0)
+  await expect(page.getByRole('link', { name: ko.postEdit.publish.view })).toHaveAttribute('href', /\/about$/)
   await expect
     .poll(() =>
       frame.evaluate((element: HTMLIFrameElement) => {

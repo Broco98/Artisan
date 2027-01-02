@@ -126,13 +126,13 @@ async fn 목록_위에는_전체_글이면_상위_카테고리를_카테고리�
     공개_글(&h, &owner, "고루틴", &go).await;
     공개_글(&h, &owner, "산책", &life).await;
 
-    let all = h.get("/posts?sort=old&view=card").await.page();
+    let all = h.get("/?sort=old&view=card").await.page();
     let top = h.get("/categories/1").await.page();
     let sub = h.get("/categories/2").await.page();
     let single = h.get("/categories/5").await.page();
 
     let tops = [
-        줄("전체 4", "/posts"),
+        줄("전체 4", "/"),
         줄("개발 3", "/categories/1"),
         줄("일상 1", "/categories/5"),
     ];
@@ -163,7 +163,7 @@ async fn 공개_글이_든_카테고리가_하나뿐이면_고르는_단추가_�
     카테고리(&h, &owner, "빈 카테고리").await;
     공개_글(&h, &owner, "개발 이야기", &dev).await;
 
-    for path in ["/posts", "/categories/1"] {
+    for path in ["/", "/categories/1"] {
         assert!(고르는_단추(&h.get(path).await.page()).is_empty(), "{path}");
     }
 }
@@ -180,10 +180,10 @@ async fn 카테고리_글_목록_위에는_한_단계_위_목록으로_가는_�
 
     let top = h.get("/categories/1").await.page();
     let sub = h.get("/categories/2?sort=old&view=card").await.page();
-    let all = h.get("/posts").await.page();
+    let all = h.get("/").await.page();
 
     assert_eq!(top.texts("main .path a"), ["전체 글"]);
-    assert_eq!(top.attrs("main .path a", "href"), ["/posts"]);
+    assert_eq!(top.attrs("main .path a", "href"), ["/"]);
     assert_eq!(sub.texts("main .path a"), ["개발"]);
     assert_eq!(
         sub.attrs("main .path a", "href"),
@@ -345,7 +345,7 @@ async fn 카테고리_이름을_바꿔도_카테고리_주소는_그대로다(po
 }
 
 #[sqlx::test]
-async fn 카테고리_글_목록과_카테고리_목록에는_요청의_블로그_카테고리만_보인다(
+async fn 홈과_카테고리_글_목록과_카테고리_목록에는_요청의_블로그_카테고리만_보인다(
     pool: PgPool,
 ) {
     let h = Harness::new(pool).await;
@@ -366,10 +366,9 @@ async fn 카테고리_글_목록과_카테고리_목록에는_요청의_블로�
     let reply = h.get("/categories/2").await;
     assert_eq!(reply.status, StatusCode::NOT_FOUND);
     assert!(!reply.text().contains("남의"), "{}", reply.text());
-    assert_eq!(
-        카테고리_목록(&h.get("/").await.page()),
-        [줄("개발 1", "/categories/1")]
-    );
+    let home = h.get("/").await.page();
+    assert_eq!(글_제목(&home), ["내 글"]);
+    assert_eq!(카테고리_목록(&home), [줄("개발 1", "/categories/1")]);
 }
 
 #[sqlx::test]
