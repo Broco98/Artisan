@@ -34,7 +34,7 @@ async function postInEveryState(page: Page, name: string, cover?: string): Promi
   }
   const posts = {
     private: await write(`${name} 나만 보는 글`),
-    public: await write(`${name} 내보낸 글`),
+    public: await write(`${name} 발행한 글`),
     changed: await write(`${name} 고치기 전`),
   }
   await publish(page, posts.public.id)
@@ -180,6 +180,7 @@ test('아이콘은 보통 줄, 마우스를 올린 줄, 고른 줄과 검색에�
       await item.hover()
       await legible(item, '고르는 중에 올린 줄')
       await item.click()
+      await expect(item.getByRole('checkbox')).toBeChecked()
       await legible(item, '고른 줄')
       await searchFor(page, posts[state].title)
       await expect(resultOf(page, posts[state])).toHaveAttribute('aria-selected', 'true')
@@ -188,16 +189,27 @@ test('아이콘은 보통 줄, 마우스를 올린 줄, 고른 줄과 검색에�
   }
 })
 
-test('카드의 아이콘은 밝은 표지와 어두운 표지, 첫 문단 위에서 모두 보이고, 첫 문단을 가리지 않는다', async ({ page }) => {
+test('카드의 아이콘은 표지 위에서는 바탕 동그라미로 표지 색과 상관없이, 첫 문단 위에서는 글을 가리지 않고 대비가 3:1을 넘는다', async ({
+  page,
+}) => {
   const plain = (color: string) =>
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 10"><rect width="16" height="10" fill="${color}"/></svg>`
   await logIn(page)
   const covered = await postInEveryState(page, '표지 위', '/covers/sea.svg')
   const worded = await postInEveryState(page, '문단 위')
+  const expectCoverDrawn = async (item: Locator, where: string) => {
+    const cover = item.locator('.front img')
+    await cover.scrollIntoViewIfNeeded()
+    await expect
+      .poll(() => cover.evaluate((image: HTMLImageElement) => image.naturalWidth), `${where} 표지 그림`)
+      .toBeGreaterThan(0)
+  }
   const expectLegible = async ({ category, posts }: typeof covered, where: string) => {
     await page.goto(`/admin/posts?category=${category}&grid=true`)
     for (const state of STATES) {
-      const contrast = await drawnContrast(accessIcon(itemOf(page, posts[state]), state))
+      const item = itemOf(page, posts[state])
+      if (posts === covered.posts) await expectCoverDrawn(item, `${where} ${state}`)
+      const contrast = await drawnContrast(accessIcon(item, state))
       expect(contrast, `${where} ${state}`).toBeGreaterThanOrEqual(ICON_CONTRAST)
     }
   }
