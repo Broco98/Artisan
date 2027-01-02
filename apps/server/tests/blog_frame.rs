@@ -52,7 +52,7 @@ async fn 어느_화면에서나_블로그_이름과_아티잔_링크는_사이�
     let category = 카테고리(&h, &owner, "개발").await;
     공개_글(&h, &owner, "첫 글", &category).await;
 
-    for path in ["/", "/posts", "/posts/1", "/categories/1", "/posts/999"] {
+    for path in ["/", "/about", "/posts/1", "/categories/1", "/posts/999"] {
         let page = h.get(path).await.page();
         assert_eq!(
             page.texts(&사이드바("a.who b")),
@@ -96,8 +96,8 @@ async fn 공개_페이지는_로그인한_주인에게도_독자에게_나가는
 
     for path in [
         "/",
-        "/posts",
-        "/posts?q=제목",
+        "/about",
+        "/?q=제목",
         "/posts/1",
         "/posts/2",
         "/categories/1",
@@ -148,7 +148,9 @@ fn 표시(name: &str, mark: &str) -> (String, String) {
 }
 
 #[sqlx::test]
-async fn 한_줄_소개와_바깥_링크는_홈에만_있고_비운_것은_빠진다(pool: PgPool) {
+async fn 블로그_소개와_바깥_링크는_프로필에만_있고_비운_것은_빠진다(
+    pool: PgPool,
+) {
     let h = Harness::with(
         pool,
         Setup {
@@ -162,16 +164,16 @@ async fn 한_줄_소개와_바깥_링크는_홈에만_있고_비운_것은_빠�
     let category = 카테고리(&h, &owner, "개발").await;
     공개_글(&h, &owner, "첫 글", &category).await;
 
-    let home = h.get("/").await.page();
+    let profile = h.get("/about").await.page();
 
-    assert_eq!(home.texts("main h1"), [BLOG_NAME]);
-    assert_eq!(home.texts("main h1 + p"), [BLOG_DESCRIPTION]);
-    assert_eq!(home.texts("main .links a"), ["GitHub", "Threads"]);
+    assert_eq!(profile.texts("main h1"), [BLOG_NAME]);
+    assert_eq!(profile.texts("main h1 + p"), [BLOG_DESCRIPTION]);
+    assert_eq!(profile.texts("main .links a"), ["GitHub", "Threads"]);
     assert_eq!(
-        home.attrs("main .links a", "href"),
+        profile.attrs("main .links a", "href"),
         ["https://github.com/broco", "https://www.threads.net/@broco"]
     );
-    for path in ["/posts", "/posts/1", "/categories/1", "/posts/999"] {
+    for path in ["/", "/posts/1", "/categories/1", "/posts/999"] {
         let page = h.get(path).await.page();
         assert!(!page.text().contains(BLOG_DESCRIPTION), "{path}");
         assert!(page.texts(".links a").is_empty(), "{path}");
@@ -184,9 +186,17 @@ async fn 한_줄_소개와_바깥_링크는_홈에만_있고_비운_것은_빠�
         .await;
     assert_eq!(emptied.status, StatusCode::OK, "{}", emptied.text());
 
-    let home = h.get("/").await.page();
-    assert!(home.texts("main .intro").is_empty(), "{}", home.source);
-    assert!(home.texts("main .links").is_empty(), "{}", home.source);
+    let profile = h.get("/about").await.page();
+    assert!(
+        profile.texts("main .intro").is_empty(),
+        "{}",
+        profile.source
+    );
+    assert!(
+        profile.texts("main .links").is_empty(),
+        "{}",
+        profile.source
+    );
 }
 
 #[sqlx::test]
@@ -341,7 +351,7 @@ async fn 데이터베이스가_끊겨도_독자는_모양을_갖추고_홈으로
     let h = Harness::new(pool).await;
     h.pool.close().await;
 
-    for path in ["/", "/posts", "/posts/1", "/categories/1", "/없는/주소"] {
+    for path in ["/", "/about", "/posts/1", "/categories/1", "/없는/주소"] {
         let reply = h.get(path).await;
         assert_eq!(reply.status, StatusCode::INTERNAL_SERVER_ERROR, "{path}");
         let page = reply.page();

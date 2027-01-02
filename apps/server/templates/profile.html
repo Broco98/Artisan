@@ -1,5 +1,6 @@
 {% extends "layout.html" %}
 {% import "icons.html" as icons %}
+{% block title %}프로필 · {{ frame.blog_name }}{% endblock %}
 {% block content %}
 <header class="profile">
 {% include "blog_mark.html" %}
@@ -12,6 +13,6 @@
 </p>
 {% endif %}
 </header>
-{% include "home_sections.html" %}
+{% include "profile_sections.html" %}
 {% endblock %}
 {% block overlay %}<div class="tip" hidden data-tip></div>{% endblock %}

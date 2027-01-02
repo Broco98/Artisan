@@ -187,12 +187,12 @@ export const ko = {
   },
   home: {
     title: '홈',
-    help: '블로그에 들어온 사람이 처음 보는 모습이에요.',
+    help: '독자가 프로필에서 보는 모습이에요.',
     edit: '프로필 편집',
     save: '저장',
     saved: '프로필을 저장했어요.',
     profile: '프로필',
-    automaticParts: '블로그 정보, 글쓰기 기록, 최근 글',
+    automaticParts: '블로그 정보와 글쓰기 기록',
     picture: {
       label: '프로필 사진',
       add: '사진 올리기',

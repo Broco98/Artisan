@@ -21,18 +21,3 @@
 <p class="record-legend" data-record-view="sum" hidden>모두 {{ sections.writing_record.total_posts }}편</p>
 </div>
 </section>
-<section class="block home-recent" aria-labelledby="home-recent-title">
-<div class="block-head">
-<h2 id="home-recent-title">최근 글</h2>
-{% if sections.has_more_posts() %}<a class="quiet" href="/posts">전체 글 {{ sections.total_posts }}편 보기</a>{% endif %}
-</div>
-{% if sections.recent_posts.is_empty() %}
-<p class="empty">아직 공개한 글이 없어요.</p>
-{% else %}
-<ul class="lines">
-{% for post in sections.recent_posts %}
-<li><a href="/posts/{{ post.number }}"><b>{{ post.title }}</b><span class="name">{{ post.category_name }}</span><time datetime="{{ post.published_on }}">{{ post.published_on_text }}</time></a></li>
-{% endfor %}
-</ul>
-{% endif %}
-</section>

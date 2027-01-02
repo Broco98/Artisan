@@ -6,8 +6,8 @@
 </div>
 <div class="side-scroll" data-side-scroll>
 <nav class="places" aria-label="블로그">
-<a class="side-row" href="/"{% if frame.at_home %} aria-current="page"{% endif %}>{% call icons::icon("home", 18) %}{% endcall %}<span class="name">홈</span></a>
-<a class="side-row" href="/posts"{% if frame.at_all_posts %} aria-current="page"{% endif %}>{% call icons::icon("posts", 18) %}{% endcall %}<span class="name">전체 글</span> <span class="count">{{ frame.total_posts }}</span></a>
+<a class="side-row" href="/"{% if frame.at_home %} aria-current="page"{% endif %}>{% call icons::icon("posts", 18) %}{% endcall %}<span class="name">전체 글</span> <span class="count">{{ frame.total_posts }}</span></a>
+<a class="side-row" href="/about"{% if frame.at_profile %} aria-current="page"{% endif %}>{% call icons::icon("profile", 18) %}{% endcall %}<span class="name">프로필</span></a>
 {% if !frame.categories.is_empty() %}
 <button type="button" class="side-row topics" aria-expanded="false" aria-controls="topics" data-topics-toggle>{% call icons::icon("folder", 18) %}{% endcall %}<span class="name">카테고리</span></button>
 {% endif %}

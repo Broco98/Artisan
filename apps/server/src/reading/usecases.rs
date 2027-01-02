@@ -6,10 +6,10 @@ use uuid::Uuid;
 
 use super::{
     domain::{
-        self, BlogInfo, Draft, HOME_POSTS, LastPublication, OTHER_POSTS_IN_CATEGORY, Order,
-        PageRange, PostCard, PostCardPage, PostEnd, PublishedCard, PublishedPost, PublishedSummary,
-        PublishedVersion, RECENT_POSTS, ReaderCategory, SearchResults, UnreadablePublicBody,
-        UnreadablePublishedBody, WritingRecordYear,
+        self, BlogInfo, Draft, LastPublication, OTHER_POSTS_IN_CATEGORY, Order, PageRange,
+        PostCard, PostCardPage, PostEnd, PublishedPost, PublishedSummary, PublishedVersion,
+        RECENT_POSTS, ReaderCategory, SearchResults, UnreadablePublicBody, UnreadablePublishedBody,
+        WritingRecordYear,
     },
     store,
 };
@@ -97,10 +97,6 @@ pub async fn search_posts(
         page: domain::card_page(cards, range)?,
         total,
     })
-}
-
-pub async fn home_posts(pool: &PgPool, blog: BlogId) -> sqlx::Result<Vec<PublishedCard>> {
-    store::published_cards(pool, blog, true, HOME_POSTS, 0).await
 }
 
 pub async fn recent_posts(pool: &PgPool, blog: BlogId) -> sqlx::Result<Vec<PublishedSummary>> {

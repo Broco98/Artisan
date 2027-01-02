@@ -185,10 +185,10 @@ test('독자 화면은 안에서 여러 번 옮겨 다녔어도 뒤로 가기 �
   const top = await settledScroll(page)
 
   const reader = await seeBlog(page)
-  await reader.getByRole('main').getByRole('link', { name: /뒤로 가기 전에 볼 글/ }).click()
+  await reader.locator('.post-item').getByRole('link', { name: /뒤로 가기 전에 볼 글/ }).click()
   await expect(reader.getByRole('heading', { level: 1, name: '뒤로 가기 전에 볼 글' })).toBeVisible()
   await reader.getByRole('navigation', { name: '차례' }).getByRole('link', { name: '둘' }).click()
-  await reader.getByRole('link', { name: '홈', exact: true }).click()
+  await reader.getByRole('link', { name: '프로필', exact: true }).click()
   await expect(reader.getByRole('main').getByRole('heading', { level: 1 })).toHaveText('E2E 블로그')
   await page.goBack()
   await expect(readerView(page)).toHaveCount(0)
@@ -396,8 +396,8 @@ test('페이지를 받지 못하면 까닭을 알리고 쓰던 화면에 머문�
 
   const reader = await seeBlog(page)
   await expect(toast).toHaveCount(0)
-  await page.route('**/posts', (route) => route.fulfill({ status: 500, body: '고장' }))
-  await reader.getByRole('link', { name: /전체 글/ }).first().click()
+  await page.route('**/about', (route) => route.fulfill({ status: 500, body: '고장' }))
+  await reader.getByRole('link', { name: '프로필', exact: true }).click()
   await expect(toast).toHaveText(ko.error.internal)
   await expect(wordsOf(page)).toHaveText(ko.reader.blog)
   await expect(addressOf(page)).toHaveText(/\/$/)

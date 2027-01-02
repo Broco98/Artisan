@@ -1,14 +1,14 @@
 import { useQuery } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { homePreviewQuery } from '../api/blog'
+import { profilePreviewQuery } from '../api/blog'
 import { errorMessage } from '@/shared/lib/error-message'
 import { useTheme } from '@/shared/lib/theme'
 
 export function AutomaticParts() {
   const { t } = useTranslation()
   const { theme } = useTheme()
-  const home = useQuery({ ...homePreviewQuery, refetchOnMount: 'always' })
+  const profile = useQuery({ ...profilePreviewQuery, refetchOnMount: 'always' })
   const frame = useRef<HTMLIFrameElement>(null)
   const [content, setContent] = useState<HTMLElement | null>(null)
   const [height, setHeight] = useState(0)
@@ -21,19 +21,19 @@ export function AutomaticParts() {
   useEffect(() => {
     if (content) content.ownerDocument.documentElement.dataset.theme = theme
   }, [content, theme])
-  if (home.isLoadingError)
+  if (profile.isLoadingError)
     return (
       <p role="alert" className="home-problem">
-        {errorMessage(home.error)}
+        {errorMessage(profile.error)}
       </p>
     )
-  if (!home.data) return <p className="home-loading">{t('common.loading')}</p>
+  if (!profile.data) return <p className="home-loading">{t('common.loading')}</p>
   return (
     <iframe
       ref={frame}
       className="automatic-parts"
       title={t('home.automaticParts')}
-      srcDoc={home.data.page}
+      srcDoc={profile.data.page}
       style={{ height }}
       onLoad={() => setContent(frame.current?.contentDocument?.querySelector('main') ?? null)}
     />

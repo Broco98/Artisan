@@ -107,7 +107,7 @@ async fn 직접_지정한_그림만_표지로_보인다(pool: PgPool) {
         발행한다(&h, &owner, &saved.json()).await.status,
         StatusCode::OK
     );
-    let page = h.get("/posts?sort=old").await.page();
+    let page = h.get("/?sort=old").await.page();
 
     assert_eq!(
         page.attrs("main .post-item .front img", "src"),
@@ -135,7 +135,7 @@ async fn 첫_문단에_블록이_딸려_있어도_그_첫_줄을_보이고_비�
     .await;
     공개_글(&h, &owner, "빈 줄", 본문(vec![들여_쓴(빈_문단)]), &category).await;
 
-    let page = h.get("/posts?sort=old").await.page();
+    let page = h.get("/?sort=old").await.page();
 
     assert_eq!(
         page.texts("main .post-item .glimpse"),
@@ -161,7 +161,7 @@ async fn 표지가_없는_글은_본문_첫_문단을_보이고_글자가_없으
     .await;
     공개_글(&h, &owner, "그림뿐", 본문(vec![그림(&image)]), &category).await;
 
-    let page = h.get("/posts?sort=old").await.page();
+    let page = h.get("/?sort=old").await.page();
 
     assert_eq!(page.texts("main .post-item .glimpse"), ["첫 문단입니다"]);
     assert_eq!(page.texts("main .post-item .front > svg").len(), 1);
@@ -197,7 +197,7 @@ async fn 목록은_묶지_않고_이어지며_올해가_아닌_발행일에만_�
     let owner = h.log_in().await;
     공개_글(&h, &owner, "올해 글", 본문(vec![문단("본문")]), &category).await;
 
-    let page = h.get("/posts?sort=old").await.page();
+    let page = h.get("/?sort=old").await.page();
 
     assert_eq!(
         page.texts("main .post-list :is(h2, h3)"),
