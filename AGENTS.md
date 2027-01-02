@@ -22,6 +22,10 @@ The five default triage labels, each named after its role. See `docs/agents/tria
 
 Single-context: one `GLOSSARY.md` and `docs/adr/` at the repo root. See `docs/agents/domain.md`.
 
+### Building a ticket
+
+`implementer` builds a ticket and owns its code, branch, PR and docs; `verifier` then tries to break the change and only reports. See `docs/agents/implementer-and-verifier.md`.
+
 ### Frontend design
 
 The `impeccable` skill in `.claude/skills/impeccable/`, vendored unmodified from upstream, for designing, reviewing and polishing screens. See `docs/agents/impeccable.md`.
