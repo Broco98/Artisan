@@ -372,7 +372,7 @@
   }
 }
 
-@container (max-width: 359px) {
+@container (max-width: 359px) or (max-width: 15.5rem) {
   .back {
     justify-content: center;
     width: var(--control);

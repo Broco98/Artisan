@@ -114,7 +114,9 @@ export function usePostEditing(initialPost: Post, onLoad: (post: Post) => void) 
         else autosave.reportConflict(hidden, draft.current)
       }),
     onError: (error) => {
-      if (isAlreadyPrivate(error)) setServerPost((post) => ({ ...post, state: 'private' }))
+      if (!isAlreadyPrivate(error)) return
+      setServerPost((post) => ({ ...post, state: 'private' }))
+      if (autosave.conflict) autosave.reportConflict({ ...autosave.conflict, state: 'private' }, draft.current)
     },
     onSettled: () => {
       unpublishing.current = false

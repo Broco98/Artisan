@@ -98,8 +98,8 @@ export function useAutosave<Value, Theirs = unknown>({
 
   const flushThen = useCallback(
     async <Result,>(request: (saved: boolean) => Promise<Result>): Promise<Result> => {
-      const saved = await flush()
-      while (requestInFlight.current) await requestInFlight.current
+      let saved = await flush()
+      while (requestInFlight.current) saved = await flush()
       let release = () => {}
       requestInFlight.current = new Promise((resolve) => (release = resolve))
       try {
@@ -156,6 +156,7 @@ export function useAutosave<Value, Theirs = unknown>({
   const discard = useCallback(() => {
     clearTimeout(idleTimer.current)
     unsaved.current = null
+    setStatus('idle')
   }, [])
 
   const overwrite = useCallback(() => {

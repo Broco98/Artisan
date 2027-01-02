@@ -31,9 +31,10 @@ const OFFLINE = '인터넷이 끊겼어요. 연결되면 저장해요'
 const CONFLICT = '다른 기기에서 고쳐 저장을 멈췄어요'
 const SAVING = '저장하는 중…'
 const AFTER_WRITING = ['독자 화면', '발행', '더 보기']
-const PAST_IDLE = 1500
+const LONGER_THAN_AUTOSAVE_DELAY = 1500
 const PAST_FIRST_RETRY = 2500
 const PAST_DOUBLE_PRESS = 600
+const OUTSIDE_THE_WINDOW = { x: 5, y: 700 }
 const STATES = ['blank', 'private', 'public', 'changed'] as const
 
 const titleBox = (page: Page) => page.getByRole('textbox', { name: ko.postEdit.titleLabel, exact: true })
@@ -64,8 +65,8 @@ async function postsInEveryState(page: Page, name: string) {
   return posts
 }
 
-const save = '**/api/posts/*'
-const unpublishing = '**/api/posts/*/unpublish'
+const SAVE_URL = '**/api/posts/*'
+const UNPUBLISH_URL = '**/api/posts/*/unpublish'
 const unpublishButton = (page: Page) => statusWindow(page).getByRole('button', { name: '비공개로 바꾸기', exact: true })
 const conflictDialog = (page: Page) => page.getByRole('alertdialog', { name: ko.conflict.title })
 const serverPost = async (page: Page, id: string) =>
@@ -79,7 +80,7 @@ function gate() {
 
 async function answerSaves(page: Page, answer: (turn: number, route: Route) => Promise<void>): Promise<() => number> {
   let turn = 0
-  await page.route(save, (route) => (route.request().method() === 'PUT' ? answer((turn += 1), route) : route.continue()))
+  await page.route(SAVE_URL, (route) => (route.request().method() === 'PUT' ? answer((turn += 1), route) : route.continue()))
   return () => turn
 }
 
@@ -87,8 +88,7 @@ async function unpublishOnAnotherDevice(page: Page, id: string) {
   expect((await page.request.post(`/api/posts/${id}/unpublish`, { headers })).status()).toBe(200)
 }
 
-const failSaves = (page: Page) =>
-  page.route('**/api/posts/*', (route) => (route.request().method() === 'PUT' ? route.abort() : route.continue()))
+const failSaves = (page: Page) => answerSaves(page, (_, route) => route.abort())
 
 async function rememberWhatIsSpoken(page: Page): Promise<() => Promise<string[]>> {
   const region = page.getByRole('banner').getByRole('status')
@@ -167,16 +167,15 @@ test('저장하지 못한 까닭, 끊긴 인터넷, 버전 충돌을 문장의 �
 
   await context.setOffline(true)
   await expect(statusSentence(page)).toHaveText(`공개 · ${OFFLINE}`)
-  await page.unroute('**/api/posts/*')
+  await page.unroute(SAVE_URL)
   await context.setOffline(false)
   await expect(statusSentence(page)).toHaveText(CHANGED)
 
   await editPost(page, posts.public, { title: '다른 기기에서 고친 제목' })
   await titleBox(page).fill('이 기기에서 고친 제목')
-  const conflict = page.getByRole('alertdialog', { name: ko.conflict.title })
-  await expect(conflict).toBeVisible()
+  await expect(conflictDialog(page)).toBeVisible()
   await expect(page.locator('.sentence')).toHaveText(`공개 · ${CONFLICT}`)
-  await conflict.getByRole('button', { name: ko.conflict.load }).click()
+  await conflictDialog(page).getByRole('button', { name: ko.conflict.load }).click()
   await expect(statusSentence(page)).toHaveText(CHANGED)
 })
 
@@ -221,7 +220,7 @@ test('비공개로 바꾸지 못하면 까닭을 그 자리에서 알리고 공�
   await logIn(page)
   const posts = await postsInEveryState(page, '숨기지 못할 글')
   await page.goto(`/admin/posts/${posts.public}`)
-  await page.route('**/api/posts/*/unpublish', (route) => route.abort())
+  await page.route(UNPUBLISH_URL, (route) => route.abort())
   await statusSentence(page).click()
   await statusWindow(page).getByRole('button', { name: '비공개로 바꾸기', exact: true }).click()
   const alert = statusWindow(page).getByRole('alert')
@@ -230,7 +229,7 @@ test('비공개로 바꾸지 못하면 까닭을 그 자리에서 알리고 공�
     await page.emulateMedia({ colorScheme })
     expect(await textContrast(alert), colorScheme).toBeGreaterThanOrEqual(4.5)
   }
-  await page.unroute('**/api/posts/*/unpublish')
+  await page.unroute(UNPUBLISH_URL)
   await page.keyboard.press('Escape')
   await expect(statusSentence(page)).toHaveText(PUBLIC)
   await makePrivate(page)
@@ -241,10 +240,9 @@ test('비공개로 바꾸는 동안에는 창이 닫히지 않고 뒤의 화면�
   await logIn(page)
   const posts = await postsInEveryState(page, '천천히 숨길 글')
   await page.goto(`/admin/posts/${posts.changed}`)
-  let answer!: () => void
-  const held = new Promise<void>((resolve) => (answer = resolve))
-  await page.route('**/api/posts/*/unpublish', async (route) => {
-    await held
+  const answer = gate()
+  await page.route(UNPUBLISH_URL, async (route) => {
+    await answer.opened
     await route.continue()
   })
   const publishButton = await box(inBar(page, '다시 발행'))
@@ -256,7 +254,7 @@ test('비공개로 바꾸는 동안에는 창이 닫히지 않고 뒤의 화면�
   await page.mouse.click(publishButton.x + publishButton.width / 2, publishButton.y + publishButton.height / 2)
   await expect(statusWindow(page)).toBeVisible()
   await expect(page.getByRole('dialog')).toHaveCount(1)
-  answer()
+  answer.open()
   await expect(statusWindow(page)).toContainText('비공개로 바꿨어요')
   await expect(page.locator('.sentence')).toHaveText(PRIVATE)
 })
@@ -311,17 +309,12 @@ test('저장 실패와 공개 상태가 바뀐 것만 읽어 주고, 저장하�
   }
   expect(await heard()).toEqual([])
 
-  let tries = 0
-  await page.route('**/api/posts/*', (route) => {
-    if (route.request().method() !== 'PUT') return route.continue()
-    tries += 1
-    return route.abort()
-  })
+  const tries = await failSaves(page)
   await titleBox(page).fill('하나 둘 셋')
-  await expect.poll(() => tries, { timeout: 10_000 }).toBeGreaterThanOrEqual(2)
+  await expect.poll(tries, { timeout: 10_000 }).toBeGreaterThanOrEqual(2)
   await expect(statusSentence(page)).toHaveText(`나만 보기 · ${FAILED}`)
   expect(await heard()).toEqual([FAILED])
-  await page.unroute('**/api/posts/*')
+  await page.unroute(SAVE_URL)
   await titleBox(page).fill('하나 둘 셋 넷')
   await expect(statusSentence(page)).toHaveText(PRIVATE)
   expect(await heard()).toEqual([FAILED])
@@ -329,7 +322,7 @@ test('저장 실패와 공개 상태가 바뀐 것만 읽어 주고, 저장하�
   await titleBox(page).fill('다섯')
   await expect.poll(heard).toEqual([FAILED, FAILED])
 
-  await page.unroute('**/api/posts/*')
+  await page.unroute(SAVE_URL)
   await page.goto(`/admin/posts/${posts.public}`)
   await expect(statusSentence(page)).toHaveText(PUBLIC)
   heard = await rememberWhatIsSpoken(page)
@@ -380,7 +373,7 @@ test('막대의 단추는 320px부터 겹치지 않고, 좁은 화면의 문장�
     await page.context().setOffline(true)
     await expect(statusSentence(page)).toHaveText(`공개 · ${OFFLINE}`)
     await expectTidy(`${width}px 끊김`)
-    await page.unroute('**/api/posts/*')
+    await page.unroute(SAVE_URL)
     await page.context().setOffline(false)
     await expect(statusSentence(page)).toHaveText(CHANGED)
     expect([...heights], `${width}px 막대`).toHaveLength(1)
@@ -418,7 +411,7 @@ test('문장과 그 창의 글자는 밝은 바탕과 어두운 바탕에서 대
     await titleBox(page).fill(`저장하지 못한 ${colorScheme}`)
     await expect(statusSentence(page)).toHaveText(`공개 · ${FAILED}`)
     await expectLegible(page.locator('.sentence :is(b, .name > span)'), `${colorScheme} 저장 실패`)
-    await page.unroute('**/api/posts/*')
+    await page.unroute(SAVE_URL)
     await expect(statusSentence(page)).toHaveText(CHANGED, { timeout: 15_000 })
   }
 })
@@ -445,7 +438,7 @@ test('저장하지 못한 채 비공개로 바꿔도 다시 보내는 저장과 
   await page.goto(`/admin/posts/${posts.public}`)
   const saves = await answerSaves(page, (turn, route) => (turn === 1 ? route.abort() : route.continue()))
   const answer = gate()
-  await page.route(unpublishing, async (route) => {
+  await page.route(UNPUBLISH_URL, async (route) => {
     const response = await route.fetch()
     await answer.opened
     await route.fulfill({ response })
@@ -477,7 +470,7 @@ test('발행하는 동안 바꾼 카테고리는 발행이 끝난 뒤에 저장�
   await window.getByRole('button', { name: '다시 발행', exact: true }).click()
   await expect(window.getByRole('button', { name: ko.postEdit.publish.processing, exact: true })).toBeVisible()
   await pick(window.getByRole('combobox', { name: ko.postEdit.category.label }), away)
-  await page.waitForTimeout(PAST_IDLE)
+  await page.waitForTimeout(LONGER_THAN_AUTOSAVE_DELAY)
   answer.open()
   await readerPage(page)
   await backToWorkroom(page)
@@ -545,16 +538,19 @@ test('비공개로 바꾸는 동안 버전 충돌이 나도 창이 남아 까닭
   await expect(statusSentence(page)).toHaveText(PUBLIC)
   await editPost(page, posts.public, { title: '다른 기기에서 고친 제목' })
   const answer = gate()
-  await page.route(unpublishing, async (route) => {
+  await page.route(UNPUBLISH_URL, async (route) => {
     await answer.opened
     await route.abort()
   })
   await titleBox(page).fill('이 기기에서 고친 제목')
+  const publishButton = await box(inBar(page, '다시 발행'))
   await statusSentence(page).click()
   await unpublishButton(page).click()
   await expect(page.locator('.sentence')).toHaveText(`공개 · ${CONFLICT}`)
   await expect(unpublishButton(page)).toBeDisabled()
   await expect(conflictDialog(page)).toHaveCount(0)
+  await page.mouse.click(publishButton.x + publishButton.width / 2, publishButton.y + publishButton.height / 2)
+  await expect(page.getByRole('dialog')).toHaveCount(1)
   answer.open()
   await expect(statusWindow(page).getByRole('alert')).toHaveText(ko.common.networkError)
   await expect(conflictDialog(page)).toHaveCount(0)
@@ -568,19 +564,22 @@ test('비공개로 바꾸는 동안 버전 충돌이 나도 창이 남아 까닭
 test('브라우저의 기본 글자를 키워도 좁은 화면의 문장은 막대 안에 있고 본문과 겹치지 않는다', async ({ page }) => {
   await logIn(page)
   const posts = await postsInEveryState(page, '글자를 키울 글')
-  await page.setViewportSize({ width: 390, height: 800 })
   const browser = await page.context().newCDPSession(page)
   for (const standard of [16, 20, 24]) {
     await browser.send('Page.setFontSizes', { fontSizes: { standard } })
-    await page.goto(`/admin/posts/${posts.changed}`)
-    await expect(statusSentence(page)).toHaveText(CHANGED)
-    expect(await page.evaluate(() => getComputedStyle(document.documentElement).fontSize)).toBe(`${standard}px`)
-    const bar = await box(page.getByRole('banner'))
-    const sentence = await box(statusSentence(page))
-    const publishButton = await box(inBar(page, '다시 발행'))
-    expect(sentence.y, `${standard}px`).toBeGreaterThanOrEqual(publishButton.y + publishButton.height)
-    expect(sentence.y + sentence.height, `${standard}px`).toBeLessThanOrEqual(bar.y + bar.height)
-    expect((await box(page.locator('.sheet-head'))).y, `${standard}px`).toBeGreaterThanOrEqual(bar.y + bar.height)
+    for (const width of [320, 360, 390]) {
+      const where = `${standard}px 글자, ${width}px 화면`
+      await page.setViewportSize({ width, height: 800 })
+      await page.goto(`/admin/posts/${posts.changed}`)
+      await expect(statusSentence(page)).toHaveText(CHANGED)
+      expect(await page.evaluate(() => getComputedStyle(document.documentElement).fontSize)).toBe(`${standard}px`)
+      const bar = await box(page.getByRole('banner'))
+      const sentence = await box(statusSentence(page))
+      const publishButton = await box(inBar(page, '다시 발행'))
+      expect(sentence.y, where).toBeGreaterThanOrEqual(publishButton.y + publishButton.height)
+      expect(sentence.y + sentence.height, where).toBeLessThanOrEqual(bar.y + bar.height)
+      expect((await box(page.locator('.sheet-head'))).y, where).toBeGreaterThanOrEqual(bar.y + bar.height)
+    }
   }
 })
 
@@ -591,9 +590,10 @@ test('인터넷이 이어진 순간에는 저장하지 못했다고 읽지 않�
   await expect(statusSentence(page)).toHaveText(PRIVATE)
   const heard = await rememberWhatIsSpoken(page)
   await context.setOffline(true)
+  const failed = page.waitForEvent('requestfailed')
   await titleBox(page).fill('끊긴 채 고침')
+  await failed
   await expect(statusSentence(page)).toHaveText(`나만 보기 · ${OFFLINE}`)
-  await page.waitForTimeout(PAST_IDLE)
   await context.setOffline(false)
   await expect(statusSentence(page)).toHaveText(PRIVATE)
   expect(await heard()).toEqual([OFFLINE])
@@ -644,7 +644,7 @@ test('비공개로 바꾸기를 두 번 눌러도 한 번만 바꾸고 결과를
     await expect(statusWindow(page), `${gap}ms`).toContainText('비공개로 바꿨어요')
     expect(requests, `${gap}ms`).toBe(1)
     await page.waitForTimeout(PAST_DOUBLE_PRESS)
-    await page.mouse.click(5, 700)
+    await page.mouse.click(OUTSIDE_THE_WINDOW.x, OUTSIDE_THE_WINDOW.y)
     await expect(statusWindow(page), `${gap}ms`).toHaveCount(0)
   }
 })
@@ -660,4 +660,57 @@ test('다른 기기가 이미 비공개로 바꾼 글이면 고칠 것을 찾으
   await expect(statusWindow(page)).toHaveText('나만 볼 수 있어요. 발행하면 독자도 볼 수 있어요.')
   await expect(statusWindow(page)).toBeFocused()
   await expect(page.locator('.sentence')).toHaveText(PRIVATE)
+})
+
+test('버전 충돌을 안고 다시 누른 글이 이미 비공개면 창과 문장과 불러온 글이 모두 나만 보기라고 말한다', async ({ page }) => {
+  await logIn(page)
+  const posts = await postsInEveryState(page, '답을 놓친 글')
+  await page.goto(`/admin/posts/${posts.public}`)
+  await expect(statusSentence(page)).toHaveText(PUBLIC)
+  await editPost(page, posts.public, { title: '다른 기기에서 고친 제목' })
+  await page.route(
+    UNPUBLISH_URL,
+    async (route) => {
+      await route.fetch()
+      await route.abort()
+    },
+    { times: 1 },
+  )
+  await titleBox(page).fill('이 기기에서 고친 제목')
+  await statusSentence(page).click()
+  await unpublishButton(page).click()
+  await expect(statusWindow(page).getByRole('alert')).toHaveText(ko.common.networkError)
+  await unpublishButton(page).click()
+  await expect(statusWindow(page)).toHaveText('나만 볼 수 있어요. 발행하면 독자도 볼 수 있어요.')
+  await expect(page.locator('.sentence')).toHaveText(`나만 보기 · ${CONFLICT}`)
+  await page.keyboard.press('Escape')
+  await conflictDialog(page).getByRole('button', { name: ko.conflict.load }).click()
+  await expect(titleBox(page)).toHaveValue('다른 기기에서 고친 제목')
+  await expect(statusSentence(page)).toHaveText(PRIVATE)
+})
+
+test('발행을 기다리는 동안 더 고친 것을 저장하지 못하면 발행하지 않는다', async ({ page }) => {
+  await logIn(page)
+  const posts = await postsInEveryState(page, '덜 저장된 글')
+  const away = `저장하지 못할 자리 ${Date.now()}`
+  await createCategory(page, away)
+  await page.goto(`/admin/posts/${posts.changed}`)
+  const first = gate()
+  await answerSaves(page, async (turn, route) => {
+    if (turn > 1) return route.abort()
+    await first.opened
+    await route.continue()
+  })
+  let published = 0
+  page.on('request', (request) => {
+    if (request.url().endsWith('/publish')) published += 1
+  })
+  await titleBox(page).fill('먼저 저장할 제목')
+  const window = await openPublishWindow(page, '다시 발행')
+  await window.getByRole('button', { name: '다시 발행', exact: true }).click()
+  await pick(window.getByRole('combobox', { name: ko.postEdit.category.label }), away)
+  await page.waitForTimeout(LONGER_THAN_AUTOSAVE_DELAY)
+  first.open()
+  await expect(window.getByRole('alert')).toHaveText(ko.postEdit.publish.saveFailed)
+  expect(published).toBe(0)
 })
