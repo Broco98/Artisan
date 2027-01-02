@@ -271,6 +271,11 @@ body:has(.picked) .toast {
   min-width: 0;
 }
 
+.rows .access-icon {
+  align-self: start;
+  margin-block: 4px;
+}
+
 .rows h2,
 .cards h2 {
   display: -webkit-box;
@@ -339,16 +344,32 @@ body:has(.picked) .toast {
   object-fit: cover;
 }
 
-.cards .front .lucide {
+.cards .front > .lucide {
   place-self: center;
   width: 22px;
   height: 22px;
   color: var(--color-line-strong);
 }
 
+.cards .corner {
+  position: absolute;
+  top: var(--space-2);
+  right: var(--space-2);
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+}
+
+.cards img ~ .corner {
+  background: var(--color-page);
+}
+
 .cards .glimpse {
   display: -webkit-box;
   align-self: start;
+  margin-right: var(--space-5);
   overflow: hidden;
   color: var(--color-text-soft);
   font: 440 14px/1.65 var(--font-sans);
@@ -371,10 +392,6 @@ body:has(.picked) .toast {
 
 .cards .about time {
   flex: none;
-}
-
-.cards .access {
-  margin-top: 2px;
 }
 
 [data-picking] .cards .glimpse {
@@ -464,8 +481,7 @@ body:has(.picked) .toast {
   }
 
   .rows a {
-    display: flex;
-    flex-wrap: wrap;
+    grid-template-columns: auto minmax(0, 1fr) auto;
     gap: 2px var(--space-3);
   }
 
@@ -474,7 +490,7 @@ body:has(.picked) .toast {
   }
 
   .rows h2 {
-    flex: 1 0 100%;
+    grid-column: 2 / -1;
   }
 
   .rows .excerpt {
@@ -482,11 +498,6 @@ body:has(.picked) .toast {
   }
 
   .rows .where {
-    flex: 1 1 0;
-    min-width: 0;
-  }
-
-  .rows time {
-    margin-left: auto;
+    grid-column: 2;
   }
 }

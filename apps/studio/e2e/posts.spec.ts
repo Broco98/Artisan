@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import { ko } from '../src/shared/i18n/ko.ts'
 import { E2E } from './env.ts'
-import { pickFromPostMenu } from './studio.ts'
+import { accessIcon, pickFromPostMenu } from './studio.ts'
 
 async function logIn(page: Page) {
   await page.goto('/admin/login')
@@ -80,7 +80,7 @@ test('주인은 새 글을 쓰고, 자동 저장을 기다리지 않고 탭을 �
 
   await reopened.getByRole('navigation', { name: ko.common.path }).getByRole('link').click()
   const item = reopened.getByRole('link', { name: /E2E 첫 글/ })
-  await expect(item.locator('.access')).toHaveCount(0)
+  await expect(accessIcon(item, 'private')).toBeVisible()
 })
 
 test('주인은 초안을 묻지 않고 지운다', async ({ page }) => {

@@ -4,7 +4,7 @@ import { Search } from 'lucide-react'
 import { useEffect, useState, type KeyboardEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { categoriesQuery, categoryPath, flattenCategories } from '@/entities/category'
-import { PostAccess, accessOf, postsQuery } from '@/entities/post'
+import { AccessIcon, accessOf, postsQuery } from '@/entities/post'
 import { errorMessage } from '@/shared/lib/error-message'
 import { formatListDate } from '@/shared/lib/format'
 import { DialogCloseButton } from '@/shared/ui/dialog'
@@ -91,40 +91,37 @@ export function PostSearch({ close }: { close: () => void }) {
         )
       )}
       <div className="search-results" role="listbox" id="search-results" aria-label={t('posts.search.results')}>
-        {results.map((post, index) => {
-          const access = accessOf(post)
-          return (
-            <button
-              id={resultId(index)}
-              role="option"
-              aria-selected={index === selected}
-              tabIndex={-1}
-              key={post.id}
-              onClick={() => open(post.id)}
-            >
-              <b>
-                {post.title.trim() ? (
-                  <Highlighted text={post.title} words={words} />
-                ) : (
-                  <span className="untitled">{t('posts.untitled')}</span>
-                )}
-              </b>
-              <span className="excerpt">
-                <Highlighted text={post.excerpt} words={words} />
+        {results.map((post, index) => (
+          <button
+            id={resultId(index)}
+            role="option"
+            aria-selected={index === selected}
+            tabIndex={-1}
+            key={post.id}
+            onClick={() => open(post.id)}
+          >
+            <AccessIcon access={accessOf(post)} />
+            <b>
+              {post.title.trim() ? (
+                <Highlighted text={post.title} words={words} />
+              ) : (
+                <span className="untitled">{t('posts.untitled')}</span>
+              )}
+            </b>
+            <span className="excerpt">
+              <Highlighted text={post.excerpt} words={words} />
+            </span>
+            <span className="about">
+              <span className="name">
+                <Highlighted
+                  text={categoryPath(paths, post.category_id) ?? t('postEdit.category.none')}
+                  words={words}
+                />
               </span>
-              <span className="about">
-                {access !== 'private' && <PostAccess access={access} />}
-                <span className="name">
-                  <Highlighted
-                    text={categoryPath(paths, post.category_id) ?? t('postEdit.category.none')}
-                    words={words}
-                  />
-                </span>
-                <time dateTime={post.created_at}>{formatListDate(post.created_at)}</time>
-              </span>
-            </button>
-          )
-        })}
+              <time dateTime={post.created_at}>{formatListDate(post.created_at)}</time>
+            </span>
+          </button>
+        ))}
       </div>
     </StudioDialog>
   )

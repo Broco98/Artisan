@@ -10,15 +10,39 @@ export function accessOf({ state, has_changes }: { state: PostState; has_changes
   return has_changes ? 'changed' : 'public'
 }
 
-const signs = { private: LockKeyhole, public: Globe, changed: Globe }
+export function AccessSign({ access }: { access: Access }) {
+  return (
+    <span className={'access-icon ' + access} aria-hidden>
+      <Drawing access={access} />
+    </span>
+  )
+}
+
+export function AccessIcon({ access }: { access: Access }) {
+  const { t } = useTranslation()
+  return (
+    <span className={'access-icon ' + access} role="img" aria-label={t(`posts.access.${access}`)}>
+      <Drawing access={access} />
+    </span>
+  )
+}
 
 export function PostAccess({ access }: { access: Access }) {
   const { t } = useTranslation()
-  const Sign = signs[access]
   return (
-    <span className={'access ' + access}>
-      <Sign />
+    <span className="access">
+      <AccessSign access={access} />
       <span className="name">{t(`posts.access.${access}`)}</span>
     </span>
+  )
+}
+
+function Drawing({ access }: { access: Access }) {
+  if (access === 'private') return <LockKeyhole />
+  return (
+    <>
+      <Globe />
+      {access === 'changed' && <span className="dot" />}
+    </>
   )
 }
