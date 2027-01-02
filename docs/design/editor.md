@@ -181,5 +181,5 @@ Notion의 [간단한 표](https://www.notion.com/help/columns-headings-and-divid
 ## 모양
 
 - 본문 블록의 모양(글꼴, 크기, 간격, 코드, 표, 그림, 인용, 콜아웃)은 공개 글 페이지와 같은 `packages/styles/post-body.css`다. 편집 요소에 `post-body` 클래스를 달아 그 규칙을 받는다. `editor.css`에는 에디터에만 있는 것(끌기 손잡이, 고른 블록과 칸의 표시, 언어 고르기, 캡션 입력칸의 테두리, 빈 문단 안내)과 본문 색 변수(`--body-*`)만 둔다. 까닭과 고치는 법은 [post-body.md](post-body.md).
-- 코드 블록은 `editor/code-highlight.ts`의 ProseMirror 플러그인이 lowlight로 칠한다. 공개 페이지와 같은 색 변수(`packages/styles/code-highlight.css`)를 쓴다. 까닭과 토큰 이름을 잇는 법은 [code-highlight.md](code-highlight.md).
+- 코드 블록은 `code-highlight.ts`의 ProseMirror 플러그인이 lowlight로 칠한다. 공개 페이지와 같은 색 변수(`packages/styles/code-highlight.css`)를 쓴다. 까닭과 토큰 이름을 잇는 법은 [code-highlight.md](code-highlight.md).
 - Tailwind preflight가 목록 모양(`list-style`, 왼쪽 여백)을 지우므로 `post-body.css`가 목록 모양을 다시 단다.
