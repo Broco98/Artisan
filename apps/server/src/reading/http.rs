@@ -10,6 +10,7 @@ use axum::{
     response::{Html, IntoResponse, Redirect, Response},
     routing::{get, post as post_method},
 };
+use percent_encoding::{CONTROLS, utf8_percent_encode};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use ts_rs::TS;
@@ -576,7 +577,10 @@ async fn profile_preview(
 
 async fn old_list_address(RawQuery(query): RawQuery) -> Redirect {
     match query {
-        Some(query) => Redirect::permanent(&format!("{HOME}?{query}")),
+        Some(query) => {
+            let ascii_query = utf8_percent_encode(&query, CONTROLS);
+            Redirect::permanent(&format!("{HOME}?{ascii_query}"))
+        }
         None => Redirect::permanent(HOME),
     }
 }

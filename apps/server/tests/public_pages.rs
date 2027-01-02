@@ -73,6 +73,12 @@ async fn 옛_전체_글_주소는_쿼리를_그대로_이어_홈으로_영구히
             "/?q=C%2B%2B+%26&sort=old&view=card&loaded=2",
         ),
         ("/posts?page=0", "/?page=0"),
+        ("/posts?", "/?"),
+        ("/posts?q=", "/?q="),
+        ("/posts?q=a%2Bb&q=100%25", "/?q=a%2Bb&q=100%25"),
+        ("/posts?q=100%&sort=%zz", "/?q=100%&sort=%zz"),
+        ("/posts?q=%FF%FE", "/?q=%FF%FE"),
+        ("/posts?//example.com", "/?//example.com"),
     ] {
         let reply = h.get(old).await;
         assert_eq!(reply.status, StatusCode::PERMANENT_REDIRECT, "{old}");
@@ -85,6 +91,41 @@ async fn 옛_전체_글_주소는_쿼리를_그대로_이어_홈으로_영구히
         [("백업 1".to_owned(), "/posts/1".to_owned())]
     );
     assert_eq!(h.get("/posts/1").await.status, StatusCode::OK);
+}
+
+#[sqlx::test]
+async fn 퍼센트_인코딩하지_않은_검색어가_든_옛_전체_글_주소도_홈으로_넘어가_같은_글을_찾는다(
+    pool: PgPool,
+) {
+    let h = Harness::new(pool).await;
+    let owner = h.log_in().await;
+    let category = 카테고리(&h, &owner, "개발").await;
+    공개_글(&h, &owner, "백업 a+b 🗂", 본문("본문"), &category).await;
+    공개_글(&h, &owner, "산책", 본문("본문"), &category).await;
+
+    for (old, home) in [
+        ("/posts?q=백업", "/?q=%EB%B0%B1%EC%97%85"),
+        (
+            "/posts?q=백업+%EB%B0%B1&sort=old",
+            "/?q=%EB%B0%B1%EC%97%85+%EB%B0%B1&sort=old",
+        ),
+        ("/posts?q=a%2Bb+🗂", "/?q=a%2Bb+%F0%9F%97%82"),
+    ] {
+        let reply = h.get(old).await;
+        assert_eq!(
+            reply.status,
+            StatusCode::PERMANENT_REDIRECT,
+            "{old}: {}",
+            reply.text()
+        );
+        assert_eq!(reply.headers["location"], home, "{old}");
+        let found = h.get(home).await.page();
+        assert_eq!(
+            글_목록(&found),
+            [("백업 a+b 🗂".to_owned(), "/posts/1".to_owned())],
+            "{old}"
+        );
+    }
 }
 
 #[sqlx::test]
