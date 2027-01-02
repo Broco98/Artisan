@@ -47,10 +47,19 @@ export async function pick(picker: Locator, name: string) {
   await expect(picker).toHaveText(name)
 }
 
+export const accountButton = (page: Page) =>
+  page.getByRole('button', { name: ko.admin.account.replace('{{name}}', E2E.blogName), exact: true })
+
+export const writeButton = (page: Page) => page.getByRole('button', { name: ko.posts.new, exact: true })
+
+export const studioMenu = (page: Page) => page.getByRole('complementary', { name: ko.admin.sidebar })
+
 export async function openAccountMenu(page: Page) {
+  const account = accountButton(page)
   const openSidebar = page.getByRole('button', { name: ko.admin.openSidebar })
-  if (await openSidebar.isVisible()) await openSidebar.click()
-  await page.getByRole('button', { name: ko.admin.account.replace('{{name}}', E2E.blogName) }).click()
+  await expect(account.or(openSidebar).first()).toBeVisible()
+  if (!(await account.isVisible())) await openSidebar.click()
+  await account.click()
 }
 
 export async function pickFromAccountMenu(page: Page, name: string) {
@@ -96,10 +105,7 @@ export async function seeAsReader(page: Page): Promise<FrameLocator> {
 }
 
 export async function seeBlog(page: Page): Promise<FrameLocator> {
-  const openSidebar = page.getByRole('button', { name: ko.admin.openSidebar })
-  const menu = page.getByRole('complementary', { name: ko.admin.sidebar })
-  if (!(await menu.isVisible())) await openSidebar.click()
-  await menu.getByRole('button', { name: ko.reader.openBlog, exact: true }).click()
+  await pickFromAccountMenu(page, ko.reader.openBlog)
   return readerPage(page)
 }
 
