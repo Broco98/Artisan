@@ -18,7 +18,7 @@
 
 ## 틀
 
-모든 공개 페이지는 `layout.html` 하나를 쓴다. 왼쪽에 사이드바(`sidebar.html`), 오른쪽에 화면마다 다른 내용이 있다. 틀에 넘기는 값은 `reading/http/templates.rs`의 `Frame` 하나다. `reading/http.rs`의 `frame()`이 지금 화면(`Place`)을 받아 블로그 이름과 카테고리 목록을 채운다. 모양은 [블로그 홈 시안](../../prototypes/blog-home/README.md)에서 정했다.
+모든 공개 페이지는 `layout.html` 하나를 쓴다. 왼쪽에 사이드바(`sidebar.html`), 오른쪽에 화면마다 다른 내용이 있다. 틀에 넘기는 값은 `reading/http/templates.rs`의 `Frame` 하나다. `reading/http.rs`의 `frame()`이 지금 화면(`Place`)을 받아 블로그 이름과 카테고리 목록을 채운다. 모양은 `apps/server/assets/public/`의 CSS에 있다.
 
 - 사이드바에는 위에서부터 둥근 블로그 아이콘과 이름, 홈, 전체 글, 카테고리, 테마 단추가 있다. 아이콘은 블로그 이름의 첫 글자다.
 - 카테고리는 지금 보는 카테고리를 짙은 회색(`aria-current="page"`), 지금 보는 글의 카테고리를 옅은 회색(`aria-current="true"`)으로 칠하고, 그 상위의 `<details>`를 펼쳐 둔다. 하위가 있는 카테고리만 `<details>`다. 이름은 글 목록으로 가는 링크이고 오른쪽 화살표는 펼치기만 한다.
@@ -110,7 +110,7 @@
 
 ## 글 페이지 · 현재 구현
 
-`post.html`이다. 머리(카테고리 경로와 발행 정보, 제목, 표지), 본문, 글 끝(같은 카테고리의 다른 글, 이전·다음 글)이 한 칸이고, 본문 칸이 넓으면 오른쪽에 차례가 붙는다. 모양은 [글 페이지 시안](../../prototypes/blog-post/README.md)에서 정했다. 본문 모양은 [post-body.md](post-body.md), 본문 HTML은 [content.md](content.md)에 있다.
+`post.html`이다. 머리(카테고리 경로와 발행 정보, 제목, 표지), 본문, 글 끝(같은 카테고리의 다른 글, 이전·다음 글)이 한 칸이고, 본문 칸이 넓으면 오른쪽에 차례가 붙는다. 본문 모양은 [post-body.md](post-body.md), 본문 HTML은 [content.md](content.md)에 있다.
 
 - 머리의 발행일은 늘 연도까지 쓴다("2026년 11월 29일", `templates::korean_date`). 마지막으로 발행한 날(`published_at`을 블로그 시간대로 바꾼 날짜)이 발행일보다 뒤면 "· 12월 2일 고침"을 덧붙인다. 같은 날 다시 발행한 것은 덧붙이지 않는다. 고친 날은 올해면 연도를 뺀다(`templates::list_date`).
 - 제목이 40자를 넘으면 작은 글자로 쓴다(`has_long_title`). 자르지는 않는다.
@@ -210,7 +210,7 @@
 
 ## 색과 호버
 
-- 색, 글자, 간격, 모서리는 `packages/styles/tokens.css`의 변수로만 쓴다([디자인 기준](../../prototypes/foundation/README.md)). 시안과 앱이 이 파일을 같이 읽는다. 공개 페이지에만 있는 색은 `apps/server/assets/public/theme.css`에 둔다. 변수 하나에 밝은 값과 어두운 값이 함께 있다(아래 "테마").
+- 색, 글자, 간격, 모서리는 `packages/styles/tokens.css`의 변수로만 쓴다. 공개 페이지와 관리 화면이 이 파일을 같이 읽는다. 공개 페이지에만 있는 색은 `apps/server/assets/public/theme.css`에 둔다. 변수 하나에 밝은 값과 어두운 값이 함께 있다(아래 "테마").
 - 화면은 거의 무채색이다. 포인트색은 블로그 아이콘, 글쓰기 기록, 읽기 막대, 본문 링크, 가장 중요한 단추, 키보드 초점에만 쓴다. 고른 메뉴와 카테고리는 회색이다.
 - 호버는 배경을 옅게 칠한다. 칠할 자리가 없는 글자 링크(카테고리 경로)와 본문 링크만 밑줄이다. 줄 목록은 바깥 여백을 음수로 주고 그만큼 안쪽 여백을 주어, 칠해도 글자가 본문 줄에 맞는다.
 
