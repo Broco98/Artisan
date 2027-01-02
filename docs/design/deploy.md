@@ -16,7 +16,7 @@
 ## compose
 
 - 서비스, 이미지, DB, DB 사용자의 이름은 실행 파일의 이름을 따르지 않고 `artisan`으로 둔다. 서비스 이름은 배포(`infra/ansible`)가 지금 도는 컨테이너를 찾는 이름이고, DB와 DB 사용자는 데이터 폴더를 처음 만들 때만 정해져서 이미 도는 서버에서 바꾸면 DB에 붙지 못한다. 그래서 비밀번호 재설정은 `docker compose exec artisan artisan-server reset-password`다. 앞이 서비스 이름, 뒤가 실행 파일 이름이다. 아래의 프로젝트 이름 `artisan-server`는 실행 파일의 이름이 바뀌기 전부터 쓰던 것이고, 글자만 같다.
-- `RUST_LOG`의 기본값은 `artisan=info`로 둔다. 서버의 로그 대상은 크레이트 이름을 따라 `artisan_server`로 시작하지만, `tracing-subscriber`가 대상을 앞글자로 견주므로 그대로 맞는다. `artisan_server=info`로 바꾸면 배포가 전 버전으로 되돌아갔을 때 전 버전의 기록이 나오지 않는다. 이 설정으로 기록이 나오는지는 `startup.rs`가 본다.
+- `RUST_LOG`의 기본값은 `artisan=info`로 둔다. 서버의 로그 대상은 크레이트 이름을 따라 `artisan_server`로 시작하지만, `tracing-subscriber`가 대상을 앞글자로 견주므로 그대로 맞는다. `artisan_server=info`로 바꾸면 배포가 전 버전으로 되돌아갔을 때 전 버전의 기록이 나오지 않는다. 모듈까지 적을 때는 앞글자가 달라지므로 `artisan::posts=debug`가 아니라 `artisan_server::posts=debug`로 적는다. 이 설정으로 기록이 나오는지는 `startup.rs`가 본다.
 - `deploy/compose.yml`의 프로젝트 이름은 `artisan-server`다. 폴더 이름을 따르게 두면 `artisan` 폴더에 설치할 때 개발 DB(`docker compose -p artisan`)와 프로젝트 이름이 같아져, 개발하는 컴퓨터에서 `artisan-db-1` 컨테이너를 다시 만든다. DB 볼륨 이름도 개발용(`db-data`)과 다른 `postgres`로 둔다. 한 서버에 둘을 띄우려면 `.env`에 `COMPOSE_PROJECT_NAME`을 달리 적는다.
 - Caddy가 앞에 서서 `ARTISAN_DOMAIN`의 인증서를 받는다. `ARTISAN_PUBLIC_URL`이 `https://`로 시작하므로 서버가 세션 쿠키에 `Secure`를 붙인다.
 - Artisan과 DB에는 `ports`를 두지 않는다. 바깥에서 들어오는 길은 Caddy 하나다. 아래 "믿는 프록시"가 이것에 기대고 있다.
@@ -46,33 +46,11 @@
 - 지금은 `linux/amd64`만 만든다. 첫 서버가 x86인 Lightsail이고, GitHub Actions에서 QEMU로 Rust를 ARM용으로 빌드하면 오래 걸린다. ARM 서버는 직접 빌드한다.
 - GHCR에 처음 올린 패키지는 비공개다. 남이 받게 하려면 패키지 설정에서 한 번 공개로 바꾼다.
 
-## 버전을 올릴 때 운영자가 할 일
+## 전 버전으로 되돌리기
 
-README의 "업데이트"나 `infra/README.md`의 "배포" 말고 따로 할 일이 있는 버전만 적는다.
-
-- 0.2.2 다음 버전(서버 실행 파일의 이름이 `artisan`에서 `artisan-server`로 바뀐다): 없다. `.env`, `compose.yml`, 볼륨은 그대로 쓴다. `RUST_LOG`에 모듈까지 적어 둔 서버만 아래처럼 고친다. 달라지는 것은 둘이다.
-  - 비밀번호 재설정 명령이 `docker compose exec artisan artisan-server reset-password`가 된다. 0.2.2나 그 전 버전으로 되돌리면 `docker compose exec artisan artisan reset-password`를 쓴다. `restore.sh`가 끝에 안내하는 명령은 그 파일을 받은 때의 것이라, 이미지와 버전이 다르면 맞지 않는다. 이미지만 새로 받으면 옛 명령을, Ansible 배포가 전 버전으로 되돌리면 새 명령을 안내한다. 되살리는 일 자체는 어느 쪽이든 된다.
-  - `RUST_LOG`에 적은 `artisan=…`은 그대로 듣는다. `artisan::posts=debug`처럼 모듈까지 적었다면 `artisan_server::posts=debug`로 바꾼다.
-- 0.2.3보다 뒤의 버전(글의 [휴지통](posts.md#휴지통)과 [메모리](memory.md)가 생긴다): 올릴 때는 할 일이 없다. 둘은 서로 다른 버전에 나갈 수 있으므로 마이그레이션의 이름으로 가린다.
-  - `20261231230000_post_trash`는 `posts`에 비어 있는 열 둘을 더하고, 이미 있는 글은 바꾸지 않는다.
-  - `20261231231000_drawer_files`는 빈 표 `drawer_files`와 거기에 딸린 시퀀스, 타입 `drawer`를 만들고, 있던 표는 건드리지 않는다.
-  - 이 마이그레이션이 돈 DB에서는 그 마이그레이션이 없는 버전이 뜨지 않는다(`migration … was previously applied but is missing`). 되돌리는 길은 배포 직전의 백업을 되살리는 것이다. 그 뒤에 쓴 글까지 지키려면 서버를 멈추고, DB에서 아래를 돌리고, 전 버전을 띄운다. 서버를 켜 둔 채 돌리면 그 사이의 글과 메모리 요청이 실패한다. 한 트랜잭션으로 묶어서, 가운데서 실패하면 표와 마이그레이션 기록이 어긋나지 않고 처음으로 돌아간다.
-  - 휴지통 마이그레이션 이전으로(0.2.3이나 그 전 버전) 되돌릴 때는 아래를 모두 돌린다. 하나만 되돌리면 남은 마이그레이션 때문에 서버가 뜨지 않는다. 둘 중 휴지통만 적용된 DB에서도 그대로 돌려도 된다. 휴지통에 있던 글은 지워지지 않고 나만 보기 글로 목록에 돌아온다. 메모리는 모두 사라진다.
-
-    ```sql
-    BEGIN;
-    DROP TABLE IF EXISTS drawer_files;
-    DROP TYPE IF EXISTS drawer;
-    ALTER TABLE posts DROP COLUMN IF EXISTS deleted_at, DROP COLUMN IF EXISTS deleted_by;
-    DELETE FROM _sqlx_migrations WHERE version IN (20261231230000, 20261231231000);
-    COMMIT;
-    ```
-  - 메모리 마이그레이션 이전으로, 그러나 휴지통은 있는 버전으로 되돌릴 때는 휴지통의 것을 남긴다. 메모리만 사라진다.
-
-    ```sql
-    BEGIN;
-    DROP TABLE drawer_files;
-    DROP TYPE drawer;
-    DELETE FROM _sqlx_migrations WHERE version = 20261231231000;
-    COMMIT;
-    ```
+- 마이그레이션이 돈 DB에서는 그 마이그레이션이 없는 버전이 뜨지 않는다(`migration … was previously applied but is missing`). 그래서 마이그레이션이 든 버전을 올린 뒤에는 이미지만 전 버전으로 바꿔서는 되돌아가지 않는다.
+- 되돌리는 길은 배포 직전의 백업을 되살리는 것이다.
+- 백업 뒤에 쓴 글까지 지키려면 서버를 멈추고, 마이그레이션이 더한 것과 `_sqlx_migrations`에 남은 기록을 DB에서 지우고, 전 버전을 띄운다.
+  - 서버를 켜 둔 채 지우면 그 사이의 요청이 실패한다.
+  - 전 버전에 없는 마이그레이션을 모두 되돌린다. 하나라도 남으면 서버가 뜨지 않는다.
+  - 한 트랜잭션으로 묶는다. 가운데서 실패해도 표와 마이그레이션 기록이 어긋나지 않고 처음으로 돌아간다.
