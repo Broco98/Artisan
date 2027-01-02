@@ -162,4 +162,4 @@ Artisan은 글을 대신 만들어 여러 곳에 뿌리는 도구가 아니다. 
 
 댄 코(Dan Koe)는 [뉴스레터](https://letters.thedankoe.com/p/the-influencer-is-dead-the-age-of)와 [영상](https://www.youtube.com/watch?v=CZ5WyfbXtH4)에서 아티잔이 오랫동안 이어 갈 작업을 뒷받침하는 데 SNS를 쓴다고 설명한다. Artisan이 이 관점에서 가져온 기준은 간단하다. SNS에서 얻은 관심이 그 사람의 다음 작업에 어떤 도움이 되는지를 묻는다.
 
-구체적인 용어는 [용어집](../GLOSSARY.md)에, 기능별 동작과 완료 조건은 [유저 스토리](user-stories.md)에 정리한다.
+구체적인 용어는 [용어집](../GLOSSARY.md)에, 기능마다 이루려는 것과 지킬 조건은 [유저 스토리](user-stories.md)에 정리한다.

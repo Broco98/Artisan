@@ -12,7 +12,7 @@ This repo is **single-context**: one `GLOSSARY.md` and one `docs/adr/` at the ro
 
 Other design docs worth reading when the topic touches them:
 
-- `docs/user-stories.md`: what Artisan does, completion conditions, the tech layout, things to verify while building, and the build order
+- `docs/user-stories.md`: who wants what and why, the conditions that must keep holding, and follow-up work that has no issue yet
 - `docs/design/`: why the code is the way it is, and its traps, per area (code has no comments, so this is where that knowledge lives). Read the file for the area before changing it, and update it when the reason changes
 - `docs/research/`: findings on external APIs, Tistory automation, Rust DB access, and MCP authentication, with sources
 - `docs/product.md`: who Artisan is for, what it deliberately leaves out, and the build order
